@@ -13,6 +13,8 @@ const FEATURES = [
   { icon: Users, title: "초대 링크 하나로", desc: "링크만 보내면 바로 합류" },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   if (isSupabaseConfigured) {
     const supabase = createClient();
