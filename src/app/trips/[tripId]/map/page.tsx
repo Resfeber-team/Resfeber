@@ -7,6 +7,7 @@ import { Sparkles, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MapsProvider, MissingMapsKey, TripMap, hasMapsKey } from "@/components/map/trip-map";
 import { LocationOverlay, MeetingPinButton } from "@/components/location/location-layer";
+import { MarkerPhotos } from "@/components/map/marker-photos";
 import { NearbySheet } from "@/components/map/nearby-sheet";
 import { PlaceDetailsSection } from "@/components/map/place-details";
 import { pollForMarkerUrl } from "@/components/polls/poll-links";
@@ -43,7 +44,12 @@ function MapScreen() {
               </Button>
             </>
           ),
-          markerSheetChildren: (marker) => <PlaceDetailsSection placeId={marker.place_id} />,
+          markerSheetChildren: (marker) => (
+            <>
+              <PlaceDetailsSection placeId={marker.place_id} />
+              <MarkerPhotos markerId={marker.id} />
+            </>
+          ),
           markerSheetActions: (marker) => (
             <>
               <LegToMarkerButton marker={marker} />
