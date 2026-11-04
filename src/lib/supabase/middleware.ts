@@ -10,7 +10,15 @@ function isPublic(pathname: string) {
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
-  if (!isSupabaseConfigured) return response;
+  if (!isSupabaseConfigured) {
+    // 설정 전에는 안내 화면(/login)만 보여준다
+    const { pathname } = request.nextUrl;
+    if (isPublic(pathname) || pathname.startsWith("/api")) return response;
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {
