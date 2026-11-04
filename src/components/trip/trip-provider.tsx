@@ -1,0 +1,116 @@
+"use client";
+
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useLiveQuery, unwrap } from "@/hooks/use-live-query";
+import { createClient } from "@/lib/supabase/client";
+import type { Marker, Profile, Trip, TripMember } from "@/types/db";
+
+type TripContextValue = {
+  trip: Trip;
+  me: Profile;
+  members: TripMember[];
+  memberName: (userId: string | null | undefined) => string;
+  memberById: (userId: string | null | undefined) => TripMember | undefined;
+  isOwner: boolean;
+  markers: Marker[];
+  markersLoading: boolean;
+  refreshMarkers: () => Promise<void>;
+  setMarkers: React.Dispatch<React.SetStateAction<Marker[]>>;
+  dateFilter: string | null;
+  setDateFilter: (date: string | null) => void;
+  focusMarkerId: string | null;
+  setFocusMarkerId: (id: string | null) => void;
+};
+
+const TripContext = createContext<TripContextValue | null>(null);
+
+export function TripProvider({
+  initialTrip,
+  me,
+  initialMembers,
+  children,
+}: {
+  initialTrip: Trip;
+  me: Profile;
+  initialMembers: TripMember[];
+  children: React.ReactNode;
+}) {
+  const tripId = initialTrip.id;
+  const supabase = createClient();
+
+  const { data: trip } = useLiveQuery<Trip>(
+    `trip:${tripId}`,
+    async () => {
+      const { data, error } = await supabase.from("trips").select("*").eq("id", tripId).single();
+      if (error) throw error;
+      return data as Trip;
+    },
+    [{ table: "trips", filter: `id=eq.${tripId}` }],
+    initialTrip
+  );
+
+  const { data: members } = useLiveQuery<TripMember[]>(
+    `members:${tripId}`,
+    async () => {
+      const rows = await unwrap<TripMember[]>(supabase.from("trip_members").select("*").eq("trip_id", tripId).order("joined_at"));
+      const ids = rows.map((r) => r.user_id);
+      const profiles = ids.length ? await unwrap<Profile[]>(supabase.from("profiles").select("*").in("id", ids)) : [];
+      return rows.map((r) => ({ ...r, profile: profiles.find((p) => p.id === r.user_id) ?? null }));
+    },
+    [{ table: "trip_members", filter: `trip_id=eq.${tripId}` }],
+    initialMembers
+  );
+
+  const {
+    data: markers,
+    setData: setMarkers,
+    loading: markersLoading,
+    refresh: refreshMarkers,
+  } = useLiveQuery<Marker[]>(
+    `markers:${tripId}`,
+    () => unwrap<Marker[]>(supabase.from("markers").select("*").eq("trip_id", tripId).order("order_index").order("created_at")),
+    [{ table: "markers", filter: `trip_id=eq.${tripId}` }],
+    []
+  );
+
+  const [dateFilter, setDateFilter] = useState<string | null>(null);
+  const [focusMarkerId, setFocusMarkerId] = useState<string | null>(null);
+
+  const memberById = useCallback((id: string | null | undefined) => members.find((m) => m.user_id === id), [members]);
+  const memberName = useCallback(
+    (id: string | null | undefined) => {
+      if (!id) return "알 수 없음";
+      if (id === me.id) return "나";
+      return memberById(id)?.profile?.display_name ?? "멤버";
+    },
+    [me.id, memberById]
+  );
+
+  const value = useMemo<TripContextValue>(
+    () => ({
+      trip,
+      me,
+      members,
+      memberName,
+      memberById,
+      isOwner: members.some((m) => m.user_id === me.id && m.role === "owner"),
+      markers,
+      markersLoading,
+      refreshMarkers,
+      setMarkers,
+      dateFilter,
+      setDateFilter,
+      focusMarkerId,
+      setFocusMarkerId,
+    }),
+    [trip, me, members, memberName, memberById, markers, markersLoading, refreshMarkers, setMarkers, dateFilter, focusMarkerId]
+  );
+
+  return <TripContext.Provider value={value}>{children}</TripContext.Provider>;
+}
+
+export function useTrip() {
+  const ctx = useContext(TripContext);
+  if (!ctx) throw new Error("useTrip must be used within TripProvider");
+  return ctx;
+}
