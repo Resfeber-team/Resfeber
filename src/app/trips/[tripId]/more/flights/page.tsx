@@ -10,6 +10,7 @@ import { Badge, Card, EmptyState } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
 import { FlightCard } from "@/components/flights/flight-card";
 import { FlightFormSheet } from "@/components/flights/flight-form";
+import { FlightStatusPanel } from "@/components/flights/flight-status";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useFlights } from "@/hooks/use-trip-data";
 import { createClient } from "@/lib/supabase/client";
@@ -49,6 +50,7 @@ export default function FlightsPage() {
               <li key={f.id}>
                 <FlightCard
                   flight={f}
+                  footer={<FlightStatusPanel flight={f} />}
                   onEdit={() => {
                     setEditing(f);
                     setOpen(true);
