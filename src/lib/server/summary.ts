@@ -27,7 +27,7 @@ export function templateSummary(legs: TransportLeg[], total: number, currency: s
   return lines.join(" ");
 }
 
-/** OpenAI 호환 Chat Completions 엔드포인트로 자연어 요약 생성 */
+/** Chat Completions 호환 엔드포인트로 자연어 요약 생성 */
 export async function llmSummary(legs: TransportLeg[], total: number, currency: string, passes: PassComparison[], fallback: string) {
   const baseUrl = process.env.LLM_API_BASE_URL;
   const apiKey = process.env.LLM_API_KEY;
