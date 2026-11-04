@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   applicationName: "Resfeber",
   appleWebApp: { capable: true, title: "Resfeber", statusBarStyle: "default" },
   formatDetection: { telephone: false },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

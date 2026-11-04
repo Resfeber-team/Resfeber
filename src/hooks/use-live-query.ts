@@ -15,7 +15,7 @@ function readCache<T>(key: string): T | undefined {
   }
 }
 
-function writeCache<T>(key: string, value: T) {
+export function writeCache<T>(key: string, value: T) {
   try {
     window.localStorage.setItem(`rf:${key}`, JSON.stringify(value));
   } catch {
