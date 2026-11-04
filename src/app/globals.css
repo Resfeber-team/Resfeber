@@ -32,3 +32,13 @@
     scrollbar-width: none;
   }
 }
+
+@media print {
+  nav,
+  header {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}
