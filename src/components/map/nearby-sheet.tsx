@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { Check, Loader2, Plus, Star } from "lucide-react";
+import { toast } from "sonner";
+import { BottomSheet } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { useTrip } from "@/components/trip/trip-provider";
+import { guessCategory } from "@/lib/place-category";
+import { distanceKm } from "@/lib/transport-passes";
+import { createClient } from "@/lib/supabase/client";
+import type { Marker, MarkerCategory } from "@/types/db";
+
+const FILTERS: { key: string; label: string; types: string[] }[] = [
+  { key: "food", label: "🍜 맛집", types: ["restaurant"] },
+  { key: "cafe", label: "☕ 카페", types: ["cafe"] },
+  { key: "sight", label: "📸 관광지", types: ["tourist_attraction", "museum", "park"] },
+  { key: "store", label: "🏪 편의점", types: ["convenience_store"] },
+  { key: "shopping", label: "🛍 쇼핑", types: ["shopping_mall", "department_store"] },
+];
+
+type Result = { id: string; name: string; address: string | null; lat: number; lng: number; rating: number | null; count: number | null; types: string[] };
+
+export function NearbySheet({ open, onOpenChange, center, centerName }: { open: boolean; onOpenChange: (o: boolean) => void; center: { lat: number; lng: number } | null; centerName?: string }) {
+  const { trip, me, markers, setMarkers } = useTrip();
+  const places = useMapsLibrary("places");
+  const map = useMap();
+  const [filter, setFilter] = useState(FILTERS[0].key);
+  const [results, setResults] = useState<Result[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || !places || !center) return;
+    let alive = true;
+    setLoading(true);
+    const f = FILTERS.find((x) => x.key === filter)!;
+    places.Place.searchNearby({
+      fields: ["id", "displayName", "formattedAddress", "location", "rating", "userRatingCount", "types"],
+      locationRestriction: { center, radius: 1000 },
+      includedTypes: f.types,
+      maxResultCount: 15,
+      rankPreference: places.SearchNearbyRankPreference.POPULARITY,
+      language: "ko",
+    })
+      .then(({ places: found }) => {
+        if (!alive) return;
+        setResults(
+          found
+            .filter((p) => p.location)
+            .map((p) => ({
+              id: p.id,
+              name: p.displayName ?? "",
+              address: p.formattedAddress ?? null,
+              lat: p.location!.lat(),
+              lng: p.location!.lng(),
+              rating: p.rating ?? null,
+              count: p.userRatingCount ?? null,
+              types: p.types ?? [],
+            }))
+        );
+      })
+      .catch(() => alive && setResults([]))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [open, places, center, filter]);
+
+  const added = (id: string) => markers.some((m) => m.place_id === id);
+
+  const add = async (r: Result) => {
+    const category: MarkerCategory = guessCategory(r.types);
+    const { data, error } = await createClient()
+      .from("markers")
+      .insert({ trip_id: trip.id, created_by: me.id, name: r.name, category, lat: r.lat, lng: r.lng, place_id: r.id, address: r.address })
+      .select()
+      .single();
+    if (error || !data) return toast.error("추가하지 못했어요.");
+    setMarkers((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as Marker]));
+    toast.success(`${r.name}을(를) 지도에 추가했어요.`);
+  };
+
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="근처 추천" description={centerName ? `${centerName} 주변 1km` : "지도 중심 주변 1km"}>
+      <div className="no-scrollbar -mx-5 mb-4 flex gap-2 overflow-x-auto px-5">
+        {FILTERS.map((f) => (
+          <Chip key={f.key} selected={filter === f.key} onClick={() => setFilter(f.key)}>
+            {f.label}
+          </Chip>
+        ))}
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-6 w-6 animate-spin text-secondary" />
+        </div>
+      ) : results.length === 0 ? (
+        <p className="py-10 text-center text-sm text-ink-muted">주변에 추천할 장소가 없어요.</p>
+      ) : (
+        <ul className="flex flex-col">
+          {results.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-0">
+              <button
+                type="button"
+                className="min-w-0 flex-1 text-left"
+                onClick={() => {
+                  map?.panTo({ lat: r.lat, lng: r.lng });
+                  map?.setZoom(17);
+                }}
+              >
+                <p className="truncate font-semibold">{r.name}</p>
+                <p className="flex items-center gap-2 text-xs text-ink-muted">
+                  {r.rating != null && (
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-ink">
+                      <Star className="h-3 w-3 fill-accent text-accent" />
+                      {r.rating.toFixed(1)}
+                      <span className="font-normal text-ink-muted">({r.count?.toLocaleString() ?? 0})</span>
+                    </span>
+                  )}
+                  {center && <span>{Math.round(distanceKm(center, r) * 1000)}m</span>}
+                </p>
+              </button>
+              {added(r.id) ? (
+                <span className="flex h-10 w-10 items-center justify-center text-success" aria-label="추가됨">
+                  <Check className="h-5 w-5" />
+                </span>
+              ) : (
+                <Button size="sm" variant="soft" onClick={() => add(r)}>
+                  <Plus />
+                  추가
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </BottomSheet>
+  );
+}
