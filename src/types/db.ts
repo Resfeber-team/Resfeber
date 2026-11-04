@@ -198,3 +198,22 @@ export interface TransportSummary {
   currency: string;
   created_at: string;
 }
+
+export interface MeetingPoint {
+  trip_id: string;
+  lat: number;
+  lng: number;
+  label: string | null;
+  meet_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface MarkerPhoto {
+  id: string;
+  marker_id: string;
+  trip_id: string;
+  user_id: string;
+  path: string;
+  created_at: string;
+}

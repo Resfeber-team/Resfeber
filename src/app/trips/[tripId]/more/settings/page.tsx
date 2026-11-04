@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LocationSection } from "@/components/settings/location-section";
 import { MembersSection } from "@/components/settings/members-section";
 import { PaymentSection } from "@/components/settings/payment-section";
 import { TripForm } from "@/components/trip/trip-form";
@@ -49,6 +50,11 @@ export default function SettingsPage() {
         <section>
           <h2 className="mb-2 text-sm font-bold text-ink-muted">멤버 · 초대</h2>
           <MembersSection />
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">위치 공유</h2>
+          <LocationSection />
         </section>
 
         <section>

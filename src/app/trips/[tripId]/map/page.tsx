@@ -6,6 +6,7 @@ import { useMap } from "@vis.gl/react-google-maps";
 import { Sparkles, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MapsProvider, MissingMapsKey, TripMap, hasMapsKey } from "@/components/map/trip-map";
+import { LocationOverlay, MeetingPinButton } from "@/components/location/location-layer";
 import { NearbySheet } from "@/components/map/nearby-sheet";
 import { PlaceDetailsSection } from "@/components/map/place-details";
 import { pollForMarkerUrl } from "@/components/polls/poll-links";
@@ -25,18 +26,22 @@ function MapScreen() {
       <TripMap
         extensions={{
           topRight: <WeatherBadge />,
+          overlay: <LocationOverlay />,
           floating: (
-            <Button
-              variant="outline"
-              className="h-12 rounded-full bg-white px-4 shadow-lg"
-              onClick={() => {
-                const c = map?.getCenter();
-                if (c) setNearby({ center: { lat: c.lat(), lng: c.lng() } });
-              }}
-            >
-              <Sparkles className="text-accent" />
-              근처 추천
-            </Button>
+            <>
+              <MeetingPinButton />
+              <Button
+                variant="outline"
+                className="h-12 rounded-full bg-white px-4 shadow-lg"
+                onClick={() => {
+                  const c = map?.getCenter();
+                  if (c) setNearby({ center: { lat: c.lat(), lng: c.lng() } });
+                }}
+              >
+                <Sparkles className="text-accent" />
+                근처 추천
+              </Button>
+            </>
           ),
           markerSheetChildren: (marker) => <PlaceDetailsSection placeId={marker.place_id} />,
           markerSheetActions: (marker) => (
