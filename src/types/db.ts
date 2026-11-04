@@ -158,3 +158,43 @@ export interface ChecklistItem {
   checked_by: string | null;
   order_index: number;
 }
+
+export type TravelMode = "walk" | "transit" | "taxi";
+
+export interface TransportLeg {
+  from: { name: string; lat: number; lng: number };
+  to: { name: string; lat: number; lng: number };
+  mode: TravelMode;
+  durationMin: number;
+  distanceM: number;
+  cost: number;
+  transfers: number;
+  lines: string[];
+  alternatives: { mode: TravelMode; durationMin: number; cost: number }[];
+  estimated: boolean;
+}
+
+export interface PassComparison {
+  name: string;
+  price: number;
+  currency: string;
+  note: string;
+  saving: number;
+}
+
+export interface TransportRoute {
+  legs: TransportLeg[];
+  totalDurationMin: number;
+  summary: string;
+  passes: PassComparison[];
+}
+
+export interface TransportSummary {
+  id: string;
+  trip_id: string;
+  date: string;
+  route_json: TransportRoute | null;
+  total_cost: number | null;
+  currency: string;
+  created_at: string;
+}
