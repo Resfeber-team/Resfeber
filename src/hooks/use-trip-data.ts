@@ -2,7 +2,7 @@
 
 import { useLiveQuery, unwrap } from "@/hooks/use-live-query";
 import { createClient } from "@/lib/supabase/client";
-import type { Checklist, Expense, Flight, Poll, ScheduleItem, Settlement } from "@/types/db";
+import type { Checklist, Expense, Flight, Poll, ScheduleItem, Settlement, TransportSummary } from "@/types/db";
 
 export function useFlights(tripId: string) {
   const supabase = createClient();
@@ -75,6 +75,16 @@ export function useChecklists(tripId: string) {
           .order("order_index", { referencedTable: "checklist_items" })
       ),
     [{ table: "checklists", filter: `trip_id=eq.${tripId}` }, { table: "checklist_items" }],
+    []
+  );
+}
+
+export function useTransportSummaries(tripId: string) {
+  const supabase = createClient();
+  return useLiveQuery<TransportSummary[]>(
+    `transport:${tripId}`,
+    () => unwrap(supabase.from("transport_summaries").select("*").eq("trip_id", tripId).order("date")),
+    [{ table: "transport_summaries", filter: `trip_id=eq.${tripId}` }],
     []
   );
 }

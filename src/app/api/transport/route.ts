@@ -1,0 +1,89 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { computeLeg } from "@/lib/server/routes";
+import { llmSummary, templateSummary } from "@/lib/server/summary";
+import { comparePasses } from "@/lib/transport-passes";
+import type { Marker, ScheduleItem, TransportLeg, TransportRoute } from "@/types/db";
+
+export const maxDuration = 30;
+
+type Body = { tripId: string; date: string };
+
+const CURRENCY_UTC_OFFSET: Record<string, number> = { JPY: 540, KRW: 540, TWD: 480, CNY: 480, HKD: 480, SGD: 480, THB: 420, VND: 420, EUR: 60, GBP: 0 };
+
+/** 현지 시각(date + time)을 UTC Date로 변환. 과거 시각이면 대중교통 조회를 위해 내일 같은 시각으로 대체 */
+function departureFor(date: string, time: string | null, offsetMinutes: number) {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time ?? "10:00").split(":").map(Number);
+  const target = new Date(Date.UTC(y, m - 1, d, hh, mm) - offsetMinutes * 60000);
+  const now = Date.now();
+  if (target.getTime() >= now) return target;
+  const local = new Date(now + offsetMinutes * 60000);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1, hh, mm) - offsetMinutes * 60000);
+}
+
+export async function POST(request: Request) {
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  if (!key) return NextResponse.json({ error: "GOOGLE_MAPS_SERVER_KEY가 설정되지 않았어요." }, { status: 503 });
+
+  const { tripId, date } = (await request.json()) as Body;
+  if (!tripId || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
+
+  const { data: trip } = await supabase.from("trips").select("id, currency, destination, dest_lat, dest_lng").eq("id", tripId).maybeSingle();
+  if (!trip) return NextResponse.json({ error: "여행방을 찾을 수 없어요." }, { status: 404 });
+
+  const [{ data: items }, { data: markers }] = await Promise.all([
+    supabase.from("schedule_items").select("*").eq("trip_id", tripId).eq("date", date).order("order_index"),
+    supabase.from("markers").select("*").eq("trip_id", tripId),
+  ]);
+  const markerMap = new Map(((markers ?? []) as Marker[]).map((m) => [m.id, m]));
+
+  let stops = ((items ?? []) as ScheduleItem[])
+    .filter((i) => i.marker_id && markerMap.has(i.marker_id))
+    .map((i) => ({ marker: markerMap.get(i.marker_id!)!, time: i.time?.slice(0, 5) ?? null }));
+  if (stops.length < 2) {
+    stops = ((markers ?? []) as Marker[]).filter((m) => m.date_tag === date).map((m) => ({ marker: m, time: null }));
+  }
+  // 같은 장소 연속 방문 제거
+  stops = stops.filter((s, i) => i === 0 || s.marker.id !== stops[i - 1].marker.id);
+
+  const offset = CURRENCY_UTC_OFFSET[trip.currency] ?? Math.round((trip.dest_lng ?? 135) / 15) * 60;
+  const legs: TransportLeg[] = [];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    legs.push(
+      await computeLeg(
+        { name: a.marker.name, lat: a.marker.lat, lng: a.marker.lng },
+        { name: b.marker.name, lat: b.marker.lat, lng: b.marker.lng },
+        departureFor(date, a.time, offset),
+        trip.currency,
+        key
+      )
+    );
+  }
+
+  const total = legs.reduce((s, l) => s + l.cost, 0);
+  const transitTotal = legs.filter((l) => l.mode === "transit").reduce((s, l) => s + l.cost, 0);
+  const point = trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : stops[0] ? { lat: stops[0].marker.lat, lng: stops[0].marker.lng } : null;
+  const passes = comparePasses(trip.destination, point, transitTotal, trip.currency);
+  const fallback = templateSummary(legs, total, trip.currency, passes);
+  const summary = await llmSummary(legs, total, trip.currency, passes, fallback);
+
+  const route: TransportRoute = { legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
+
+  const { data: saved, error } = await supabase
+    .from("transport_summaries")
+    .upsert({ trip_id: tripId, date, route_json: route, total_cost: Math.round(total), currency: trip.currency, created_at: new Date().toISOString() }, { onConflict: "trip_id,date" })
+    .select()
+    .single();
+  if (error) return NextResponse.json({ error: "결과를 저장하지 못했어요." }, { status: 500 });
+
+  return NextResponse.json({ summary: saved });
+}

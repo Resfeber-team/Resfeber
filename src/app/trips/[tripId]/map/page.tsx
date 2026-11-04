@@ -7,6 +7,7 @@ import { MapsProvider, MissingMapsKey, TripMap, hasMapsKey } from "@/components/
 import { PlaceDetailsSection } from "@/components/map/place-details";
 import { pollForMarkerUrl } from "@/components/polls/poll-links";
 import { useTrip } from "@/components/trip/trip-provider";
+import { LegToMarkerButton } from "@/components/transport/leg-to-marker";
 import { WeatherBadge } from "@/components/weather/weather-widget";
 
 export default function MapPage() {
@@ -19,12 +20,15 @@ export default function MapPage() {
           topRight: <WeatherBadge />,
           markerSheetChildren: (marker) => <PlaceDetailsSection placeId={marker.place_id} />,
           markerSheetActions: (marker) => (
-            <Button asChild variant="soft">
-              <Link href={pollForMarkerUrl(trip.id, marker.id)}>
-                <Vote />
-                투표에 올리기
-              </Link>
-            </Button>
+            <>
+              <LegToMarkerButton marker={marker} />
+              <Button asChild variant="soft">
+                <Link href={pollForMarkerUrl(trip.id, marker.id)}>
+                  <Vote />
+                  투표에 올리기
+                </Link>
+              </Button>
+            </>
           ),
         }}
       />

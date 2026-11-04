@@ -1,0 +1,131 @@
+"use client";
+
+import { useState } from "react";
+import { format } from "date-fns";
+import { Loader2, RefreshCw, Sparkles, Ticket, TrainFront } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { BottomSheet } from "@/components/ui/sheet";
+import { Money } from "@/components/money";
+import { useTrip } from "@/components/trip/trip-provider";
+import { LegRow } from "@/components/transport/leg-row";
+import { useTransportSummaries } from "@/hooks/use-trip-data";
+import { formatMoney } from "@/lib/constants";
+import { formatDate } from "@/lib/date";
+import type { ScheduleItem, TransportSummary } from "@/types/db";
+
+export function TransportSummaryCard({ date, items }: { date: string; items: ScheduleItem[] }) {
+  const { trip, markers } = useTrip();
+  const { data: summaries, setData } = useTransportSummaries(trip.id);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const summary = summaries.find((s) => s.date === date) ?? null;
+  const linked = items.filter((i) => i.marker_id).length;
+  const tagged = markers.filter((m) => m.date_tag === date).length;
+  const canCompute = linked >= 2 || tagged >= 2;
+
+  const compute = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/transport", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tripId: trip.id, date }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "계산하지 못했어요.");
+      const saved = data.summary as TransportSummary;
+      setData((prev) => [...prev.filter((s) => s.date !== date), saved]);
+      setOpen(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "계산하지 못했어요.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border/60">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface text-secondary">
+            <TrainFront className="h-5 w-5" />
+          </span>
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-ink-muted">예상 교통비</p>
+            {summary ? (
+              <Money amount={summary.total_cost ?? 0} currency={summary.currency} className="text-lg font-bold" krwClassName="text-xs font-semibold" />
+            ) : (
+              <p className="text-sm font-semibold text-ink-muted">{canCompute ? "아직 계산 전이에요" : "장소를 2곳 이상 연결하면 계산할 수 있어요"}</p>
+            )}
+          </div>
+          {summary && (
+            <Button variant="soft" size="sm" onClick={() => setOpen(true)}>
+              상세 보기
+            </Button>
+          )}
+        </div>
+        {summary?.route_json?.summary && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{summary.route_json.summary}</p>}
+        <Button variant={summary ? "ghost" : "secondary"} size="sm" className="mt-3 w-full" onClick={compute} disabled={!canCompute || loading}>
+          {loading ? <Loader2 className="animate-spin" /> : summary ? <RefreshCw /> : <Sparkles />}
+          {loading ? "경로 계산 중…" : summary ? "다시 계산" : "교통비 계산하기"}
+        </Button>
+      </section>
+      {summary && <TransportDetailSheet open={open} onOpenChange={setOpen} summary={summary} />}
+    </>
+  );
+}
+
+export function TransportDetailSheet({ open, onOpenChange, summary }: { open: boolean; onOpenChange: (o: boolean) => void; summary: TransportSummary }) {
+  const route = summary.route_json;
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={`${formatDate(summary.date)} 교통비`} description={`${format(new Date(summary.created_at), "M/d HH:mm")} 계산`}>
+      {route ? (
+        <div className="flex flex-col gap-5">
+          <div className="rounded-2xl bg-primary p-4 text-white">
+            <p className="text-sm text-light">합계 · 이동 {route.totalDurationMin}분</p>
+            <Money amount={summary.total_cost ?? 0} currency={summary.currency} className="text-2xl font-bold" krwClassName="text-sm text-white/70" />
+            <p className="mt-3 flex gap-2 text-sm leading-relaxed text-white/90">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              {route.summary}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {route.legs.map((leg, i) => (
+              <LegRow key={i} leg={leg} currency={summary.currency} />
+            ))}
+          </div>
+
+          {route.passes.length > 0 && (
+            <div>
+              <p className="mb-2 flex items-center gap-1 text-sm font-bold">
+                <Ticket className="h-4 w-4 text-secondary" />
+                교통 패스 비교
+              </p>
+              <ul className="flex flex-col gap-2">
+                {route.passes.map((p) => (
+                  <li key={p.name} className="flex items-center gap-3 rounded-xl bg-surface px-4 py-3">
+                    <div className="flex-1">
+                      <p className="text-sm font-semibold">{p.name}</p>
+                      <p className="text-xs text-ink-muted">{p.note}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-bold">{formatMoney(p.price, p.currency)}</p>
+                      <p className={`text-xs font-bold ${p.saving > 0 ? "text-success" : "text-ink-muted"}`}>
+                        {p.saving > 0 ? `${formatMoney(p.saving, p.currency)} 절약` : `${formatMoney(-p.saving, p.currency)} 손해`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px] text-ink-muted">패스 가격은 참고용이며 현지 사정에 따라 달라질 수 있어요.</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-ink-muted">경로 정보가 없어요.</p>
+      )}
+    </BottomSheet>
+  );
+}
