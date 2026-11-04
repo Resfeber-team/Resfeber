@@ -1,8 +1,12 @@
 "use client";
 
-import { useTrip } from "@/components/trip/trip-provider";
+import { MapsProvider, MissingMapsKey, TripMap, hasMapsKey } from "@/components/map/trip-map";
 
 export default function MapPage() {
-  const { trip } = useTrip();
-  return <main className="flex h-dvh items-center justify-center">{trip.name}</main>;
+  if (!hasMapsKey) return <MissingMapsKey />;
+  return (
+    <MapsProvider>
+      <TripMap />
+    </MapsProvider>
+  );
 }
