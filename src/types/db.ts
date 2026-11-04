@@ -5,6 +5,8 @@ export interface Profile {
   display_name: string | null;
   avatar_url: string | null;
   email: string | null;
+  toss_id?: string | null;
+  kakaopay_code?: string | null;
 }
 
 export interface Trip {
@@ -80,5 +82,79 @@ export interface ScheduleItem {
   tabelog_url: string | null;
   tabelog_score: number | null;
   tabelog_budget: string | null;
+  order_index: number;
+}
+
+export type ExpenseCategory = "food" | "transport" | "ticket" | "shopping" | "other";
+
+export interface ExpenseSplit {
+  expense_id: string;
+  user_id: string;
+  amount: number;
+  settled: boolean;
+}
+
+export interface Expense {
+  id: string;
+  trip_id: string;
+  paid_by: string;
+  amount: number;
+  currency: string;
+  amount_krw: number | null;
+  category: ExpenseCategory;
+  description: string | null;
+  marker_id: string | null;
+  split_type: "equal" | "custom";
+  created_at: string;
+  created_by: string | null;
+  expense_splits?: ExpenseSplit[];
+}
+
+export interface Settlement {
+  id: string;
+  trip_id: string;
+  from_user: string;
+  to_user: string;
+  amount_krw: number;
+  created_at: string;
+}
+
+export interface PollOption {
+  id: string;
+  poll_id: string;
+  marker_id: string | null;
+  label: string;
+  created_at: string;
+  poll_votes?: { user_id: string }[];
+}
+
+export interface Poll {
+  id: string;
+  trip_id: string;
+  created_by: string;
+  question: string;
+  type: "single" | "multiple";
+  deadline: string | null;
+  closed: boolean;
+  created_at: string;
+  schedule_item_id: string | null;
+  poll_options?: PollOption[];
+}
+
+export interface Checklist {
+  id: string;
+  trip_id: string;
+  user_id: string | null;
+  title: string;
+  created_at: string;
+  checklist_items?: ChecklistItem[];
+}
+
+export interface ChecklistItem {
+  id: string;
+  checklist_id: string;
+  content: string;
+  checked: boolean;
+  checked_by: string | null;
   order_index: number;
 }

@@ -1,0 +1,94 @@
+import type { Expense, Settlement } from "@/types/db";
+
+export type Transfer = { from: string; to: string; amount: number };
+
+export const EXPENSE_CATEGORY_META = {
+  food: { label: "식비", emoji: "🍜", color: "#E74C3C" },
+  transport: { label: "교통", emoji: "🚃", color: "#27AE60" },
+  ticket: { label: "입장료", emoji: "🎟️", color: "#6366F1" },
+  shopping: { label: "쇼핑", emoji: "🛍️", color: "#F39C12" },
+  other: { label: "기타", emoji: "💳", color: "#95A5A6" },
+} as const;
+
+export function expenseKrw(e: Pick<Expense, "amount" | "amount_krw" | "currency">, convert?: (a: number, from: string) => number) {
+  if (e.currency === "KRW") return Number(e.amount);
+  if (e.amount_krw != null) return Number(e.amount_krw);
+  const v = convert?.(Number(e.amount), e.currency);
+  return v != null && Number.isFinite(v) ? v : 0;
+}
+
+/** 멤버별 순 잔액(원화). 양수 = 받을 돈, 음수 = 보낼 돈 */
+export function computeBalances(
+  memberIds: string[],
+  expenses: Expense[],
+  settlements: Settlement[],
+  convert?: (a: number, from: string) => number
+) {
+  const bal = new Map<string, number>(memberIds.map((id) => [id, 0]));
+  const add = (id: string, v: number) => bal.set(id, (bal.get(id) ?? 0) + v);
+
+  for (const e of expenses) {
+    const krw = expenseKrw(e, convert);
+    const splits = e.expense_splits ?? [];
+    const total = splits.reduce((s, x) => s + Number(x.amount), 0);
+    if (krw <= 0 || total <= 0) continue;
+    add(e.paid_by, krw);
+    for (const s of splits) add(s.user_id, -(Number(s.amount) / total) * krw);
+  }
+  for (const s of settlements) {
+    add(s.from_user, Number(s.amount_krw));
+    add(s.to_user, -Number(s.amount_krw));
+  }
+  return bal;
+}
+
+/** 최소 송금 횟수에 가까운 정산 목록 (큰 채무자 ↔ 큰 채권자부터 매칭) */
+export function minimizeTransfers(balances: Map<string, number>, threshold = 1): Transfer[] {
+  const debtors: { id: string; amt: number }[] = [];
+  const creditors: { id: string; amt: number }[] = [];
+  balances.forEach((v, id) => {
+    const r = Math.round(v);
+    if (r <= -threshold) debtors.push({ id, amt: -r });
+    else if (r >= threshold) creditors.push({ id, amt: r });
+  });
+  debtors.sort((a, b) => b.amt - a.amt);
+  creditors.sort((a, b) => b.amt - a.amt);
+
+  const result: Transfer[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const pay = Math.min(debtors[i].amt, creditors[j].amt);
+    if (pay >= threshold) result.push({ from: debtors[i].id, to: creditors[j].id, amount: pay });
+    debtors[i].amt -= pay;
+    creditors[j].amt -= pay;
+    if (debtors[i].amt < threshold) i++;
+    if (creditors[j].amt < threshold) j++;
+  }
+  return result;
+}
+
+/** 균등 분배: 소수점 오차는 앞사람부터 1단위씩 배분 */
+export function splitEqually(amount: number, userIds: string[], decimals = 0) {
+  if (userIds.length === 0) return [];
+  const unit = 10 ** decimals;
+  const totalUnits = Math.round(amount * unit);
+  const base = Math.floor(totalUnits / userIds.length);
+  let rest = totalUnits - base * userIds.length;
+  return userIds.map((id) => {
+    const extra = rest > 0 ? 1 : 0;
+    rest -= extra;
+    return { user_id: id, amount: (base + extra) / unit };
+  });
+}
+
+export function tossLink(tossId: string | null | undefined, amount: number) {
+  if (tossId) return `https://toss.me/${encodeURIComponent(tossId)}/${Math.round(amount)}`;
+  return `supertoss://send?amount=${Math.round(amount)}`;
+}
+
+export function kakaoPayLink(code: string | null | undefined) {
+  if (!code) return null;
+  const trimmed = code.trim();
+  return trimmed.startsWith("http") ? trimmed : `https://qr.kakaopay.com/${encodeURIComponent(trimmed)}`;
+}
