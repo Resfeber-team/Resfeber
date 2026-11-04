@@ -1,0 +1,81 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus, Vote } from "lucide-react";
+import { PageHeader, TabPage } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, EmptyState } from "@/components/ui/card";
+import { PollCard, isPollOpen } from "@/components/polls/poll-card";
+import { PollCreateSheet, type PollPreset } from "@/components/polls/poll-create-sheet";
+import { useTrip } from "@/components/trip/trip-provider";
+import { usePolls } from "@/hooks/use-trip-data";
+
+export default function PollsPage() {
+  const { trip } = useTrip();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { data: polls } = usePolls(trip.id);
+  const [open, setOpen] = useState(false);
+  const [preset, setPreset] = useState<PollPreset | null>(null);
+
+  useEffect(() => {
+    const marker = params.get("marker");
+    const item = params.get("item");
+    if (!marker && !item) return;
+    setPreset({
+      markerIds: marker ? [marker] : [],
+      scheduleItemId: item,
+      question: params.get("q") ?? "",
+      category: params.get("category") ?? undefined,
+    });
+    setOpen(true);
+    router.replace(`/trips/${trip.id}/more/polls`);
+  }, [params, router, trip.id]);
+
+  const active = polls.filter(isPollOpen);
+  const done = polls.filter((p) => !isPollOpen(p));
+
+  return (
+    <TabPage withAction>
+      <PageHeader title="투표" back={`/trips/${trip.id}/more`} />
+      {polls.length === 0 ? (
+        <Card>
+          <EmptyState icon={<Vote className="h-8 w-8" />} title="진행 중인 투표가 없어요" description="갈 곳, 먹을 곳을 친구들과 투표로 정해 보세요." />
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {active.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-sm font-bold text-ink-muted">진행 중</h2>
+              {active.map((p) => (
+                <PollCard key={p.id} poll={p} />
+              ))}
+            </section>
+          )}
+          {done.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="text-sm font-bold text-ink-muted">마감</h2>
+              {done.map((p) => (
+                <PollCard key={p.id} poll={p} />
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto max-w-lg px-4 pb-safe">
+        <Button
+          size="lg"
+          className="w-full shadow-lg"
+          onClick={() => {
+            setPreset(null);
+            setOpen(true);
+          }}
+        >
+          <Plus />새 투표
+        </Button>
+      </div>
+      <PollCreateSheet open={open} onOpenChange={setOpen} preset={preset} />
+    </TabPage>
+  );
+}

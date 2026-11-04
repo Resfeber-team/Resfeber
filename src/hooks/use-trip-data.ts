@@ -2,7 +2,7 @@
 
 import { useLiveQuery, unwrap } from "@/hooks/use-live-query";
 import { createClient } from "@/lib/supabase/client";
-import type { Expense, Flight, ScheduleItem, Settlement } from "@/types/db";
+import type { Expense, Flight, Poll, ScheduleItem, Settlement } from "@/types/db";
 
 export function useFlights(tripId: string) {
   const supabase = createClient();
@@ -40,6 +40,23 @@ export function useSettlements(tripId: string) {
     `settlements:${tripId}`,
     () => unwrap(supabase.from("settlements").select("*").eq("trip_id", tripId).order("created_at", { ascending: false })),
     [{ table: "settlements", filter: `trip_id=eq.${tripId}` }],
+    []
+  );
+}
+
+export function usePolls(tripId: string) {
+  const supabase = createClient();
+  return useLiveQuery<Poll[]>(
+    `polls:${tripId}`,
+    () =>
+      unwrap(
+        supabase
+          .from("polls")
+          .select("*, poll_options(*, poll_votes(user_id))")
+          .eq("trip_id", tripId)
+          .order("created_at", { ascending: false })
+      ),
+    [{ table: "polls", filter: `trip_id=eq.${tripId}` }, { table: "poll_options" }, { table: "poll_votes" }],
     []
   );
 }
