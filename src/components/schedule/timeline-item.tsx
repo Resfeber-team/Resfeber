@@ -43,7 +43,7 @@ export function TimelineItem({ item, marker, onOpen, onEdit, badge }: Props) {
         )}
       >
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 px-4 py-3 text-left">
-          <p className="flex items-center gap-1.5 text-xs font-bold text-ink-muted">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-nowrap text-xs font-bold text-ink-muted">
             <span aria-hidden="true">{meta.emoji}</span>
             {meta.label}
             {item.tabelog_score != null && (
