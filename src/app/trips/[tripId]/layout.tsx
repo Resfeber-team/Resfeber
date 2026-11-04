@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { LocationSharingProvider } from "@/components/location/location-provider";
+import { NotificationScheduler } from "@/components/notifications/notification-scheduler";
 import { OfflineBanner } from "@/components/offline/offline-banner";
 import { TripProvider } from "@/components/trip/trip-provider";
 import { createClient } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export default async function TripLayout({ children, params }: { children: React
     <TripProvider initialTrip={trip as Trip} me={me} initialMembers={withProfiles}>
       <LocationSharingProvider>
         <OfflineBanner />
+        <NotificationScheduler />
         {children}
         <BottomNav tripId={params.tripId} />
       </LocationSharingProvider>
