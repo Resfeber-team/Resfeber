@@ -118,7 +118,7 @@ export default function ReportPage() {
           ref={cardRef}
           className={cn(
             "relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-primary via-[#312E81] to-[#1E1B4B] p-6 text-white",
-            ratio === "feed" ? "aspect-[4/5]" : "aspect-[9/16]"
+            ratio === "feed" ? "min-h-[480px]" : "min-h-[683px]"
           )}
         >
           {cover && (
@@ -131,7 +131,7 @@ export default function ReportPage() {
             <BrandMark className="h-7 w-7" />
             <span className="text-sm font-bold tracking-wide text-light">Resfeber</span>
           </div>
-          <div className="relative mt-auto">
+          <div className={cn("relative mt-auto", cover ? "pt-24" : "pt-10")}>
             {coverMarker && <p className="text-xs text-light">📸 {coverMarker.name}</p>}
             <p className="mt-1 text-sm font-semibold text-light">{trip.destination ?? "우리의 여행"}</p>
             <h2 className="text-3xl font-bold leading-tight">{trip.name}</h2>
@@ -140,7 +140,7 @@ export default function ReportPage() {
 
           {report.days.length > 0 && (
             <div className="relative mt-4 rounded-2xl bg-white/10 p-2">
-              <RouteSketch days={report.days} height={ratio === "story" ? 220 : 150} />
+              <RouteSketch days={report.days} height={ratio === "story" ? 220 : 120} />
               <div className="mt-1 flex flex-wrap gap-x-2 px-1 text-[10px] text-white/70">
                 {report.days.map((d, i) => (
                   <span key={d.date} className="inline-flex items-center gap-1">
