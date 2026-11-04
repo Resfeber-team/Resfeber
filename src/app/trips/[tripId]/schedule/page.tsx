@@ -5,7 +5,12 @@ import { TabPage } from "@/components/layout/page-header";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { MapsProvider, hasMapsKey } from "@/components/map/trip-map";
 import { ScheduleView, type ScheduleSlots } from "@/components/schedule/schedule-view";
+import { WeatherWidget } from "@/components/weather/weather-widget";
 import type { Marker } from "@/types/db";
+
+const baseSlots: ScheduleSlots = {
+  header: (date) => <WeatherWidget date={date} />,
+};
 
 function ScheduleWithMaps() {
   const [preset, setPreset] = useState<AddPlacePreset | null>(null);
@@ -13,6 +18,7 @@ function ScheduleWithMaps() {
   const callback = useRef<((m: Marker) => void) | null>(null);
 
   const slots: ScheduleSlots = {
+    ...baseSlots,
     addPlace: ({ category, date, onCreated }) => {
       callback.current = onCreated;
       setPreset({ category, dateTag: date });
@@ -36,7 +42,7 @@ export default function SchedulePage() {
           <ScheduleWithMaps />
         </MapsProvider>
       ) : (
-        <ScheduleView />
+        <ScheduleView slots={baseSlots} />
       )}
     </TabPage>
   );
