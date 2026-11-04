@@ -176,15 +176,4 @@ export function MapsProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function MissingMapsKey() {
-  return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-2 px-8 text-center">
-      <p className="font-bold">Google Maps API 키가 필요해요</p>
-      <p className="text-sm text-ink-muted">
-        <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> 환경 변수를 설정하면 지도가 표시돼요.
-      </p>
-    </div>
-  );
-}
-
 export const hasMapsKey = Boolean(GOOGLE_MAPS_API_KEY);

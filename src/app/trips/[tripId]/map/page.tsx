@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useMap } from "@vis.gl/react-google-maps";
 import { Sparkles, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MapsProvider, MissingMapsKey, TripMap, hasMapsKey } from "@/components/map/trip-map";
+import { MapsProvider, TripMap, hasMapsKey } from "@/components/map/trip-map";
+import { MarkerListView } from "@/components/map/marker-list-view";
 import { LocationOverlay, MeetingPinButton } from "@/components/location/location-layer";
 import { MarkerPhotos } from "@/components/map/marker-photos";
 import { NearbySheet } from "@/components/map/nearby-sheet";
@@ -13,6 +14,7 @@ import { PlaceDetailsSection } from "@/components/map/place-details";
 import { pollForMarkerUrl } from "@/components/polls/poll-links";
 import { useTrip } from "@/components/trip/trip-provider";
 import { LegToMarkerButton } from "@/components/transport/leg-to-marker";
+import { useOnline } from "@/hooks/use-online";
 import { WeatherBadge } from "@/components/weather/weather-widget";
 
 type NearbyTarget = { center: { lat: number; lng: number }; name?: string } | null;
@@ -73,7 +75,9 @@ function MapScreen() {
 }
 
 export default function MapPage() {
-  if (!hasMapsKey) return <MissingMapsKey />;
+  const online = useOnline();
+  if (!hasMapsKey) return <MarkerListView notice="Google Maps API 키가 설정되지 않아 장소 목록으로 보여드려요." />;
+  if (!online) return <MarkerListView notice="오프라인 상태라 지도 대신 저장된 장소 목록을 보여드려요." />;
   return (
     <MapsProvider>
       <MapScreen />
