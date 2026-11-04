@@ -52,7 +52,7 @@ npx supabase status         # API URL, anon key 확인
 | `OPEN_EXCHANGE_RATES_APP_ID` | 실시간 환율 (없으면 참고용 기본 환율) | |
 | `OPENWEATHERMAP_API_KEY` | 날씨 예보 | |
 | `AVIATIONSTACK_API_KEY` | 항공편 운항 상태 | |
-| `LLM_API_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 교통비 자연어 요약 (OpenAI 호환 Chat Completions 엔드포인트, 없으면 규칙 기반 요약) | |
+| `LLM_API_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 교통비 자연어 요약 (Chat Completions 호환 엔드포인트, 없으면 규칙 기반 요약) | |
 
 ## Supabase 설정
 
