@@ -1,0 +1,207 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+import { useMemo, useRef, useState } from "react";
+import { toPng } from "html-to-image";
+import { Download, FileText, Share2 } from "lucide-react";
+import { toast } from "sonner";
+import { BrandMark } from "@/components/brand";
+import { PageHeader, TabPage } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { UserAvatar } from "@/components/user-avatar";
+import { DAY_COLORS, RouteSketch } from "@/components/report/route-sketch";
+import { useTrip } from "@/components/trip/trip-provider";
+import { useExchangeRates } from "@/hooks/use-exchange-rates";
+import { useMarkerPhotos } from "@/hooks/use-marker-photos";
+import { useExpenses, useScheduleItems, useTransportSummaries } from "@/hooks/use-trip-data";
+import { CATEGORY_META, CATEGORIES } from "@/lib/constants";
+import { formatRange, tripDays } from "@/lib/date";
+import { expenseKrw } from "@/lib/settlement";
+import { distanceKm } from "@/lib/transport-passes";
+import { cn } from "@/lib/utils";
+import type { Marker } from "@/types/db";
+
+type Ratio = "feed" | "story";
+
+function compactKrw(v: number) {
+  if (v >= 10000) return `${(v / 10000).toLocaleString("ko-KR", { maximumFractionDigits: v >= 1000000 ? 0 : 1 })}만`;
+  return Math.round(v).toLocaleString("ko-KR");
+}
+
+export default function ReportPage() {
+  const { trip, members, markers } = useTrip();
+  const { data: items } = useScheduleItems(trip.id);
+  const { data: expenses } = useExpenses(trip.id);
+  const { data: transport } = useTransportSummaries(trip.id);
+  const { photos } = useMarkerPhotos(trip.id);
+  const { convert } = useExchangeRates();
+  const [ratio, setRatio] = useState<Ratio>("feed");
+  const [busy, setBusy] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  const report = useMemo(() => {
+    const markerById = new Map(markers.map((m) => [m.id, m]));
+    const days = tripDays(trip.start_date, trip.end_date).map((date) => {
+      const scheduled = items
+        .filter((i) => i.date === date && i.marker_id && markerById.has(i.marker_id))
+        .sort((a, b) => a.order_index - b.order_index)
+        .map((i) => markerById.get(i.marker_id!)!);
+      const route = scheduled.length ? scheduled : markers.filter((m) => m.date_tag === date);
+      return { date, markers: route };
+    });
+    const routeKm = days.reduce((s, d) => s + d.markers.slice(1).reduce((a, m, i) => a + distanceKm(d.markers[i], m), 0), 0);
+    const transitKm = transport.reduce((s, t) => s + (t.route_json?.legs ?? []).reduce((a, l) => a + l.distanceM / 1000, 0), 0);
+    const totalKrw = expenses.reduce((s, e) => s + expenseKrw(e, (a, from) => convert(a, from, "KRW")), 0);
+    const visited = new Set(days.flatMap((d) => d.markers.map((m) => m.id)));
+    const byCategory = CATEGORIES.map((c) => ({ c, n: markers.filter((m) => m.category === c).length })).filter((x) => x.n > 0);
+    return { days: days.filter((d) => d.markers.length > 0), km: transitKm || routeKm, totalKrw, visited: visited.size || markers.length, byCategory };
+  }, [markers, items, expenses, transport, trip.start_date, trip.end_date, convert]);
+
+  const cover = photos[0]?.url;
+  const coverMarker: Marker | undefined = markers.find((m) => m.id === photos[0]?.marker_id);
+
+  const render = async () => {
+    if (!cardRef.current) return null;
+    return toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, backgroundColor: "#1E1B4B" });
+  };
+
+  const download = async () => {
+    setBusy(true);
+    try {
+      const url = await render();
+      if (!url) return;
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `resfeber-${trip.name}.png`;
+      a.click();
+    } catch {
+      toast.error("이미지를 만들지 못했어요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    setBusy(true);
+    try {
+      const url = await render();
+      if (!url) return;
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], `resfeber-${trip.id.slice(0, 8)}.png`, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: trip.name, text: `${trip.name} 여행 리포트 · Resfeber` });
+      } else {
+        await download();
+      }
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") toast.error("공유하지 못했어요.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <TabPage withAction>
+      <PageHeader title="여행 리포트" back={`/trips/${trip.id}/more`} />
+      <div className="mb-3 flex gap-2 print:hidden">
+        <Chip selected={ratio === "feed"} onClick={() => setRatio("feed")}>
+          피드 4:5
+        </Chip>
+        <Chip selected={ratio === "story"} onClick={() => setRatio("story")}>
+          스토리 9:16
+        </Chip>
+      </div>
+
+      <div className="mx-auto w-full max-w-sm">
+        <div
+          ref={cardRef}
+          className={cn(
+            "relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-primary via-[#312E81] to-[#1E1B4B] p-6 text-white",
+            ratio === "feed" ? "aspect-[4/5]" : "aspect-[9/16]"
+          )}
+        >
+          {cover && (
+            <>
+              <img src={cover} alt="" crossOrigin="anonymous" className="absolute inset-x-0 top-0 h-1/2 w-full object-cover opacity-50" />
+              <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent to-primary" />
+            </>
+          )}
+          <div className="relative flex items-center gap-2">
+            <BrandMark className="h-7 w-7" />
+            <span className="text-sm font-bold tracking-wide text-light">Resfeber</span>
+          </div>
+          <div className="relative mt-auto">
+            {coverMarker && <p className="text-xs text-light">📸 {coverMarker.name}</p>}
+            <p className="mt-1 text-sm font-semibold text-light">{trip.destination ?? "우리의 여행"}</p>
+            <h2 className="text-3xl font-bold leading-tight">{trip.name}</h2>
+            <p className="mt-1 text-sm text-white/70">{formatRange(trip.start_date, trip.end_date)}</p>
+          </div>
+
+          {report.days.length > 0 && (
+            <div className="relative mt-4 rounded-2xl bg-white/10 p-2">
+              <RouteSketch days={report.days} height={ratio === "story" ? 220 : 150} />
+              <div className="mt-1 flex flex-wrap gap-x-2 px-1 text-[10px] text-white/70">
+                {report.days.map((d, i) => (
+                  <span key={d.date} className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DAY_COLORS[i % DAY_COLORS.length] }} />
+                    Day {tripDays(trip.start_date, trip.end_date).indexOf(d.date) + 1}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="relative mt-4 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-white/10 py-3">
+              <p className="text-2xl font-bold">{report.visited}</p>
+              <p className="text-[11px] text-white/70">방문 장소</p>
+            </div>
+            <div className="rounded-2xl bg-white/10 py-3">
+              <p className="text-2xl font-bold">{report.km.toFixed(report.km < 10 ? 1 : 0)}</p>
+              <p className="text-[11px] text-white/70">이동 km</p>
+            </div>
+            <div className="rounded-2xl bg-white/10 py-3">
+              <p className="text-lg font-bold leading-8">{compactKrw(report.totalKrw)}</p>
+              <p className="text-[11px] text-white/70">총 지출(원)</p>
+            </div>
+          </div>
+
+          {report.byCategory.length > 0 && (
+            <div className="relative mt-3 flex flex-wrap gap-1.5">
+              {report.byCategory.map(({ c, n }) => (
+                <span key={c} className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
+                  {CATEGORY_META[c].emoji} {CATEGORY_META[c].label} {n}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="relative mt-4 flex items-center gap-2">
+            <div className="flex -space-x-2">
+              {members.slice(0, 6).map((m) => (
+                <UserAvatar key={m.user_id} id={m.user_id} name={m.profile?.display_name} size={28} className="ring-primary" />
+              ))}
+            </div>
+            <span className="text-xs text-white/70">{members.length}명이 함께 만든 여행 지도</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 pb-safe print:hidden">
+        <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={download} disabled={busy}>
+          <Download />
+          저장
+        </Button>
+        <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={() => window.print()} disabled={busy}>
+          <FileText />
+          PDF
+        </Button>
+        <Button size="lg" className="shadow-lg" onClick={share} disabled={busy}>
+          <Share2 />
+          공유
+        </Button>
+      </div>
+    </TabPage>
+  );
+}
