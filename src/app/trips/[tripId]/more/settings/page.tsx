@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LocationSection } from "@/components/settings/location-section";
 import { MembersSection } from "@/components/settings/members-section";
+import { NotificationSection } from "@/components/settings/notification-section";
 import { OfflineSection } from "@/components/settings/offline-section";
 import { PaymentSection } from "@/components/settings/payment-section";
 import { TripForm } from "@/components/trip/trip-form";
@@ -56,6 +57,11 @@ export default function SettingsPage() {
         <section>
           <h2 className="mb-2 text-sm font-bold text-ink-muted">위치 공유</h2>
           <LocationSection />
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">알림</h2>
+          <NotificationSection />
         </section>
 
         <section>
