@@ -1,0 +1,76 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { LogOut, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader, TabPage } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { MembersSection } from "@/components/settings/members-section";
+import { PaymentSection } from "@/components/settings/payment-section";
+import { TripForm } from "@/components/trip/trip-form";
+import { useTrip } from "@/components/trip/trip-provider";
+import { formatRange } from "@/lib/date";
+import { createClient } from "@/lib/supabase/client";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const { trip, isOwner } = useTrip();
+
+  const deleteTrip = async () => {
+    if (!window.confirm(`'${trip.name}' 여행방을 삭제할까요? 모든 장소·일정·정산 기록이 사라져요.`)) return;
+    const { error } = await createClient().from("trips").delete().eq("id", trip.id);
+    if (error) return toast.error("삭제하지 못했어요.");
+    router.replace("/trips");
+    router.refresh();
+  };
+
+  return (
+    <TabPage>
+      <PageHeader title="설정" back={`/trips/${trip.id}/more`} />
+      <div className="flex flex-col gap-4">
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">여행방 정보</h2>
+          {isOwner ? (
+            <Card>
+              <TripForm trip={trip} />
+            </Card>
+          ) : (
+            <Card>
+              <p className="font-bold">{trip.name}</p>
+              <p className="text-sm text-ink-muted">
+                {trip.destination ?? "여행지 미정"} · {formatRange(trip.start_date, trip.end_date)} · {trip.currency}
+              </p>
+              <p className="mt-2 text-xs text-ink-muted">여행방 정보는 방장만 수정할 수 있어요.</p>
+            </Card>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">멤버 · 초대</h2>
+          <MembersSection />
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">정산</h2>
+          <PaymentSection />
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <form action="/auth/signout" method="post">
+            <Button variant="outline" className="w-full">
+              <LogOut />
+              로그아웃
+            </Button>
+          </form>
+          {isOwner && (
+            <Button variant="ghost" className="text-danger" onClick={deleteTrip}>
+              <Trash2 />
+              여행방 삭제
+            </Button>
+          )}
+        </section>
+      </div>
+    </TabPage>
+  );
+}
