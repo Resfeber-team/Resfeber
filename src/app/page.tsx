@@ -1,101 +1,51 @@
-import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CalendarDays, MapPinned, Users, Wallet } from "lucide-react";
+import { BrandMark } from "@/components/brand";
+import { Button } from "@/components/ui/button";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
 
-export default function Home() {
+const FEATURES = [
+  { icon: MapPinned, title: "함께 찍는 지도", desc: "친구가 추가한 장소가 바로 내 지도에" },
+  { icon: CalendarDays, title: "날짜별 일정", desc: "항공편·숙소·식사까지 한 타임라인" },
+  { icon: Wallet, title: "깔끔한 정산", desc: "최소 송금 횟수로 자동 계산" },
+  { icon: Users, title: "초대 링크 하나로", desc: "링크만 보내면 바로 합류" },
+];
+
+export default async function Home() {
+  if (isSupabaseConfigured) {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) redirect("/trips");
+  }
+
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-safe">
+      <section className="flex flex-1 flex-col justify-center gap-6 py-12">
+        <BrandMark className="h-14 w-14" />
+        <div>
+          <p className="text-sm font-semibold text-secondary">여행 전 설렘과 두근거림</p>
+          <h1 className="mt-1 text-4xl font-bold leading-tight text-primary">Resfeber</h1>
+          <p className="mt-2 text-lg text-ink-muted">친구와 함께 만드는 여행 지도</p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+        <ul className="grid grid-cols-2 gap-3">
+          {FEATURES.map(({ icon: Icon, title, desc }) => (
+            <li key={title} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border/60">
+              <Icon className="h-6 w-6 text-secondary" />
+              <p className="mt-2 text-sm font-bold">{title}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{desc}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="pb-10 pb-safe">
+        <Button asChild size="lg" className="w-full">
+          <Link href="/login">시작하기</Link>
+        </Button>
+      </div>
+    </main>
   );
 }
