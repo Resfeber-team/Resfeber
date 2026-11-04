@@ -5,6 +5,7 @@ import { TabPage } from "@/components/layout/page-header";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { MapsProvider, hasMapsKey } from "@/components/map/trip-map";
 import { ScheduleView, type ScheduleSlots } from "@/components/schedule/schedule-view";
+import { OpenStatusBadge } from "@/components/schedule/open-status-badge";
 import { WeatherWidget } from "@/components/weather/weather-widget";
 import type { Marker } from "@/types/db";
 
@@ -19,6 +20,7 @@ function ScheduleWithMaps() {
 
   const slots: ScheduleSlots = {
     ...baseSlots,
+    itemBadge: (item, marker, date) => <OpenStatusBadge item={item} marker={marker} date={date} />,
     addPlace: ({ category, date, onCreated }) => {
       callback.current = onCreated;
       setPreset({ category, dateTag: date });
