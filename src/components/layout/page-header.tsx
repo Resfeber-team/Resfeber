@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, back, right }: { title: React.ReactNode; back?: string; right?: React.ReactNode }) {
   return (
@@ -22,6 +23,6 @@ export function PageHeader({ title, back, right }: { title: React.ReactNode; bac
   );
 }
 
-export function TabPage({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto min-h-dvh max-w-lg px-4 pb-28">{children}</main>;
+export function TabPage({ children, withAction }: { children: React.ReactNode; withAction?: boolean }) {
+  return <main className={cn("mx-auto min-h-dvh max-w-lg px-4", withAction ? "pb-44" : "pb-28")}>{children}</main>;
 }

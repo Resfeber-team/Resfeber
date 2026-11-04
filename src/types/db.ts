@@ -52,3 +52,33 @@ export interface MarkerComment {
   content: string;
   created_at: string;
 }
+
+export interface Flight {
+  id: string;
+  trip_id: string;
+  user_id: string;
+  airline: string | null;
+  flight_number: string;
+  departure_airport: string;
+  arrival_airport: string;
+  departure_time: string;
+  arrival_time: string;
+  created_at: string;
+}
+
+export type ScheduleType = "spot" | "flight" | "checkin" | "breakfast" | "lunch" | "dinner";
+
+export interface ScheduleItem {
+  id: string;
+  trip_id: string;
+  date: string;
+  time: string | null;
+  marker_id: string | null;
+  flight_id: string | null;
+  title: string | null;
+  type: ScheduleType;
+  tabelog_url: string | null;
+  tabelog_score: number | null;
+  tabelog_budget: string | null;
+  order_index: number;
+}
