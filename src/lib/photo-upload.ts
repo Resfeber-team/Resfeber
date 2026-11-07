@@ -95,6 +95,20 @@ export function getLocalPreview(rowId: string) {
   return previewByRow.get(rowId) ?? null;
 }
 
+const releasing = new Set<string>();
+
+/** 서명 URL로 바뀐 뒤 잠시 기다렸다가 로컬 미리보기를 해제 */
+export function releaseLocalPreview(rowId: string, delay = 3000) {
+  if (releasing.has(rowId) || !previewByRow.has(rowId)) return;
+  releasing.add(rowId);
+  setTimeout(() => {
+    const url = previewByRow.get(rowId);
+    if (url) URL.revokeObjectURL(url);
+    previewByRow.delete(rowId);
+    releasing.delete(rowId);
+  }, delay);
+}
+
 // ---------- EXIF / 이미지 처리 ----------
 
 function finite(n: unknown): n is number {

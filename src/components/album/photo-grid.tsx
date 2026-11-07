@@ -5,7 +5,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { CheckCircle, ImageSquare, Replay, Warning, X } from "@/components/icons";
 import { ProgressRing } from "@/components/album/progress-ring";
 import { UserAvatar } from "@/components/user-avatar";
-import type { TripPhoto } from "@/hooks/use-trip-photos";
+import { refreshSignedUrl, type TripPhoto } from "@/hooks/use-trip-photos";
 import { dismissUpload, retryUpload, type UploadItem } from "@/lib/photo-upload";
 import type { Profile } from "@/types/db";
 import { cn } from "@/lib/utils";
@@ -143,6 +143,7 @@ const PhotoTile = memo(function PhotoTile({
   const [failed, setFailed] = useState(false);
   const press = useRef<{ x: number; y: number; t: ReturnType<typeof setTimeout> } | null>(null);
   const fired = useRef(false);
+  const resigned = useRef(false);
 
   useEffect(() => setFailed(false), [photo.thumbUrl]);
 
@@ -192,7 +193,13 @@ const PhotoTile = memo(function PhotoTile({
             decoding="async"
             draggable={false}
             onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onError={() => {
+              // 서명 URL 만료 등: 한 번만 다시 서명해 본다
+              if (!resigned.current) {
+                resigned.current = true;
+                refreshSignedUrl(photo.thumb_path ?? photo.path);
+              } else setFailed(true);
+            }}
             className={cn("h-full w-full object-cover transition-[opacity,transform] duration-500 ease-out", loaded ? "scale-100 opacity-100" : "scale-[1.03] opacity-0")}
           />
         ) : (

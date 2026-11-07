@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Check, ChevronRight, Download, Loader2, MapPin, Pencil, Share2, Trash2, X } from "@/components/icons";
 import { useTrip } from "@/components/trip/trip-provider";
 import { UserAvatar } from "@/components/user-avatar";
-import { getFullUrl, peekFullUrl, type TripPhoto } from "@/hooks/use-trip-photos";
+import { getFullUrl, peekFullUrl, refreshSignedUrl, useSignedUrlVersion, type TripPhoto } from "@/hooks/use-trip-photos";
 import { deletePhotos, distanceMeters, updatePhoto } from "@/lib/photo-upload";
 import { downloadPhotos, prefetchPhotoFile, sharePhotos } from "@/lib/photo-share";
 import { cn } from "@/lib/utils";
@@ -56,24 +56,20 @@ function useViewport() {
   return size;
 }
 
+/** 현재·앞뒤 사진의 원본 URL (공용 서명 캐시 사용, 만료되면 다시 서명) */
 function useFullUrls(photos: TripPhoto[], idx: number) {
-  const [urls, setUrls] = useState<Record<string, string>>({});
+  const version = useSignedUrlVersion();
   useEffect(() => {
-    let alive = true;
     [idx, idx + 1, idx - 1].forEach((i) => {
       const p = photos[i];
-      if (!p || urls[p.id]) return;
-      const hit = peekFullUrl(p);
-      if (hit) {
-        setUrls((u) => ({ ...u, [p.id]: hit }));
-        return;
-      }
-      getFullUrl(p).then((u) => alive && u && setUrls((prev) => ({ ...prev, [p.id]: u })));
+      if (p && !peekFullUrl(p)) getFullUrl(p);
     });
-    return () => {
-      alive = false;
-    };
-  }, [photos, idx, urls]);
+  }, [photos, idx, version]);
+  const urls: Record<string, string | undefined> = {};
+  [idx - 1, idx, idx + 1].forEach((i) => {
+    const p = photos[i];
+    if (p) urls[p.id] = peekFullUrl(p) ?? undefined;
+  });
   return urls;
 }
 
@@ -287,6 +283,12 @@ function Slide({
   zoomPoint: { x: number; y: number } | null;
 }) {
   const [fullLoaded, setFullLoaded] = useState(false);
+  const retried = useRef<Set<string>>(new Set());
+  const resign = (path: string | null) => {
+    if (!path || retried.current.has(path)) return;
+    retried.current.add(path);
+    refreshSignedUrl(path);
+  };
   const scale = useMotionValue(1);
   const px = useMotionValue(0);
   const py = useMotionValue(0);
@@ -327,6 +329,7 @@ function Slide({
           src={photo.thumbUrl}
           alt=""
           draggable={false}
+          onError={() => resign(photo.thumb_path ?? photo.path)}
           className={cn("absolute inset-0 h-full w-full object-contain transition-opacity duration-300", fullLoaded && "opacity-0")}
         />
       ) : (
@@ -340,6 +343,10 @@ function Slide({
           alt={photo.caption ?? ""}
           draggable={false}
           onLoad={() => setFullLoaded(true)}
+          onError={() => {
+            setFullLoaded(false);
+            resign(photo.path);
+          }}
           className={cn("absolute inset-0 h-full w-full object-contain transition-opacity duration-300", fullLoaded ? "opacity-100" : "opacity-0")}
         />
       )}
