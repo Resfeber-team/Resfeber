@@ -61,7 +61,9 @@ export function useLiveQuery<T>(
 
   useEffect(() => {
     if (!key) return;
-    const cached = memory.has(key) ? (memory.get(key) as T) : readCache<T>(key);
+    // 다른 탭에서 갱신된 값이 있을 수 있으므로 저장소 값을 우선한다
+    const stored = readCache<T>(key);
+    const cached = stored !== undefined ? stored : (memory.get(key) as T | undefined);
     if (cached !== undefined) {
       setData(cached);
       setLoading(false);

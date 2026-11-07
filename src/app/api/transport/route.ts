@@ -30,8 +30,10 @@ export async function POST(request: Request) {
   if (!tripId || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
 
   const supabase = createClient();
-  const { data: claimData } = await supabase.auth.getClaims();
-  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
+  // 외부 유료 API를 호출하므로 철회된 세션까지 걸러내는 getUser로 확인
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
 
   const { data: trip } = await supabase.from("trips").select("id, currency, destination, dest_lat, dest_lng").eq("id", tripId).maybeSingle();

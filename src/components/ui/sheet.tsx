@@ -25,23 +25,26 @@ type SheetProps = {
   dark?: boolean;
 };
 
-/** iOS 키보드가 올라온 만큼의 높이 */
-function useKeyboardInset(active: boolean) {
-  const [inset, setInset] = React.useState(0);
+/** iOS 키보드가 올라왔을 때 실제로 보이는 영역 (visual viewport) */
+function useKeyboardViewport(active: boolean) {
+  const [vp, setVp] = React.useState<{ inset: number; height: number } | null>(null);
   React.useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     if (!active || !vv) return;
-    const update = () => setInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setVp(inset > 0 ? { inset, height: vv.height } : null);
+    };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
     return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
-      setInset(0);
+      setVp(null);
     };
   }, [active]);
-  return inset;
+  return vp;
 }
 
 export function BottomSheet({
@@ -61,7 +64,8 @@ export function BottomSheet({
   setActiveSnapPoint,
   dark,
 }: SheetProps) {
-  const keyboard = useKeyboardInset(open);
+  const vp = useKeyboardViewport(open);
+  const keyboard = vp?.inset ?? 0;
   const snapProps = snapPoints ? { snapPoints, activeSnapPoint, setActiveSnapPoint, fadeFromIndex: snapPoints.length - 1 } : {};
 
   return (
@@ -76,7 +80,7 @@ export function BottomSheet({
       <Drawer.Portal>
         {modal && <Drawer.Overlay className="fixed inset-0 z-40 bg-[rgba(10,12,24,0.38)] backdrop-blur-[2px]" />}
         <Drawer.Content
-          style={{ bottom: keyboard, maxHeight: keyboard ? `calc(100dvh - ${keyboard}px - 12px)` : undefined }}
+          style={{ bottom: keyboard, maxHeight: vp ? `calc(${vp.height}px - max(env(safe-area-inset-top), 12px))` : undefined }}
           className={cn(
             "fixed inset-x-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] outline-none transition-[bottom] duration-200",
             dark ? "bg-night-card text-white" : "bg-white shadow-[0_-8px_40px_-12px_rgba(15,18,34,0.25)]",

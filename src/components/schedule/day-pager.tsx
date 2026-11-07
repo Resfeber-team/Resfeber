@@ -27,7 +27,12 @@ export function DayPager({
   }, [index]);
 
   return (
-    <div ref={scroller} className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-1">
+    <div
+      ref={scroller}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+      className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-1"
+    >
       {days.map((d, i) => {
         const active = i === index;
         const isToday = d === today;

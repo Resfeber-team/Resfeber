@@ -49,7 +49,7 @@ export function BottomNav({ tripId }: { tripId: string }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold tracking-tight transition-colors duration-200 active:scale-95",
-                  active ? "text-primary" : "text-ink-subtle"
+                  active ? "text-primary" : "text-ink-muted"
                 )}
               >
                 {active && (
