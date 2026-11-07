@@ -25,11 +25,13 @@ export function directionsUrl(marker: Pick<Marker, "lat" | "lng" | "place_id" | 
 type Props = {
   marker: Marker | null;
   onClose: () => void;
+  /** 앱 안에서 길찾기 */
+  onDirections?: (marker: Marker) => void;
   children?: React.ReactNode;
   actions?: React.ReactNode;
 };
 
-export function MarkerSheet({ marker, onClose, children, actions }: Props) {
+export function MarkerSheet({ marker, onClose, onDirections, children, actions }: Props) {
   const { memberName, setMarkers } = useTrip();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -113,15 +115,22 @@ export function MarkerSheet({ marker, onClose, children, actions }: Props) {
             </span>
           </div>
 
-          {marker.memo && <p className="whitespace-pre-wrap rounded-2xl bg-surface p-3 text-sm">{marker.memo}</p>}
+          {marker.memo && <p className="whitespace-pre-wrap rounded-2xl bg-fill p-3.5 text-sm leading-relaxed">{marker.memo}</p>}
 
           <div className="grid grid-cols-2 gap-2">
-            <Button asChild>
-              <a href={directionsUrl(marker)} target="_blank" rel="noreferrer">
-                <Navigation />
+            {onDirections ? (
+              <Button onClick={() => onDirections(marker)}>
+                <Navigation weight="fill" />
                 길찾기
-              </a>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild>
+                <a href={directionsUrl(marker)} target="_blank" rel="noreferrer">
+                  <Navigation weight="fill" />
+                  길찾기
+                </a>
+              </Button>
+            )}
             {actions}
           </div>
 
@@ -129,12 +138,12 @@ export function MarkerSheet({ marker, onClose, children, actions }: Props) {
 
           <MarkerComments markerId={marker.id} />
 
-          <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
-            <Button variant="outline" onClick={() => setEditing(true)}>
+          <div className="grid grid-cols-2 gap-2 border-t border-border/70 pt-4">
+            <Button variant="ghost" className="bg-fill" onClick={() => setEditing(true)}>
               <Pencil />
               수정
             </Button>
-            <Button variant="outline" className="text-danger" onClick={remove}>
+            <Button variant="danger-soft" onClick={remove}>
               <Trash2 />
               삭제
             </Button>

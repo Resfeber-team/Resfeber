@@ -33,17 +33,17 @@ function MapScreen() {
           floating: (
             <>
               <MeetingPinButton />
-              <Button
-                variant="outline"
-                className="h-12 rounded-full bg-white px-4 shadow-lg"
+              <button
+                type="button"
+                className="glass press flex h-12 items-center gap-1.5 rounded-full px-4 text-[13px] font-bold shadow-float ring-1 ring-black/5"
                 onClick={() => {
                   const c = map?.getCenter();
                   if (c) setNearby({ center: { lat: c.lat(), lng: c.lng() } });
                 }}
               >
-                <Sparkles className="text-accent" />
+                <Sparkles className="h-[18px] w-[18px] text-accent" />
                 근처 추천
-              </Button>
+              </button>
             </>
           ),
           markerSheetChildren: (marker) => (

@@ -102,14 +102,14 @@ export function MeetingPinButton() {
 
   if (meeting) {
     return (
-      <Button variant="outline" className="h-12 rounded-full bg-white px-4 shadow-lg" onClick={clear}>
+      <Button variant="glass" className="h-12 rounded-full px-4 text-[13px] font-bold" onClick={clear}>
         <X className="text-accent" />
         합류 핀 해제
       </Button>
     );
   }
   return (
-    <Button variant="outline" className="h-12 rounded-full bg-white px-4 shadow-lg" onClick={place}>
+    <Button variant="glass" className="h-12 rounded-full px-4 text-[13px] font-bold" onClick={place}>
       <Flag className="text-accent" />
       여기서 만나자
     </Button>
