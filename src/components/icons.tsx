@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import type { Icon as PhosphorIcon, IconProps } from "@phosphor-icons/react";
 import {
+  Airplane as PAirplane,
   AirplaneLanding as PAirplaneLanding,
   AirplaneTakeoff as PAirplaneTakeoff,
   AirplaneTilt as PAirplaneTilt,
@@ -10,6 +11,7 @@ import {
   ArrowSquareOut as PArrowSquareOut,
   ArrowsClockwise as PArrowsClockwise,
   ArrowsDownUp as PArrowsDownUp,
+  ArrowsOutSimple as PArrowsOutSimple,
   Barcode as PBarcode,
   Bed as PBed,
   Bell as PBell,
@@ -50,15 +52,18 @@ import {
   Drop as PDrop,
   FileText as PFileText,
   Flag as PFlag,
+  Flashlight as PFlashlight,
   ForkKnife as PForkKnife,
   GearSix as PGearSix,
   Globe as PGlobe,
   GpsFix as PGpsFix,
   HandCoins as PHandCoins,
+  Hourglass as PHourglass,
   House as PHouse,
   ImageSquare as PImageSquare,
   Images as PImages,
   Info as PInfo,
+  Keyboard as PKeyboard,
   ListChecks as PListChecks,
   LockSimple as PLockSimple,
   MagnifyingGlass as PMagnifyingGlass,
@@ -80,6 +85,7 @@ import {
   Receipt as PReceipt,
   Scan as PScan,
   SealCheck as PSealCheck,
+  Seat as PSeat,
   ShareNetwork as PShareNetwork,
   ShoppingBag as PShoppingBag,
   SignOut as PSignOut,
@@ -88,7 +94,9 @@ import {
   Sparkle as PSparkle,
   Star as PStar,
   Storefront as PStorefront,
+  SuitcaseRolling as PSuitcaseRolling,
   Sun as PSun,
+  SunDim as PSunDim,
   Thermometer as PThermometer,
   Ticket as PTicket,
   Timer as PTimer,
@@ -220,6 +228,14 @@ export const CloudFog = /*#__PURE__*/ icon(PCloudFog);
 export const Mountains = /*#__PURE__*/ icon(PMountains);
 export const SealCheck = /*#__PURE__*/ icon(PSealCheck);
 export const DeviceMobile = /*#__PURE__*/ icon(PDeviceMobile);
+export const Airplane = /*#__PURE__*/ icon(PAirplane, { weight: "fill" });
+export const Expand = /*#__PURE__*/ icon(PArrowsOutSimple, { weight: "bold" });
+export const Flashlight = /*#__PURE__*/ icon(PFlashlight);
+export const Hourglass = /*#__PURE__*/ icon(PHourglass);
+export const Keyboard = /*#__PURE__*/ icon(PKeyboard);
+export const Seat = /*#__PURE__*/ icon(PSeat);
+export const Suitcase = /*#__PURE__*/ icon(PSuitcaseRolling);
+export const SunDim = /*#__PURE__*/ icon(PSunDim);
 
 /** 탭바처럼 활성 상태에 채움 아이콘이 필요한 곳에서 사용 */
 export const NavIcons = {
