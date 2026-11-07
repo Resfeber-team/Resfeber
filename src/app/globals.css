@@ -3,10 +3,21 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --nav-h: 64px;
+    --nav-gap: 12px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+    /* 하단 탭바가 차지하는 높이 (콘텐츠 하단 여백 계산용) */
+    --nav-space: calc(var(--nav-h) + max(var(--nav-gap), var(--safe-b)) + 8px);
+  }
   html,
   body {
     @apply bg-background text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.01em;
   }
   body {
     overscroll-behavior-y: none;
@@ -15,6 +26,53 @@
   textarea,
   select {
     font-size: 16px;
+  }
+  button,
+  a {
+    touch-action: manipulation;
+  }
+  /* iOS 날짜·시간 입력이 가운데 정렬되고 높이가 무너지는 문제 */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: flex;
+    align-items: center;
+    min-height: 3.25rem;
+    line-height: 1.25;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  input::-webkit-calendar-picker-indicator {
+    opacity: 0.45;
+  }
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='none' stroke='%236B7185' stroke-linecap='round' stroke-linejoin='round' stroke-width='24' d='m208 96-80 80-80-80'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.9rem center;
+    background-size: 1rem;
+    padding-right: 2.5rem !important;
+  }
+}
+
+@layer components {
+  /* 입력 필드 공통 스타일 */
+  .field {
+    @apply flex h-[3.25rem] w-full rounded-xl border border-transparent bg-fill px-4 text-base font-medium text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-ink-subtle focus:border-primary/50 focus:bg-white focus:shadow-glow disabled:opacity-50;
+  }
+  .glass {
+    @apply bg-white/80 backdrop-blur-xl backdrop-saturate-150;
+  }
+  .glass-dark {
+    @apply bg-night/70 backdrop-blur-xl backdrop-saturate-150;
+  }
+  .press {
+    @apply transition-transform duration-150 ease-spring active:scale-[0.96];
   }
 }
 
@@ -25,11 +83,23 @@
   .pt-safe {
     padding-top: env(safe-area-inset-top);
   }
+  .pb-nav {
+    padding-bottom: calc(var(--nav-space) + 16px);
+  }
+  .bottom-nav-offset {
+    bottom: calc(var(--nav-space) + 4px);
+  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
   .no-scrollbar {
     scrollbar-width: none;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .text-balance {
+    text-wrap: balance;
   }
 }
 
