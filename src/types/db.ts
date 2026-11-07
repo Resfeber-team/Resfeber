@@ -66,7 +66,42 @@ export interface Flight {
   departure_time: string;
   arrival_time: string;
   created_at: string;
+  passenger_name?: string | null;
+  booking_ref?: string | null;
+  seat?: string | null;
+  cabin?: string | null;
+  barcode_text?: string | null;
+  barcode_format?: BarcodeFormat | null;
+  status_json?: StoredFlightStatus | null;
+  status_checked_at?: string | null;
 }
+
+export type BarcodeFormat = "pdf417" | "aztec" | "qrcode" | "datamatrix";
+
+export type FlightStatusEndpoint = {
+  iata?: string | null;
+  airport?: string | null;
+  timezone?: string | null;
+  terminal: string | null;
+  gate: string | null;
+  delay: number | null;
+  /** UTC ISO */
+  scheduled?: string | null;
+  estimated: string | null;
+  actual: string | null;
+};
+
+/** /api/flight-status 응답의 운항 상태 */
+export type FlightStatus = {
+  status: string;
+  flight_date?: string | null;
+  airline?: string | null;
+  departure: FlightStatusEndpoint;
+  arrival: FlightStatusEndpoint & { baggage: string | null };
+};
+
+/** flights.status_json 에 저장되는 형태 (게이트 변경 이력 포함) */
+export type StoredFlightStatus = FlightStatus & { prev_gate?: string | null; gate_changed_at?: string | null };
 
 export type ScheduleType = "spot" | "flight" | "checkin" | "breakfast" | "lunch" | "dinner";
 
