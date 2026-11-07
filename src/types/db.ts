@@ -209,11 +209,19 @@ export interface MeetingPoint {
   created_at: string;
 }
 
+/** 여행방 사진 (앨범 + 마커 사진) */
 export interface MarkerPhoto {
   id: string;
-  marker_id: string;
+  marker_id: string | null;
   trip_id: string;
   user_id: string;
   path: string;
   created_at: string;
+  taken_at: string | null;
+  lat: number | null;
+  lng: number | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  thumb_path: string | null;
 }
