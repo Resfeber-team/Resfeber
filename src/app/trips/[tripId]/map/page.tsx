@@ -7,6 +7,7 @@ import { Sparkles, Vote } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { MapsProvider, TripMap, hasMapsKey } from "@/components/map/trip-map";
 import { MarkerListView } from "@/components/map/marker-list-view";
+import { PhotoMarkersLayer } from "@/components/album/photo-markers-layer";
 import { LocationOverlay, MeetingPinButton } from "@/components/location/location-layer";
 import { MarkerPhotos } from "@/components/map/marker-photos";
 import { NearbySheet } from "@/components/map/nearby-sheet";
@@ -29,7 +30,12 @@ function MapScreen() {
       <TripMap
         extensions={{
           topRight: <WeatherChip />,
-          overlay: <LocationOverlay />,
+          overlay: (
+            <>
+              <LocationOverlay />
+              <PhotoMarkersLayer />
+            </>
+          ),
           floating: (
             <>
               <MeetingPinButton />
