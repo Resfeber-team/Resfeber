@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { differenceInCalendarDays, format } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Pencil, PlaneLanding, PlaneTakeoff, Trash2 } from "lucide-react";
+import { Pencil, PlaneLanding, PlaneTakeoff, Trash2 } from "@/components/icons";
 import { Badge, Card } from "@/components/ui/card";
 import { countdown } from "@/lib/datetime";
 import type { Flight } from "@/types/db";

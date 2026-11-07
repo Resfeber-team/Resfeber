@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ko } from "date-fns/locale";
-import { CalendarPlus, Check, Clock, Lock, MapPin, Trash2, Trophy } from "lucide-react";
+import { CalendarPlus, Check, Clock, Lock, MapPin, Trash2, Trophy } from "@/components/icons";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

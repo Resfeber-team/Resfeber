@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { Loader2, RefreshCw, Sparkles, Ticket, TrainFront } from "lucide-react";
+import { Loader2, RefreshCw, Sparkles, Ticket, TrainFront } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";

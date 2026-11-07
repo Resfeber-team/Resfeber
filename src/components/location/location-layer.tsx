@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ko } from "date-fns/locale";
-import { Flag, X } from "lucide-react";
+import { Flag, X } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";

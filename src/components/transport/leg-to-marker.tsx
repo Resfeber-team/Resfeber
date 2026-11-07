@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, TrainFront } from "lucide-react";
+import { Loader2, TrainFront } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";

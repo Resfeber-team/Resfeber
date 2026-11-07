@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { ArrowDownUp } from "lucide-react";
+import { ArrowDownUp } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +24,7 @@ export default function ExchangePage() {
   const result = convert(value, from, to);
 
   const select = (v: string, onChange: (v: string) => void, id: string) => (
-    <select id={id} className="h-12 w-full rounded-xl border border-border bg-white px-4 text-base font-semibold" value={v} onChange={(e) => onChange(e.target.value)}>
+    <select id={id} className="field font-semibold" value={v} onChange={(e) => onChange(e.target.value)}>
       {CURRENCIES.map((c) => (
         <option key={c.code} value={c.code}>
           {c.code} · {c.label}

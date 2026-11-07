@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useState } from "react";
-import { ChevronDown, Clock, ExternalLink, Globe, Phone, Star, Users } from "lucide-react";
+import { ChevronDown, Clock, ExternalLink, Globe, Phone, Star, Users } from "@/components/icons";
 import { usePlaceDetails } from "@/hooks/use-place-details";
 import { OPEN_STATE_META, stateNow } from "@/lib/opening-hours";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ export function PlaceDetailsSection({ placeId }: { placeId: string | null }) {
         {closedForGood && <span className="text-xs font-bold text-danger">폐업</span>}
         {details.rating != null && (
           <span className="inline-flex items-center gap-1 text-sm font-semibold">
-            <Star className="h-4 w-4 fill-accent text-accent" />
+            <Star weight="fill" className="h-4 w-4 text-accent" />
             {details.rating.toFixed(1)}
             <span className="text-xs text-ink-muted">({details.userRatingCount?.toLocaleString() ?? 0})</span>
           </span>

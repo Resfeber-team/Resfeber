@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MapPin, Plus, X } from "lucide-react";
+import { MapPin, Plus, X } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -121,7 +121,7 @@ export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean;
             <div className="no-scrollbar -mx-5 mb-3 flex gap-2 overflow-x-auto px-5">
               {suggestions.map((m) => (
                 <Chip key={m.id} selected={options.some((o) => o.markerId === m.id)} color={CATEGORY_META[m.category].color} onClick={() => toggleMarker(m.id, m.name)}>
-                  {CATEGORY_META[m.category].emoji} {m.name}
+                  {m.name}
                 </Chip>
               ))}
             </div>

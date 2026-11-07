@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState } from "react";
-import { Camera, Loader2, Trash2, X } from "lucide-react";
+import { Camera, Loader2, Trash2, X } from "@/components/icons";
 import { toast } from "sonner";
 import { useTrip } from "@/components/trip/trip-provider";
 import { PHOTO_BUCKET, useMarkerPhotos, type PhotoWithUrl } from "@/hooks/use-marker-photos";

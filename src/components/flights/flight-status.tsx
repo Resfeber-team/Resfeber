@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Radar } from "lucide-react";
+import { Loader2, Radar } from "@/components/icons";
 import { toast } from "sonner";
 import type { FlightStatus } from "@/app/api/flight-status/route";
 import { localDate } from "@/lib/datetime";

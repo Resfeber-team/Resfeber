@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { Plane, Plus } from "lucide-react";
+import { Plane, Plus } from "@/components/icons";
 import { toast } from "sonner";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -90,7 +90,7 @@ export default function FlightsPage() {
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto max-w-lg px-4 pb-safe">
+      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg px-4">
         <Button
           size="lg"
           className="w-full shadow-lg"

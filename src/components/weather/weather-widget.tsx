@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { Umbrella } from "lucide-react";
+import { Umbrella } from "@/components/icons";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useWeather } from "@/hooks/use-weather";
 import { cn } from "@/lib/utils";
