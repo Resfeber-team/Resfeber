@@ -9,6 +9,7 @@ import { Bus, Car, Check, ChevronLeft, Clock, Footprints, Loader2, Pause, Play, 
 import { MapPolyline } from "@/components/map/polyline";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useScheduleItems } from "@/hooks/use-trip-data";
+import { useTripPhotos } from "@/hooks/use-trip-photos";
 import { dayStops, fetchLegs, type Stop } from "@/hooks/use-route";
 import type { DirectionsRoute } from "@/lib/server/directions";
 import { formatDate, tripDays } from "@/lib/date";
@@ -160,6 +161,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
   const router = useRouter();
   const { trip, markers } = useTrip();
   const { data: items } = useScheduleItems(trip.id);
+  const { photos } = useTripPhotos(trip.id);
   const days = useMemo(() => tripDays(trip.start_date, trip.end_date), [trip.start_date, trip.end_date]);
   const stopsByDay = useMemo(() => days.map((d) => dayStops(items, markers, d)), [days, items, markers]);
   const playable = days.map((_, i) => i).filter((i) => stopsByDay[i].length > 1);
@@ -496,9 +498,30 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
                   </p>
                 </>
               ) : (
-                <p className="mt-1.5 text-sm font-semibold text-white/60">
-                  {leg.to.item.time ? `${leg.to.item.time.slice(0, 5)} 일정` : "일정"} · {Math.min(currentStopSeq, allStops.length)} / {allStops.length}번째 장소
-                </p>
+                <>
+                  <p className="mt-1.5 text-sm font-semibold text-white/60">
+                    {leg.to.item.time ? `${leg.to.item.time.slice(0, 5)} 일정` : "일정"} · {Math.min(currentStopSeq, allStops.length)} / {allStops.length}번째 장소
+                  </p>
+                  {(() => {
+                    const here = photos.filter((p) => p.marker_id === leg.to.marker.id && p.thumbUrl).slice(0, 4);
+                    if (!here.length) return null;
+                    return (
+                      <div className="mt-3 flex gap-2">
+                        {here.map((p, i) => (
+                          <motion.img
+                            key={p.id}
+                            src={p.thumbUrl!}
+                            alt=""
+                            initial={{ opacity: 0, y: 10, rotate: i % 2 ? 4 : -4, scale: 0.8 }}
+                            animate={{ opacity: 1, y: 0, rotate: i % 2 ? 2 : -2, scale: 1 }}
+                            transition={{ delay: 0.08 * i, type: "spring", stiffness: 400, damping: 22 }}
+                            className="h-16 w-16 rounded-xl object-cover ring-2 ring-white/80"
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </>
               )}
             </motion.div>
           )}
