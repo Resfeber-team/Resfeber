@@ -4,6 +4,7 @@ import { LogOut, Plus, Plane } from "@/components/icons";
 import { BrandMark } from "@/components/brand";
 import { JoinByCode } from "@/components/trip/join-by-code";
 import { TripCard } from "@/components/trip/trip-card";
+import { TripWeatherBadge } from "@/components/weather/trip-weather-badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user-avatar";
@@ -71,7 +72,11 @@ export default async function TripsPage() {
           <ul className="flex flex-col gap-4">
             {active.map(({ trip, count }) => (
               <li key={trip.id}>
-                <TripCard trip={trip} memberCount={count} />
+                <TripCard
+                  trip={trip}
+                  memberCount={count}
+                  extra={trip.dest_lat != null && trip.dest_lng != null ? <TripWeatherBadge lat={trip.dest_lat} lng={trip.dest_lng} /> : undefined}
+                />
               </li>
             ))}
           </ul>

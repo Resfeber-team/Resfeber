@@ -103,6 +103,12 @@ import {
   Warning as PWarning,
   WifiSlash as PWifiSlash,
   Wind as PWind,
+  Hoodie as PHoodie,
+  Snowflake as PSnowflake,
+  Sunglasses as PSunglasses,
+  SunHorizon as PSunHorizon,
+  ThermometerCold as PThermometerCold,
+  ThermometerHot as PThermometerHot,
   X as PX,
 } from "@phosphor-icons/react/dist/ssr";
 
@@ -220,6 +226,12 @@ export const CloudFog = /*#__PURE__*/ icon(PCloudFog);
 export const Mountains = /*#__PURE__*/ icon(PMountains);
 export const SealCheck = /*#__PURE__*/ icon(PSealCheck);
 export const DeviceMobile = /*#__PURE__*/ icon(PDeviceMobile);
+export const SunHorizon = /*#__PURE__*/ icon(PSunHorizon);
+export const Snowflake = /*#__PURE__*/ icon(PSnowflake);
+export const ThermometerHot = /*#__PURE__*/ icon(PThermometerHot);
+export const ThermometerCold = /*#__PURE__*/ icon(PThermometerCold);
+export const Sunglasses = /*#__PURE__*/ icon(PSunglasses);
+export const Hoodie = /*#__PURE__*/ icon(PHoodie);
 
 /** 탭바처럼 활성 상태에 채움 아이콘이 필요한 곳에서 사용 */
 export const NavIcons = {
