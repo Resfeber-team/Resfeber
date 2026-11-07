@@ -454,9 +454,13 @@ export async function updatePhoto(id: string, patchRow: Partial<Pick<MarkerPhoto
   if (error) throw error;
 }
 
+/** 파일을 먼저 지우고 성공했을 때만 행을 지운다 (행만 남으면 다시 지울 수 있지만, 파일만 남으면 찾을 수 없다) */
 export async function deletePhotos(rows: Pick<MarkerPhoto, "id" | "path" | "thumb_path">[]) {
   if (!rows.length) return;
   const supabase = createClient();
+  const paths = rows.flatMap((r) => (r.thumb_path ? [r.path, r.thumb_path] : [r.path]));
+  const { error: storageError } = await supabase.storage.from(PHOTO_BUCKET).remove(paths);
+  if (storageError) throw storageError;
   const { error } = await supabase
     .from("marker_photos")
     .delete()
@@ -465,8 +469,6 @@ export async function deletePhotos(rows: Pick<MarkerPhoto, "id" | "path" | "thum
       rows.map((r) => r.id)
     );
   if (error) throw error;
-  const paths = rows.flatMap((r) => (r.thumb_path ? [r.path, r.thumb_path] : [r.path]));
-  await supabase.storage.from(PHOTO_BUCKET).remove(paths);
   rows.forEach((r) => {
     const url = previewByRow.get(r.id);
     if (url) URL.revokeObjectURL(url);
