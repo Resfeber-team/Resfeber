@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { computeAuto, computeDirections, type DirectionsMode, type DirectionsRoute } from "@/lib/server/directions";
+import { computeAuto, computeDirections, takeBudget, UpstreamError, type DirectionsMode, type DirectionsRoute } from "@/lib/server/directions";
 import { createClient } from "@/lib/supabase/server";
 
 type Point = { lat: number; lng: number };
@@ -30,18 +30,37 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as Body;
 
+  const tooMany = () => NextResponse.json({ error: "잠시 후 다시 시도해 주세요." }, { status: 429 });
+
   if (Array.isArray(body.points)) {
     const points = body.points.filter(valid).slice(0, 25);
     if (points.length < 2) return NextResponse.json({ legs: [] });
-    const legs = await Promise.all(points.slice(1).map((to, i) => computeAuto(points[i], to, key).catch(() => null)));
+    if (!takeBudget(user.id, points.length - 1)) return tooMany();
+    // 동시 외부 호출을 4개로 제한
+    const legs: (DirectionsRoute | null)[] = new Array(points.length - 1).fill(null);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(4, legs.length) }, async () => {
+        while (next < legs.length) {
+          const i = next++;
+          legs[i] = await computeAuto(points[i], points[i + 1], key).catch(() => null);
+        }
+      })
+    );
     return NextResponse.json({ legs });
   }
 
   if (!valid(body.from) || !valid(body.to)) return NextResponse.json({ error: "출발지와 도착지가 필요해요." }, { status: 400 });
+  if (!takeBudget(user.id, 1)) return tooMany();
   const mode = body.mode ?? "AUTO";
-  const route =
-    mode === "AUTO"
-      ? await computeAuto(body.from, body.to, key, body.departureTime)
-      : await computeDirections(body.from, body.to, mode, key, body.departureTime);
-  return NextResponse.json({ route });
+  try {
+    const route =
+      mode === "AUTO"
+        ? await computeAuto(body.from, body.to, key, body.departureTime)
+        : await computeDirections(body.from, body.to, mode, key, body.departureTime);
+    return NextResponse.json({ route });
+  } catch (e) {
+    if (e instanceof UpstreamError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
+    throw e;
+  }
 }

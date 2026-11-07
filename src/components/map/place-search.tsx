@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import * as Dialog from "@radix-ui/react-dialog";
+import { motion } from "framer-motion";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { ArrowLeft, Clock, Coffee, ForkKnife, Loader2, MapPin, Mountains, Search, ShoppingBag, Storefront, TrainFront, X, type AppIcon } from "@/components/icons";
 import { useTrip } from "@/components/trip/trip-provider";
@@ -90,9 +91,12 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const token = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  /** 마지막 요청 번호 (늦게 도착한 이전 응답은 버린다) */
+  const req = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    req.current += 1;
     if (!open) return;
     setQuery("");
     setSuggestions([]);
@@ -130,6 +134,7 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
 
   const searchText = async (text: string, label = text) => {
     if (!places || !text.trim()) return;
+    const id = ++req.current;
     setBusy(true);
     pushRecent(label);
     try {
@@ -142,22 +147,26 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
         maxResultCount: 15,
         ...(bounds ? { locationBias: bounds } : center ? { locationBias: { center, radius: 5000 } } : {}),
       });
+      if (id !== req.current) return;
       const list = found.map(toFound).filter((p): p is FoundPlace => Boolean(p));
       onResults(list, label);
       onClose();
     } catch {
+      if (id !== req.current) return;
       onResults([], label);
       onClose();
     } finally {
-      setBusy(false);
+      if (id === req.current) setBusy(false);
     }
   };
 
   const pickPrediction = async (p: google.maps.places.PlacePrediction) => {
+    const id = ++req.current;
     setBusy(true);
     try {
       const place = p.toPlace();
       await place.fetchFields({ fields: FIELDS });
+      if (id !== req.current) return;
       const found = toFound(place);
       if (found) {
         pushRecent(found.name);
@@ -165,7 +174,7 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
         onClose();
       }
     } finally {
-      setBusy(false);
+      if (id === req.current) setBusy(false);
       token.current = places ? new places.AutocompleteSessionToken() : null;
     }
   };
@@ -175,19 +184,24 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
   const savedMatches = q ? markers.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 4) : [];
 
   return (
-    <AnimatePresence>
-      {open && (
+    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Content
+          asChild
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            input.current?.focus();
+          }}
+        >
         <motion.div
-          key="search"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[45] flex flex-col bg-background"
-          role="dialog"
-          aria-label="장소 검색"
+          className="fixed inset-0 z-[45] flex flex-col bg-background outline-none"
         >
-          <motion.div initial={{ y: -12 }} animate={{ y: 0 }} exit={{ y: -12 }} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="px-3 pt-safe">
+          <Dialog.Title className="sr-only">장소 검색</Dialog.Title>
+          <motion.div initial={{ y: -12 }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 500, damping: 40 }} className="px-3 pt-safe">
             <form
               className="mt-2 flex h-[52px] items-center gap-1 rounded-2xl bg-white pl-1 pr-2 shadow-card ring-1 ring-black/5"
               onSubmit={(e) => {
@@ -309,8 +323,9 @@ export function PlaceSearch({ open, onClose, onPick, onResults, onPickMarker }: 
             {center && query && suggestions.length === 0 && !busy && places && <p className="mt-6 text-center text-sm text-ink-muted">검색어를 입력하고 키보드의 검색을 눌러 보세요.</p>}
           </div>
         </motion.div>
-      )}
-    </AnimatePresence>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

@@ -56,7 +56,9 @@ function lerpAngle(a: number, b: number, t: number) {
 /** 구간 경로 데이터 */
 function useTrack(dayIdxs: number[], stopsByDay: Stop[][]) {
   const [track, setTrack] = useState<TrackLeg[] | null>(null);
-  const signature = dayIdxs.map((i) => stopsByDay[i]?.map((s) => s.marker.id).join(",")).join("|");
+  const signature = dayIdxs
+    .map((i) => `${i}:` + (stopsByDay[i] ?? []).map((s) => `${s.item.id}@${s.marker.lat},${s.marker.lng}@${s.item.time ?? ""}@${s.marker.name}`).join(","))
+    .join("|");
 
   useEffect(() => {
     let alive = true;

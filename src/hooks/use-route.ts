@@ -8,7 +8,14 @@ import type { Marker, ScheduleItem } from "@/types/db";
 
 export type { DirectionsRoute, DirectionsMode };
 
-const memo = new Map<string, Promise<unknown>>();
+const memo = new Map<string, { at: number; p: Promise<unknown> }>();
+const MEMO_TTL = 15 * 60e3;
+function memoGet(key: string) {
+  const m = memo.get(key);
+  if (m && Date.now() - m.at < MEMO_TTL) return m.p;
+  memo.delete(key);
+  return undefined;
+}
 
 function storageGet<T>(key: string): T | undefined {
   try {
@@ -39,45 +46,45 @@ async function post<T>(body: unknown): Promise<T> {
 }
 
 export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string) {
-  const key = `rf:dir:${r5(from)}>${r5(to)}:${mode}:${mode === "TRANSIT" ? (departureTime ?? "now").slice(0, 13) : ""}`;
-  const stored = storageGet<DirectionsRoute | null>(key);
-  if (stored !== undefined && mode !== "TRANSIT") return Promise.resolve(stored);
-  if (!memo.has(key)) {
-    memo.set(
-      key,
-      post<{ route: DirectionsRoute | null }>({ from, to, mode, departureTime })
-        .then((d) => {
-          storageSet(key, d.route);
-          return d.route;
-        })
-        .catch((e) => {
-          memo.delete(key);
-          throw e;
-        })
-    );
-  }
-  return memo.get(key) as Promise<DirectionsRoute | null>;
+  // 대중교통은 출발 시각(지정 없으면 현재 15분 단위)에 따라 결과가 달라진다
+  const slot = mode === "TRANSIT" || mode === "AUTO" ? Math.floor(new Date(departureTime ?? Date.now()).getTime() / (15 * 60e3)) : 0;
+  const key = `rf:dir:${r5(from)}>${r5(to)}:${mode}:${slot}`;
+  const timeless = mode === "WALK" || mode === "DRIVE";
+  const stored = timeless ? storageGet<DirectionsRoute | null>(key) : undefined;
+  if (stored) return Promise.resolve(stored);
+  const hit = memoGet(key);
+  if (hit) return hit as Promise<DirectionsRoute | null>;
+  const p = post<{ route: DirectionsRoute | null }>({ from, to, mode, departureTime })
+    .then((d) => {
+      if (timeless && d.route) storageSet(key, d.route);
+      return d.route;
+    })
+    .catch((e) => {
+      memo.delete(key);
+      throw e;
+    });
+  memo.set(key, { at: Date.now(), p });
+  return p;
 }
 
 export function fetchLegs(points: LatLng[]) {
   const key = `rf:legs:${points.map(r5).join("|")}`;
   const stored = storageGet<(DirectionsRoute | null)[]>(key);
   if (stored) return Promise.resolve(stored);
-  if (!memo.has(key)) {
-    memo.set(
-      key,
-      post<{ legs: (DirectionsRoute | null)[] }>({ points })
-        .then((d) => {
-          storageSet(key, d.legs);
-          return d.legs;
-        })
-        .catch((e) => {
-          memo.delete(key);
-          throw e;
-        })
-    );
-  }
-  return memo.get(key) as Promise<(DirectionsRoute | null)[]>;
+  const hit = memoGet(key);
+  if (hit) return hit as Promise<(DirectionsRoute | null)[]>;
+  const p = post<{ legs: (DirectionsRoute | null)[] }>({ points })
+    .then((d) => {
+      // 일부 구간이 실패했으면 다음에 다시 시도하도록 저장하지 않는다
+      if (d.legs.every(Boolean)) storageSet(key, d.legs);
+      return d.legs;
+    })
+    .catch((e) => {
+      memo.delete(key);
+      throw e;
+    });
+  memo.set(key, { at: Date.now(), p });
+  return p;
 }
 
 export type Stop = { item: ScheduleItem; marker: Marker; order: number };
