@@ -1,13 +1,14 @@
+import { CircleDollarSign, ForkKnife, ShoppingBag, Ticket, TrainFront } from "@/components/icons";
 import type { Expense, Settlement } from "@/types/db";
 
 export type Transfer = { from: string; to: string; amount: number };
 
 export const EXPENSE_CATEGORY_META = {
-  food: { label: "식비", emoji: "🍜", color: "#E74C3C" },
-  transport: { label: "교통", emoji: "🚃", color: "#27AE60" },
-  ticket: { label: "입장료", emoji: "🎟️", color: "#6366F1" },
-  shopping: { label: "쇼핑", emoji: "🛍️", color: "#F39C12" },
-  other: { label: "기타", emoji: "💳", color: "#95A5A6" },
+  food: { label: "식비", emoji: "🍜", color: "#F43F5E", icon: ForkKnife },
+  transport: { label: "교통", emoji: "🚃", color: "#10B981", icon: TrainFront },
+  ticket: { label: "입장료", emoji: "🎟️", color: "#6366F1", icon: Ticket },
+  shopping: { label: "쇼핑", emoji: "🛍️", color: "#F59E0B", icon: ShoppingBag },
+  other: { label: "기타", emoji: "💳", color: "#64748B", icon: CircleDollarSign },
 } as const;
 
 export function expenseKrw(e: Pick<Expense, "amount" | "amount_krw" | "currency">, convert?: (a: number, from: string) => number) {

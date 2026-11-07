@@ -1,42 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { BarChart3, ChevronRight, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "lucide-react";
+import { BarChart3, ChevronRight, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { useTrip } from "@/components/trip/trip-provider";
 import { formatRange } from "@/lib/date";
 
 const MENU = [
-  { href: "flights", label: "항공편", desc: "등록 · D-day 카운트다운", icon: Plane },
-  { href: "checklist", label: "체크리스트", desc: "공용 · 개인 준비물", icon: ListChecks },
-  { href: "polls", label: "투표", desc: "장소 후보 투표", icon: Vote },
-  { href: "exchange", label: "환율 계산기", desc: "현지 통화 ↔ 원화", icon: CircleDollarSign },
-  { href: "report", label: "여행 리포트", desc: "요약 카드 · SNS 공유", icon: BarChart3 },
-  { href: "settings", label: "설정", desc: "여행방 관리 · 위치 공유 · 오프라인", icon: Settings },
+  { href: "flights", label: "항공편 · 탑승권", desc: "탑승권 스캔 · 게이트 · 운항 상태", icon: Plane, color: "#4F46E5" },
+  { href: "checklist", label: "체크리스트", desc: "공용 · 개인 준비물", icon: ListChecks, color: "#12B76A" },
+  { href: "polls", label: "투표", desc: "장소 후보 투표", icon: Vote, color: "#F79009" },
+  { href: "exchange", label: "환율 계산기", desc: "현지 통화 ↔ 원화", icon: CircleDollarSign, color: "#0284C7" },
+  { href: "report", label: "여행 리포트", desc: "요약 카드 · SNS 공유", icon: BarChart3, color: "#F43F5E" },
+  { href: "settings", label: "설정", desc: "여행방 관리 · 위치 공유 · 오프라인", icon: Settings, color: "#64748B" },
 ];
 
 export default function MorePage() {
   const { trip } = useTrip();
   return (
     <TabPage>
-      <PageHeader title="더보기" back="/trips" />
-      <div className="mb-4 rounded-2xl bg-primary p-5 text-white">
-        <p className="text-sm text-light">{trip.destination ?? "여행지 미정"}</p>
-        <p className="mt-1 text-xl font-bold">{trip.name}</p>
-        <p className="mt-1 text-sm text-white/80">{formatRange(trip.start_date, trip.end_date)}</p>
+      <PageHeader title="더보기" back="/trips" large />
+      <div className="relative mb-5 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-[0_16px_40px_-16px_rgba(59,130,246,0.7)]">
+        <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M-10 100 C 60 40, 110 120, 170 70 S 260 20, 320 50" fill="none" stroke="white" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
+        </svg>
+        <p className="relative text-sm font-medium text-white/75">{trip.destination ?? "여행지 미정"}</p>
+        <p className="relative mt-1 text-[22px] font-extrabold tracking-tight">{trip.name}</p>
+        <p className="relative mt-1 text-sm text-white/80">{formatRange(trip.start_date, trip.end_date)}</p>
       </div>
-      <ul className="overflow-hidden rounded-2xl bg-white ring-1 ring-border/60">
-        {MENU.map(({ href, label, desc, icon: Icon }) => (
-          <li key={href} className="border-b border-border/60 last:border-0">
-            <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[64px] items-center gap-3 px-4 active:bg-surface">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface text-secondary">
-                <Icon className="h-5 w-5" />
+      <ul className="overflow-hidden rounded-3xl bg-white shadow-card">
+        {MENU.map(({ href, label, desc, icon: Icon, color }) => (
+          <li key={href} className="border-b border-border/70 last:border-0">
+            <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[68px] items-center gap-3.5 px-4 transition-colors active:bg-fill">
+              <span className="flex h-10 w-10 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: color }}>
+                <Icon weight="fill" className="h-5 w-5" />
               </span>
               <span className="flex-1">
                 <span className="block font-semibold">{label}</span>
                 <span className="block text-xs text-ink-muted">{desc}</span>
               </span>
-              <ChevronRight className="h-5 w-5 text-light" />
+              <ChevronRight className="h-4 w-4 text-ink-subtle" />
             </Link>
           </li>
         ))}

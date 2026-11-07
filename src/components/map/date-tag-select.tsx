@@ -9,7 +9,7 @@ export function DateTagSelect({ value, onChange, id }: { value: string | null; o
   return (
     <select
       id={id}
-      className="h-12 w-full rounded-xl border border-border bg-white px-4 text-base"
+      className="field"
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value || null)}
     >

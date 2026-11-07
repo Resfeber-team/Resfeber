@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDownWideNarrow, MapPin, Plus } from "lucide-react";
+import { ArrowDownWideNarrow, MapPin, Plus } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -13,6 +13,7 @@ import { DayPager, useSwipe } from "@/components/schedule/day-pager";
 import { ScheduleItemSheet, type ItemDraft } from "@/components/schedule/item-sheet";
 import { TimelineItem } from "@/components/schedule/timeline-item";
 import { useScheduleItems } from "@/hooks/use-trip-data";
+import { CATEGORY_META } from "@/lib/constants";
 import { todayISO, tripDays } from "@/lib/date";
 import { insertByTime, isMeal, renumber, sortByTime, sortItems } from "@/lib/schedule";
 import { createClient } from "@/lib/supabase/client";
@@ -20,6 +21,12 @@ import type { Marker, ScheduleItem } from "@/types/db";
 
 export type ScheduleSlots = {
   header?: (date: string) => React.ReactNode;
+  /** 날짜 칩 아래 보조 정보 */
+  dayExtra?: (date: string) => React.ReactNode;
+  /** 타임라인 시간 아래 보조 정보 */
+  itemAside?: (item: ScheduleItem, date: string) => React.ReactNode;
+  /** 타임라인 제목 오른쪽 액션 */
+  timelineActions?: (date: string, items: ScheduleItem[]) => React.ReactNode;
   footer?: (date: string, items: ScheduleItem[]) => React.ReactNode;
   itemBadge?: (item: ScheduleItem, marker: Marker | null, date: string) => React.ReactNode;
   addPlace?: (opts: { category: Marker["category"]; date: string; onCreated: (m: Marker) => void }) => void;
@@ -48,6 +55,22 @@ export function ScheduleView({ slots }: { slots?: ScheduleSlots }) {
   const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date)), [allItems, date]);
   const markerById = useCallback((id: string | null) => (id ? markers.find((m) => m.id === id) ?? null : null), [markers]);
   const scheduledMarkerIds = new Set(allItems.map((i) => i.marker_id).filter(Boolean));
+  const stops = useMemo(() => {
+    const map = new Map<string, number>();
+    let n = 0;
+    items.forEach((i) => {
+      if (i.marker_id && markers.some((m) => m.id === i.marker_id)) map.set(i.id, ++n);
+    });
+    return map;
+  }, [items, markers]);
+  const nowId = useMemo(() => {
+    if (date !== todayISO()) return null;
+    const now = new Date();
+    const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const timed = items.filter((i) => i.time);
+    const current = [...timed].reverse().find((i) => i.time!.slice(0, 5) <= hm);
+    return current?.id ?? null;
+  }, [items, date]);
   const unscheduled = markers.filter((m) => m.date_tag === date && !scheduledMarkerIds.has(m.id));
 
   const swipe = useSwipe(
@@ -152,34 +175,30 @@ export function ScheduleView({ slots }: { slots?: ScheduleSlots }) {
 
   return (
     <div {...swipe} className="min-h-[70dvh]">
-      <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-2 pb-2 pt-safe backdrop-blur">
-        <DayPager days={days} index={index} onChange={setIndex} />
-        <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-2">
-          {days.map((d, i) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={`Day ${i + 1}`}
-              className={`h-1.5 min-w-[24px] flex-1 rounded-full ${i === index ? "bg-primary" : "bg-light/60"}`}
-            />
-          ))}
+      <div className="glass sticky top-0 z-20 -mx-4 px-4 pb-3 pt-safe shadow-[0_1px_0_rgba(15,18,34,0.05)]">
+        <div className="flex h-12 items-center justify-between">
+          <h1 className="text-[22px] font-extrabold tracking-tight">일정</h1>
+          <p className="text-xs font-semibold text-ink-muted">{trip.destination ?? trip.name}</p>
         </div>
+        <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra} />
       </div>
 
       {slots?.header?.(date)}
 
-      <div className="mt-3 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-ink-muted">타임라인</h2>
-        <Button variant="ghost" size="sm" onClick={() => persistOrder(sortByTime(items))}>
-          <ArrowDownWideNarrow />
-          시간순 정렬
-        </Button>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-subtle">타임라인</h2>
+        <div className="flex items-center gap-1.5">
+          {slots?.timelineActions?.(date, items)}
+          <Button variant="ghost" size="sm" onClick={() => persistOrder(sortByTime(items))}>
+            <ArrowDownWideNarrow />
+            시간순
+          </Button>
+        </div>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-          <ol className="relative mt-1 before:absolute before:bottom-6 before:left-[29px] before:top-6 before:w-0.5 before:bg-light/60">
+          <ol className="relative mt-2 before:absolute before:bottom-8 before:left-[25px] before:top-10 before:w-[2px] before:rounded-full before:bg-gradient-to-b before:from-primary/40 before:via-sky/40 before:to-transparent">
             {items.map((item) => {
               const marker = markerById(item.marker_id);
               return (
@@ -198,6 +217,9 @@ export function ScheduleView({ slots }: { slots?: ScheduleSlots }) {
                         }
                   }
                   badge={slots?.itemBadge?.(item, marker, date)}
+                  stop={stops.get(item.id) ?? null}
+                  aside={slots?.itemAside?.(item, date)}
+                  isNow={nowId === item.id}
                 />
               );
             })}
@@ -206,12 +228,12 @@ export function ScheduleView({ slots }: { slots?: ScheduleSlots }) {
       </DndContext>
 
       {unscheduled.length > 0 && (
-        <section className="mt-4 rounded-2xl bg-surface p-4">
-          <p className="mb-2 text-sm font-bold">이 날 가기로 한 장소</p>
+        <section className="mt-4 rounded-2xl bg-brand-soft p-4">
+          <p className="mb-2.5 text-sm font-bold">이 날 가기로 한 장소 <span className="font-medium text-ink-muted">· 눌러서 일정에 추가</span></p>
           <div className="flex flex-wrap gap-2">
             {unscheduled.map((m) => (
               <Chip key={m.id} onClick={() => quickAdd(m)}>
-                <MapPin className="h-4 w-4 text-secondary" />
+                <MapPin weight="fill" className="h-4 w-4" style={{ color: CATEGORY_META[m.category].color }} />
                 {m.name}
                 <Plus className="h-4 w-4" />
               </Chip>
@@ -221,9 +243,9 @@ export function ScheduleView({ slots }: { slots?: ScheduleSlots }) {
       )}
 
       <Button
-        variant="soft"
+        variant="outline"
         size="lg"
-        className="mt-4 w-full"
+        className="mt-4 w-full border-dashed"
         onClick={() => {
           setEditing(null);
           setPendingMarkerId(null);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut, Plus, Plane } from "lucide-react";
+import { LogOut, Plus, Plane } from "@/components/icons";
 import { BrandMark } from "@/components/brand";
 import { JoinByCode } from "@/components/trip/join-by-code";
 import { TripCard } from "@/components/trip/trip-card";
@@ -16,9 +16,8 @@ export const dynamic = "force-dynamic";
 
 export default async function TripsPage() {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
   if (!user) redirect("/login");
 
   const [{ data: profile }, { data: rows }] = await Promise.all([
@@ -34,11 +33,11 @@ export default async function TripsPage() {
   const past = trips.filter(({ trip }) => tripStatus(trip.start_date, trip.end_date) === "past").reverse();
 
   return (
-    <main className="mx-auto min-h-dvh max-w-lg px-4 pb-32 pt-safe">
+    <main className="mx-auto min-h-dvh max-w-lg px-4 pb-36 pt-safe">
       <header className="flex items-center justify-between py-4">
         <div className="flex items-center gap-2">
           <BrandMark className="h-9 w-9" />
-          <span className="text-xl font-bold text-primary">Resfeber</span>
+          <span className="text-xl font-extrabold tracking-tight">Resfeber</span>
         </div>
         <div className="flex items-center gap-1">
           <UserAvatar id={user.id} name={profile?.display_name} src={profile?.avatar_url} size={36} />
@@ -51,10 +50,10 @@ export default async function TripsPage() {
       </header>
 
       <section className="mt-2">
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-[28px] font-extrabold leading-[1.25] tracking-tight">
           {profile?.display_name ? `${profile.display_name}님,` : "안녕하세요,"}
           <br />
-          어디로 떠나볼까요?
+          <span className="bg-brand bg-clip-text text-transparent">어디로 떠나볼까요?</span>
         </h1>
       </section>
 
@@ -63,13 +62,13 @@ export default async function TripsPage() {
       </section>
 
       <section className="mt-8">
-        <h2 className="mb-3 text-sm font-bold text-ink-muted">예정된 여행</h2>
+        <h2 className="mb-3 text-[13px] font-bold uppercase tracking-wide text-ink-subtle">예정된 여행</h2>
         {active.length === 0 ? (
-          <div className="rounded-2xl bg-white ring-1 ring-border/60">
+          <div className="rounded-3xl bg-white shadow-card">
             <EmptyState icon={<Plane className="h-8 w-8" />} title="아직 여행방이 없어요" description="새 여행방을 만들고 친구를 초대해 보세요." />
           </div>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-4">
             {active.map(({ trip, count }) => (
               <li key={trip.id}>
                 <TripCard trip={trip} memberCount={count} />
@@ -81,8 +80,8 @@ export default async function TripsPage() {
 
       {past.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-bold text-ink-muted">지난 여행</h2>
-          <ul className="flex flex-col gap-3">
+          <h2 className="mb-3 text-[13px] font-bold uppercase tracking-wide text-ink-subtle">지난 여행</h2>
+          <ul className="flex flex-col gap-4">
             {past.map(({ trip, count }) => (
               <li key={trip.id}>
                 <TripCard trip={trip} memberCount={count} />
@@ -92,8 +91,8 @@ export default async function TripsPage() {
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 mx-auto max-w-lg px-4 pb-6 pb-safe">
-        <Button asChild size="lg" className="w-full shadow-lg">
+      <div className="fixed inset-x-0 bottom-0 mx-auto max-w-lg bg-gradient-to-t from-background via-background/90 to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
+        <Button asChild size="lg" variant="brand" className="w-full">
           <Link href="/trips/new">
             <Plus />새 여행방 만들기
           </Link>

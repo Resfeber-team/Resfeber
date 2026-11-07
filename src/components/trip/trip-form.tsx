@@ -121,7 +121,7 @@ export function TripForm({ trip, onSaved }: Props) {
         <Label htmlFor="trip-currency">현지 통화</Label>
         <select
           id="trip-currency"
-          className="h-12 w-full rounded-xl border border-border bg-white px-4 text-base"
+          className="field"
           value={currency}
           onChange={(e) => {
             setCurrency(e.target.value);
