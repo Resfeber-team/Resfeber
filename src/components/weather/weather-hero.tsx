@@ -55,7 +55,7 @@ function Stat({ icon: Icon, label, value }: { icon: AppIcon; label: string; valu
   return (
     <div className="flex flex-col gap-0.5 rounded-2xl bg-white/[0.14] px-3 py-2.5 ring-1 ring-inset ring-white/15 backdrop-blur-md">
       <span className="flex items-center gap-1 text-[11px] font-semibold text-white/70">
-        <Icon weight="bold" className="h-3.5 w-3.5" />
+        <Icon aria-hidden weight="bold" className="h-3.5 w-3.5" />
         {label}
       </span>
       <span className="text-[17px] font-bold tabular">{value}</span>
@@ -82,7 +82,7 @@ export function WeatherHero({ place, current, today }: { place: string; current:
           transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
           className="drop-shadow-[0_6px_16px_rgba(0,0,0,0.18)]"
         >
-          <cond.Icon weight="duotone" className="h-16 w-16" style={{ color: cond.accent }} />
+          <cond.Icon aria-hidden weight="duotone" className="h-16 w-16" style={{ color: cond.accent }} />
         </motion.span>
       </div>
       <div className="relative -mt-2 flex items-end gap-3">

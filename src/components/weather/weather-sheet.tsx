@@ -29,16 +29,16 @@ type Slot = { key: string; label: string; temp: number; id: number; night: boole
 
 function toSlot(h: HourlyWeather): Slot {
   const bad = outdoorUnfriendly(h) ? (h.pop >= 50 || h.id < 300 ? "rain" : "temp") : undefined;
-  return { key: h.time, label: hourLabel(h.hour), temp: h.temp, id: h.id, night: h.night, pop: h.pop, bad };
+  return { key: h.time, label: hourLabel(h), temp: h.temp, id: h.id, night: h.night, pop: h.pop, bad };
 }
 
 export function HourlyStrip({ slots, dark }: { slots: Slot[]; dark?: boolean }) {
   return (
-    <div {...stopTouch} data-vaul-no-drag="" className="no-scrollbar -mx-1 flex snap-x gap-1 overflow-x-auto px-1">
+    <ul {...stopTouch} data-vaul-no-drag="" aria-label="시간대별 예보" className="no-scrollbar -mx-1 flex snap-x gap-1 overflow-x-auto px-1">
       {slots.map((s, i) => {
         const c = conditionFor(s.id, s.night);
         return (
-          <motion.div
+          <motion.li
             key={s.key}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -50,14 +50,23 @@ export function HourlyStrip({ slots, dark }: { slots: Slot[]; dark?: boolean }) 
               !s.now && s.bad === "temp" && (dark ? "bg-white/10" : "bg-accent-soft")
             )}
           >
-            <span className={cn("text-xs font-semibold", dark ? "text-white/75" : s.now ? "text-primary" : "text-ink-muted")}>{s.now ? "지금" : s.label}</span>
-            <c.Icon weight="duotone" className="h-7 w-7" style={{ color: dark ? c.accent : c.tint }} />
-            <span className={cn("h-4 text-[11px] font-bold tabular", dark ? "text-sky-soft" : "text-secondary")}>{s.pop >= 20 ? `${s.pop}%` : ""}</span>
-            <span className="text-[15px] font-bold tabular">{s.temp}°</span>
-          </motion.div>
+            <span className="sr-only">
+              {s.now ? "지금" : s.label} {c.label}, 기온 {s.temp}도, 강수확률 {s.pop}%{s.bad ? ", 야외 활동 불편" : ""}
+            </span>
+            <span aria-hidden className={cn("text-xs font-semibold", dark ? "text-white/75" : s.now ? "text-primary" : "text-ink-muted")}>
+              {s.now ? "지금" : s.label}
+            </span>
+            <c.Icon aria-hidden weight="duotone" className="h-7 w-7" style={{ color: dark ? c.accent : c.tint }} />
+            <span aria-hidden className={cn("h-4 text-[11px] font-bold tabular", dark ? "text-sky-soft" : "text-secondary")}>
+              {s.pop >= 20 ? `${s.pop}%` : ""}
+            </span>
+            <span aria-hidden className="text-[15px] font-bold tabular">
+              {s.temp}°
+            </span>
+          </motion.li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -92,7 +101,7 @@ export function TipList({ tips, compact }: { tips: WeatherTip[]; compact?: boole
         return (
           <li key={t.key} className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: tone.bg, color: tone.fg }}>
-              <t.Icon weight="duotone" className="h-5 w-5" />
+              <t.Icon aria-hidden weight="duotone" className="h-5 w-5" />
             </span>
             <span className="text-sm font-semibold leading-snug">{t.text}</span>
           </li>
@@ -126,9 +135,15 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: { open: boolean;
   const { trip, weather, hourly, daily, days, localToday, lastForecast, loading } = useTripWeather();
   const [selected, setSelected] = useState<string | null>(null);
 
+  // 열릴 때만 초기 날짜를 정한다 (새로고침으로 사용자가 고른 날짜가 바뀌지 않게)
   useEffect(() => {
-    if (open) setSelected(focusDate && daily.some((d) => d.date === focusDate) ? focusDate : null);
-  }, [open, focusDate, daily]);
+    if (open) setSelected(focusDate ?? null);
+  }, [open, focusDate]);
+
+  // 고른 날짜가 예보에서 빠졌을 때만 오늘로 되돌린다
+  useEffect(() => {
+    if (selected && daily.length > 0 && !daily.some((d) => d.date === selected)) setSelected(null);
+  }, [selected, daily]);
 
   const current: CurrentWeather | null = weather?.current ?? null;
   const activeDate = selected ?? localToday;
@@ -214,6 +229,7 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: { open: boolean;
                           type="button"
                           onClick={() => setSelected(d.date === localToday ? null : d.date)}
                           aria-pressed={active}
+                          aria-label={`${l.full} ${c.label}, 최저 ${d.min}도 최고 ${d.max}도, 강수확률 ${d.pop}%`}
                           className={cn("flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left transition-colors", active ? "bg-white shadow-card" : "active:bg-white/60")}
                         >
                           <span className="w-[86px] shrink-0">
@@ -221,7 +237,7 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: { open: boolean;
                             <span className="block text-[11px] font-medium text-ink-muted tabular">{l.short}</span>
                           </span>
                           <span className="flex w-9 shrink-0 flex-col items-center">
-                            <c.Icon weight="duotone" className="h-6 w-6" style={{ color: c.tint }} />
+                            <c.Icon aria-hidden weight="duotone" className="h-6 w-6" style={{ color: c.tint }} />
                             {d.pop >= 30 && <span className="text-[10px] font-bold text-secondary tabular">{d.pop}%</span>}
                           </span>
                           <span className="w-8 shrink-0 text-right text-[15px] font-semibold text-ink-muted tabular">{d.min}°</span>
@@ -234,7 +250,7 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: { open: boolean;
                 </ul>
                 {firstHidden && !beforeTrip && (
                   <p className="mt-2 flex items-center gap-1.5 px-1 text-xs font-medium text-ink-muted">
-                    <CloudSun weight="duotone" className="h-4 w-4 shrink-0" />
+                    <CloudSun aria-hidden weight="duotone" className="h-4 w-4 shrink-0" />
                     {dayLabel(firstHidden, days).head} 날씨는 {forecastAvailableFrom(firstHidden)}부터 볼 수 있어요
                   </p>
                 )}

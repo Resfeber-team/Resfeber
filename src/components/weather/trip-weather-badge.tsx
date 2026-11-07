@@ -13,7 +13,7 @@ export function TripWeatherBadge({ lat, lng }: { lat: number; lng: number }) {
   return (
     <span className="flex shrink-0 flex-col items-end" title={`현지 날씨 ${c.label}`}>
       <span className="inline-flex h-9 items-center gap-1 rounded-full bg-fill pl-2 pr-3 text-[15px] font-bold tabular">
-        <c.Icon weight="duotone" className="h-5 w-5" style={{ color: c.tint }} />
+        <c.Icon aria-hidden weight="duotone" className="h-5 w-5" style={{ color: c.tint }} />
         {cur.temp}°
       </span>
       <span className="mt-0.5 pr-1 text-[10px] font-semibold text-ink-subtle">현지 {c.label}</span>
