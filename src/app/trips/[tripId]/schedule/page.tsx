@@ -10,14 +10,16 @@ import { pollForMealUrl } from "@/components/polls/poll-links";
 import { useTrip } from "@/components/trip/trip-provider";
 import { OpenStatusBadge } from "@/components/schedule/open-status-badge";
 import { TransportSummaryCard } from "@/components/transport/transport-summary";
-import { WeatherWidget } from "@/components/weather/weather-widget";
+import { DayWeatherMini, ItemWeatherHint, ScheduleWeather } from "@/components/weather/day-weather";
 import type { Marker } from "@/types/db";
 
 function useBaseSlots(): ScheduleSlots {
   const router = useRouter();
   const { trip } = useTrip();
   return {
-    header: (date) => <WeatherWidget date={date} />,
+    header: (date) => <ScheduleWeather date={date} />,
+    dayExtra: (date) => <DayWeatherMini date={date} />,
+    itemAside: (item, date) => <ItemWeatherHint item={item} date={date} />,
     footer: (date, items) => <TransportSummaryCard date={date} items={items} />,
     createPoll: (item) => router.push(pollForMealUrl(trip.id, item)),
   };
