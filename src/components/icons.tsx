@@ -24,6 +24,7 @@ import {
   CaretRight as PCaretRight,
   ChartBar as PChartBar,
   Check as PCheck,
+  CheckCircle as PCheckCircle,
   CheckSquareOffset as PCheckSquareOffset,
   CircleNotch as PCircleNotch,
   Clock as PClock,
@@ -232,6 +233,7 @@ export const ThermometerHot = /*#__PURE__*/ icon(PThermometerHot);
 export const ThermometerCold = /*#__PURE__*/ icon(PThermometerCold);
 export const Sunglasses = /*#__PURE__*/ icon(PSunglasses);
 export const Hoodie = /*#__PURE__*/ icon(PHoodie);
+export const CheckCircle = /*#__PURE__*/ icon(PCheckCircle, { weight: "fill" });
 
 /** 탭바처럼 활성 상태에 채움 아이콘이 필요한 곳에서 사용 */
 export const NavIcons = {

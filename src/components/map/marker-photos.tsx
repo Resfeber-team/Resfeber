@@ -1,98 +1,72 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { useRef, useState } from "react";
-import { Camera, Loader2, Trash2, X } from "@/components/icons";
+import { useMemo, useRef, useState } from "react";
+import { Camera, ImageSquare, Replay } from "@/components/icons";
 import { toast } from "sonner";
+import { PhotoViewer } from "@/components/album/photo-viewer";
+import { ProgressRing } from "@/components/album/progress-ring";
 import { useTrip } from "@/components/trip/trip-provider";
-import { PHOTO_BUCKET, useMarkerPhotos, type PhotoWithUrl } from "@/hooks/use-marker-photos";
-import { compressImage } from "@/lib/image";
-import { createClient } from "@/lib/supabase/client";
-import type { MarkerPhoto } from "@/types/db";
+import { useTripPhotos } from "@/hooks/use-trip-photos";
+import { MAX_FILES_PER_PICK, enqueuePhotos, retryUpload } from "@/lib/photo-upload";
 
+/** 마커 시트의 사진 줄 (앨범과 같은 업로드 파이프라인 사용) */
 export function MarkerPhotos({ markerId }: { markerId: string }) {
   const { trip, me } = useTrip();
-  const { photos, setRows } = useMarkerPhotos(trip.id, markerId);
-  const [uploading, setUploading] = useState(false);
-  const [viewing, setViewing] = useState<PhotoWithUrl | null>(null);
+  const { photos: all, uploads: allUploads, removeLocal, patchLocal } = useTripPhotos(trip.id);
+  const photos = useMemo(() => all.filter((p) => p.marker_id === markerId).reverse(), [all, markerId]);
+  const uploads = useMemo(() => allUploads.filter((u) => u.markerId === markerId && u.status !== "done"), [allUploads, markerId]);
+  const [viewing, setViewing] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const supabase = createClient();
 
-  const upload = async (files: FileList | null) => {
+  const upload = (files: FileList | null) => {
     if (!files?.length) return;
-    setUploading(true);
-    for (const file of Array.from(files).slice(0, 5)) {
-      const blob = await compressImage(file);
-      const path = `${trip.id}/${markerId}/${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
-      if (error) {
-        toast.error("사진을 올리지 못했어요.");
-        continue;
-      }
-      const { data, error: rowError } = await supabase
-        .from("marker_photos")
-        .insert({ marker_id: markerId, trip_id: trip.id, user_id: me.id, path })
-        .select()
-        .single();
-      if (rowError) {
-        await supabase.storage.from(PHOTO_BUCKET).remove([path]);
-        toast.error("사진 정보를 저장하지 못했어요.");
-        continue;
-      }
-      setRows((prev) => [data as MarkerPhoto, ...prev]);
-    }
-    setUploading(false);
+    enqueuePhotos(files, { tripId: trip.id, userId: me.id, markerId });
+    if (files.length > MAX_FILES_PER_PICK) toast(`한 번에 ${MAX_FILES_PER_PICK}장까지 올릴 수 있어요.`);
     if (input.current) input.current.value = "";
-  };
-
-  const remove = async (p: PhotoWithUrl) => {
-    if (!window.confirm("사진을 삭제할까요?")) return;
-    setViewing(null);
-    setRows((prev) => prev.filter((r) => r.id !== p.id));
-    await supabase.from("marker_photos").delete().eq("id", p.id);
-    await supabase.storage.from(PHOTO_BUCKET).remove([p.path]);
   };
 
   return (
     <section>
-      <h3 className="mb-2 text-sm font-bold">우리 사진 {photos.length > 0 && <span className="text-secondary">{photos.length}</span>}</h3>
+      <h3 className="mb-2 text-sm font-bold">
+        우리 사진 {photos.length > 0 && <span className="text-primary tabular">{photos.length}</span>}
+      </h3>
       <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
         <button
           type="button"
           onClick={() => input.current?.click()}
-          disabled={uploading}
-          className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-light text-xs font-semibold text-secondary"
+          className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-light text-xs font-semibold text-primary transition-transform active:scale-95"
         >
-          {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
-          {uploading ? "올리는 중" : "사진 추가"}
+          <Camera className="h-5 w-5" />
+          사진 추가
         </button>
-        {photos.map((p) => (
-          <button key={p.id} type="button" onClick={() => setViewing(p)} className="h-24 w-24 shrink-0 overflow-hidden rounded-xl">
-            <img src={p.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+        {uploads.map((u) => (
+          <div key={u.id} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-fill">
+            {u.previewUrl ? (
+              <img src={u.previewUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <ImageSquare className="m-auto h-6 w-6 text-ink-subtle" />
+            )}
+            <div className="absolute inset-0 flex items-center justify-center bg-black/35">
+              {u.status === "error" ? (
+                <button type="button" aria-label="다시 올리기" onClick={() => retryUpload(u.id)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ink">
+                  <Replay className="h-5 w-5" />
+                </button>
+              ) : (
+                <ProgressRing value={u.progress} size={32} />
+              )}
+            </div>
+          </div>
+        ))}
+        {photos.map((p, i) => (
+          <button key={p.id} type="button" onClick={() => setViewing(i)} className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl bg-fill active:opacity-80">
+            {p.thumbUrl ? <img src={p.thumbUrl} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" /> : null}
           </button>
         ))}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)} />
 
-      {viewing && (
-        <div className="fixed inset-0 z-[60] flex flex-col bg-black/95 pt-safe" role="dialog" aria-label="사진 보기">
-          <div className="flex justify-between p-2">
-            {viewing.user_id === me.id ? (
-              <button type="button" aria-label="사진 삭제" onClick={() => remove(viewing)} className="flex h-12 w-12 items-center justify-center text-white">
-                <Trash2 className="h-5 w-5" />
-              </button>
-            ) : (
-              <span />
-            )}
-            <button type="button" aria-label="닫기" onClick={() => setViewing(null)} className="flex h-12 w-12 items-center justify-center text-white">
-              <X className="h-6 w-6" />
-            </button>
-          </div>
-          <div className="flex flex-1 items-center justify-center p-4" onClick={() => setViewing(null)}>
-            <img src={viewing.url} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
-          </div>
-        </div>
-      )}
+      <PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} embedded onDeleted={removeLocal} onPatched={patchLocal} />
     </section>
   );
 }
