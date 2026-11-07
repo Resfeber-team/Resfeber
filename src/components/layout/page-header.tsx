@@ -1,28 +1,81 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
-export function PageHeader({ title, back, right }: { title: React.ReactNode; back?: string; right?: React.ReactNode }) {
+function useScrolled(threshold = 8) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > threshold);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [threshold]);
+  return scrolled;
+}
+
+export function PageHeader({
+  title,
+  back,
+  right,
+  subtitle,
+  large,
+}: {
+  title: React.ReactNode;
+  back?: string;
+  right?: React.ReactNode;
+  subtitle?: React.ReactNode;
+  /** iOS 스타일 큰 제목 (스크롤 시 작은 제목으로 전환) */
+  large?: boolean;
+}) {
+  const scrolled = useScrolled();
+  const compactTitle = !large || scrolled;
   return (
-    <header className="sticky top-0 z-20 -mx-4 flex h-14 items-center gap-1 bg-background/95 px-2 backdrop-blur pt-safe">
-      {back ? (
-        <Button asChild variant="ghost" size="icon" aria-label="뒤로">
-          <Link href={back}>
-            <ChevronLeft className="!size-6" />
-          </Link>
-        </Button>
-      ) : (
-        <span className="w-2" />
+    <>
+      <header
+        className={cn(
+          "sticky top-0 z-20 -mx-4 pt-safe transition-[background-color,box-shadow] duration-200",
+          scrolled ? "glass shadow-[0_1px_0_rgba(15,18,34,0.06)]" : "bg-background"
+        )}
+      >
+        <div className="flex h-14 items-center gap-1 px-2">
+          {back ? (
+            <Link
+              href={back}
+              aria-label="뒤로"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-transform active:scale-90 active:bg-fill"
+            >
+              <ChevronLeft className="h-[22px] w-[22px]" />
+            </Link>
+          ) : (
+            <span className="w-2" />
+          )}
+          <h1
+            className={cn(
+              "min-w-0 flex-1 truncate text-[17px] font-bold tracking-tight transition-all duration-200",
+              compactTitle ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
+              back && "text-center"
+            )}
+          >
+            {title}
+          </h1>
+          <div className="flex min-w-[44px] items-center justify-end gap-1">{right}</div>
+        </div>
+      </header>
+      {large && (
+        <div className="px-1 pb-2 pt-1">
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+        </div>
       )}
-      <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{title}</h1>
-      {right}
-    </header>
+    </>
   );
 }
 
-export function TabPage({ children, withAction }: { children: React.ReactNode; withAction?: boolean }) {
-  return <main className={cn("mx-auto min-h-dvh max-w-lg px-4", withAction ? "pb-44" : "pb-28")}>{children}</main>;
+export function TabPage({ children, withAction, className }: { children: React.ReactNode; withAction?: boolean; className?: string }) {
+  return (
+    <main className={cn("mx-auto min-h-dvh max-w-lg px-4", withAction ? "pb-[calc(var(--nav-space)+96px)]" : "pb-nav", className)}>{children}</main>
+  );
 }
