@@ -13,9 +13,8 @@ export default async function LoginPage({ searchParams }: { searchParams: { next
 
   if (isSupabaseConfigured) {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
     if (user) redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/trips");
   }
 

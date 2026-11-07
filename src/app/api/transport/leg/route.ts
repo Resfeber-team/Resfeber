@@ -9,9 +9,8 @@ export async function POST(request: Request) {
   if (!key) return NextResponse.json({ error: "GOOGLE_MAPS_SERVER_KEY가 설정되지 않았어요." }, { status: 503 });
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
 
   const { from, to, currency } = (await request.json()) as { from: Point; to: Point; currency: string };

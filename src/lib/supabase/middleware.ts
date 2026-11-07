@@ -33,9 +33,9 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 비대칭 서명 키(ES256)라 JWT를 로컬에서 검증 → 매 요청마다 인증 서버를 호출하지 않는다
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? { id: data.claims.sub } : null;
 
   const { pathname, search } = request.nextUrl;
   if (!user && !isPublic(pathname) && !pathname.startsWith("/api")) {

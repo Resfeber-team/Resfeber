@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 
 export type LiveSubscription = { table: string; filter?: string };
 
+/** 탭을 다시 열 때 깜빡임 없이 바로 보여주기 위한 메모리 캐시 */
+const memory = new Map<string, unknown>();
+
 function readCache<T>(key: string): T | undefined {
   if (typeof window === "undefined") return undefined;
   try {
@@ -16,6 +19,7 @@ function readCache<T>(key: string): T | undefined {
 }
 
 export function writeCache<T>(key: string, value: T) {
+  memory.set(key, value);
   try {
     window.localStorage.setItem(`rf:${key}`, JSON.stringify(value));
   } catch {
@@ -33,8 +37,8 @@ export function useLiveQuery<T>(
   subscriptions: LiveSubscription[],
   initial: T
 ) {
-  const [data, setData] = useState<T>(initial);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<T>(() => (key && memory.has(key) ? (memory.get(key) as T) : initial));
+  const [loading, setLoading] = useState(() => !(key && memory.has(key)));
   const [error, setError] = useState<unknown>(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -57,7 +61,7 @@ export function useLiveQuery<T>(
 
   useEffect(() => {
     if (!key) return;
-    const cached = readCache<T>(key);
+    const cached = memory.has(key) ? (memory.get(key) as T) : readCache<T>(key);
     if (cached !== undefined) {
       setData(cached);
       setLoading(false);

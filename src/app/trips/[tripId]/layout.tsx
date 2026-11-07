@@ -11,31 +11,29 @@ export const dynamic = "force-dynamic";
 
 export default async function TripLayout({ children, params }: { children: React.ReactNode; params: { tripId: string } }) {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=/trips/${params.tripId}/map`);
+  const { data: auth } = await supabase.auth.getClaims();
+  const claims = auth?.claims;
+  if (!claims?.sub) redirect(`/login?next=/trips/${params.tripId}/map`);
+  const meta = (claims.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
+  const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 
-  const { data: trip } = await supabase.from("trips").select("*").eq("id", params.tripId).maybeSingle();
+  // 여행·멤버·프로필을 병렬로 조회
+  const [{ data: trip }, { data: memberRows }, { data: profiles }] = await Promise.all([
+    supabase.from("trips").select("*").eq("id", params.tripId).maybeSingle(),
+    supabase.from("trip_members").select("*").eq("trip_id", params.tripId).order("joined_at"),
+    // RLS상 함께 여행하는 사람의 프로필만 보이므로 전체 조회 후 멤버로 거른다
+    supabase.from("profiles").select("*"),
+  ]);
   if (!trip) notFound();
-
-  const { data: memberRows } = await supabase.from("trip_members").select("*").eq("trip_id", params.tripId).order("joined_at");
   const members = (memberRows ?? []) as TripMember[];
   if (!members.some((m) => m.user_id === user.id)) redirect(`/join/${trip.invite_code}`);
 
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("*")
-    .in(
-      "id",
-      members.map((m) => m.user_id)
-    );
   const withProfiles = members.map((m) => ({ ...m, profile: (profiles as Profile[] | null)?.find((p) => p.id === m.user_id) ?? null }));
   const me: Profile = withProfiles.find((m) => m.user_id === user.id)?.profile ?? {
     id: user.id,
-    display_name: user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "나",
-    avatar_url: user.user_metadata?.avatar_url ?? null,
-    email: user.email ?? null,
+    display_name: meta.full_name ?? meta.name ?? user.email?.split("@")[0] ?? "나",
+    avatar_url: meta.avatar_url ?? meta.picture ?? null,
+    email: user.email,
   };
 
   return (
