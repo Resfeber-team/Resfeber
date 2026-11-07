@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Airplane, CalendarPlus, Expand, Pencil, Scan, Trash2 } from "@/components/icons";
 import { BarcodeView } from "@/components/flights/barcode-view";
 import { useNow } from "@/components/flights/flight-status";
-import { airlineInfo, airlineName, airportName, cabinLabel, effectiveDeparture } from "@/lib/flight";
+import { airlineInfo, airlineName, airportName, cabinLabel, effectiveDeparture, statusOf } from "@/lib/flight";
 import { cn } from "@/lib/utils";
 import type { Flight } from "@/types/db";
 
@@ -115,7 +115,7 @@ export function FlightCard({
   const now = useNow();
   const dep = new Date(flight.departure_time);
   const arr = new Date(flight.arrival_time);
-  const s = flight.status_json;
+  const s = statusOf(flight);
   const brand = airlineInfo(flight.flight_number) ?? BRAND;
   const name = airlineName(flight) ?? s?.airline ?? "항공편";
   const boarding = new Date(effectiveDeparture(flight).getTime() - 40 * 60000);

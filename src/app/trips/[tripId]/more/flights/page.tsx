@@ -18,7 +18,7 @@ import { BoardingPassViewer } from "@/components/flights/boarding-pass-viewer";
 import { warmBarcode } from "@/components/flights/barcode-view";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useFlights } from "@/hooks/use-trip-data";
-import { shareOrDownloadIcs } from "@/lib/flight";
+import { shareOrDownloadIcs, statusOf } from "@/lib/flight";
 import { createClient } from "@/lib/supabase/client";
 import type { Flight } from "@/types/db";
 
@@ -202,7 +202,7 @@ export default function FlightsPage() {
           <ListGroup>
             {others.map((f) => {
               const member = memberById(f.user_id);
-              const s = f.status_json;
+              const s = statusOf(f);
               return (
                 <div key={f.id} className="flex min-h-[72px] items-center gap-3 px-4 py-3">
                   <UserAvatar id={f.user_id} name={member?.profile?.display_name} src={member?.profile?.avatar_url} size={40} />

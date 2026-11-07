@@ -154,9 +154,111 @@ export const BWIP_ID: Record<BarcodeFormat, string> = {
   datamatrix: "datamatrix",
 };
 
+// ---------- 운항 상태 방어적 파싱 ----------
+
+const KNOWN_STATUS = new Set(["scheduled", "active", "landed", "cancelled", "incident", "diverted", "unknown"]);
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+function str(v: unknown, max = 64): string | null {
+  if (typeof v === "number" && Number.isFinite(v)) v = String(v);
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  return t ? t.slice(0, max) : null;
+}
+
+function time(v: unknown): string | null {
+  if (typeof v !== "string" || !ISO_RE.test(v)) return null;
+  return Number.isNaN(new Date(v).getTime()) ? null : v;
+}
+
+function num(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function endpoint(v: unknown) {
+  const e = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return {
+    iata: str(e.iata, 8),
+    airport: str(e.airport, 120),
+    timezone: str(e.timezone, 64),
+    terminal: str(e.terminal, 16),
+    gate: str(e.gate, 16),
+    delay: num(e.delay),
+    scheduled: time(e.scheduled),
+    estimated: time(e.estimated),
+    actual: time(e.actual),
+  };
+}
+
+/** 어떤 값이 와도 화면이 깨지지 않도록 운항 상태를 정규화한다. 형식이 아니면 null. */
+export function parseFlightStatus(raw: unknown): StoredFlightStatus | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.status !== "string") return null;
+  const status = KNOWN_STATUS.has(r.status) ? r.status : "unknown";
+  const arrival = (r.arrival && typeof r.arrival === "object" ? r.arrival : {}) as Record<string, unknown>;
+  return {
+    status,
+    flight_date: str(r.flight_date, 10),
+    airline: str(r.airline, 120),
+    departure: endpoint(r.departure),
+    arrival: { ...endpoint(r.arrival), baggage: str(arrival.baggage, 16) },
+    prev_gate: str(r.prev_gate, 16),
+    gate_changed_at: time(r.gate_changed_at),
+  };
+}
+
+/** 항공편에 저장된 운항 상태 (안전하게 파싱) */
+export function statusOf(flight: Pick<Flight, "status_json">) {
+  return parseFlightStatus(flight.status_json);
+}
+
+// ---------- 공항 시간대 ----------
+
+/** 시간대의 UTC 오프셋(ms) */
+export function tzOffset(utcMs: number, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(utcMs));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - utcMs;
+}
+
+/** 공항 현지 벽시계 시각(yyyy-MM-ddTHH:mm[:ss]) → UTC Date. 그 날짜의 오프셋(서머타임 포함)을 쓴다. */
+export function zonedWallToUtc(wall: string, timeZone: string): Date | null {
+  const m = wall.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return null;
+  const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  try {
+    let utc = ms - tzOffset(ms, timeZone);
+    utc = ms - tzOffset(utc, timeZone);
+    return new Date(utc);
+  } catch {
+    return null;
+  }
+}
+
+/** UTC 시각을 공항 현지 벽시계 시각으로 */
+export function utcToZonedWall(iso: string, timeZone: string): string | null {
+  const ms = new Date(iso).getTime();
+  if (Number.isNaN(ms)) return null;
+  try {
+    return new Date(ms + tzOffset(ms, timeZone)).toISOString().slice(0, 19);
+  } catch {
+    return null;
+  }
+}
+
 /** 운항 상태를 반영한 실제(예상) 출발 시각 */
 export function effectiveDeparture(flight: Flight) {
-  const s = flight.status_json;
+  const s = statusOf(flight);
   const iso = s?.departure.actual || s?.departure.estimated;
   const base = new Date(flight.departure_time);
   if (iso) {
@@ -189,7 +291,8 @@ export function currentPhaseIndex(phases: BoardingPhase[], now: Date) {
 }
 
 /** 새 상태를 저장할 때 이전 게이트와 비교해 변경 이력을 붙인다 */
-export function mergeGateHistory(prev: StoredFlightStatus | null | undefined, next: FlightStatus): StoredFlightStatus {
+export function mergeGateHistory(prevRaw: unknown, next: FlightStatus): StoredFlightStatus {
+  const prev = parseFlightStatus(prevRaw);
   const oldGate = prev?.departure.gate ?? null;
   const newGate = next.departure.gate ?? null;
   if (oldGate && newGate && oldGate !== newGate) {
@@ -229,7 +332,7 @@ function fold(line: string) {
 }
 
 export function flightToIcs(flight: Flight) {
-  const s = flight.status_json;
+  const s = statusOf(flight);
   const from = flight.departure_airport;
   const to = flight.arrival_airport;
   const lines = [

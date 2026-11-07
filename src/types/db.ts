@@ -72,7 +72,8 @@ export interface Flight {
   cabin?: string | null;
   barcode_text?: string | null;
   barcode_format?: BarcodeFormat | null;
-  status_json?: StoredFlightStatus | null;
+  /** 원본 JSON. 반드시 statusOf()/parseFlightStatus() 로 읽는다 */
+  status_json?: unknown;
   status_checked_at?: string | null;
 }
 
