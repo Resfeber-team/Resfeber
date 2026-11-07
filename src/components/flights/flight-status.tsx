@@ -6,12 +6,11 @@ import { ko } from "date-fns/locale";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { ArrowRight, Door, Loader2, Radar, RefreshCw, Suitcase } from "@/components/icons";
-import { boardingTimeline, currentPhaseIndex, effectiveDeparture, mergeGateHistory, STATUS_META } from "@/lib/flight";
+import { boardingTimeline, currentPhaseIndex, effectiveDeparture, parseFlightStatus, STATUS_META, statusOf } from "@/lib/flight";
 import { localDate } from "@/lib/datetime";
 import { notifyOnce } from "@/lib/notify";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import type { Flight, FlightStatus, StoredFlightStatus } from "@/types/db";
+import type { Flight } from "@/types/db";
 
 export function useNow(interval = 30000) {
   const [now, setNow] = useState(() => new Date());
@@ -28,11 +27,12 @@ const STALE_MS = 15 * 60 * 1000;
 /** 같은 항공편을 동시에 두 번 조회하지 않도록 */
 const inflight = new Set<string>();
 
-export async function fetchFlightStatus(flightNumber: string, date: string) {
-  const res = await fetch(`/api/flight-status?flight=${encodeURIComponent(flightNumber)}&date=${date}`);
-  const data = (await res.json()) as { status?: FlightStatus | null; exact?: boolean; error?: string };
+/** 조회 전용 (저장하지 않음): 탑승권 스캔 후 시간표 채우기용 */
+export async function fetchFlightStatus(flightNumber: string, date: string, signal?: AbortSignal) {
+  const res = await fetch(`/api/flight-status?flight=${encodeURIComponent(flightNumber)}&date=${date}`, { signal });
+  const data = (await res.json()) as { status?: unknown; exact?: boolean; error?: string };
   if (!res.ok) throw new Error(data.error || "조회하지 못했어요.");
-  return { status: data.status ?? null, exact: data.exact !== false };
+  return { status: parseFlightStatus(data.status), exact: data.exact !== false };
 }
 
 export type FlightPatch = Pick<Flight, "status_json" | "status_checked_at">;
@@ -66,23 +66,31 @@ export function useFlightStatus(flight: Flight, onPatch?: (patch: FlightPatch) =
     }
     inflight.add(f.id);
     setLoading(true);
+    // 요청 시점의 항공편 식별자. 응답이 올 때 바뀌었으면 버린다.
+    const sent = { id: f.id, number: f.flight_number, dep: new Date(f.departure_time).getTime() };
     try {
-      const { status, exact } = await fetchFlightStatus(f.flight_number, localDate(f.departure_time));
-      // 다른 날짜의 같은 편 정보는 게이트가 다르므로 저장하지 않는다
-      const next: StoredFlightStatus | null = status && exact ? mergeGateHistory(f.status_json, status) : null;
-      const checkedAt = new Date().toISOString();
-      patchRef.current?.({ status_json: next ?? f.status_json ?? null, status_checked_at: checkedAt });
-
-      const supabase = createClient();
-      const { error } = await supabase.rpc("save_flight_status", { fid: f.id, s: next });
-      if (error) {
-        // 마이그레이션 전이라면 본인 항공편만 직접 저장
-        await supabase
-          .from("flights")
-          .update({ ...(next ? { status_json: next } : {}), status_checked_at: checkedAt })
-          .eq("id", f.id);
-      }
-      if (!silent && !next) toast("아직 운항 정보가 없어요. 출발 하루 전부터 다시 확인해 주세요.");
+      // 서버가 조회 후 직접 저장한다 (클라이언트는 JSON 을 보내지 않음)
+      const res = await fetch(`/api/flight-status?fid=${f.id}&date=${localDate(f.departure_time)}`);
+      const data = (await res.json()) as {
+        error?: string;
+        saved?: boolean;
+        found?: boolean;
+        flight_number?: string;
+        departure_time?: string;
+        status_json?: unknown;
+        status_checked_at?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "조회하지 못했어요.");
+      const cur = flightRef.current;
+      const sameFlight =
+        cur.id === sent.id &&
+        cur.flight_number === sent.number &&
+        new Date(cur.departure_time).getTime() === sent.dep &&
+        data.flight_number === sent.number &&
+        new Date(data.departure_time ?? 0).getTime() === sent.dep;
+      if (!sameFlight || !data.saved) return;
+      patchRef.current?.({ status_json: parseFlightStatus(data.status_json), status_checked_at: data.status_checked_at ?? new Date().toISOString() });
+      if (!silent && !data.found) toast("아직 운항 정보가 없어요. 출발 하루 전부터 다시 확인해 주세요.");
     } catch (e) {
       if (!silent) toast.error(e instanceof Error && e.message ? e.message : "조회하지 못했어요.");
     } finally {
@@ -105,7 +113,7 @@ export function useFlightStatus(flight: Flight, onPatch?: (patch: FlightPatch) =
 
 /** 저장된 게이트가 바뀌면 (내가 조회했든 친구가 조회했든) 알려준다 */
 export function useGateChangeAlert(flight: Flight, tripId: string) {
-  const gate = flight.status_json?.departure.gate ?? null;
+  const gate = statusOf(flight)?.departure.gate ?? null;
   useEffect(() => {
     if (!gate) return;
     const key = `rf:gate-seen:${flight.id}`;
@@ -235,7 +243,7 @@ export function FlightStatusPanel({ flight, tripId, onPatch }: { flight: Flight;
   const now = useNow();
   const { loading, refresh } = useFlightStatus(flight, onPatch);
   useGateChangeAlert(flight, tripId);
-  const s = flight.status_json;
+  const s = statusOf(flight);
   const scheduledDep = new Date(flight.departure_time);
   const dep = effectiveDeparture(flight);
   const untilDep = scheduledDep.getTime() - now.getTime();

@@ -62,6 +62,9 @@ export function FlightScanner({
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef(false);
+  /** 스캐너를 열 때마다 바뀌는 번호 (이전에 열었던 세션의 늦은 결과를 버린다) */
+  const sessionRef = useRef(0);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cam, setCam] = useState<CamState>("idle");
   const [torch, setTorch] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,14 +85,17 @@ export function FlightScanner({
   refDateRef.current = refDate;
 
   const finish = useCallback(
-    (hit: { text: string; format: BarcodeFormat | null }) => {
-      if (doneRef.current) return;
+    (hit: { text: string; format: BarcodeFormat | null }, session: number) => {
+      if (doneRef.current || session !== sessionRef.current) return;
       doneRef.current = true;
       navigator.vibrate?.(40);
       setSuccess(true);
       stop();
       const bcbp = parseBcbp(hit.text, refDateRef.current ?? new Date());
-      setTimeout(() => onResultRef.current({ ...hit, bcbp }), 450);
+      successTimer.current = setTimeout(() => {
+        successTimer.current = null;
+        if (session === sessionRef.current) onResultRef.current({ ...hit, bcbp });
+      }, 450);
     },
     [stop]
   );
@@ -97,6 +103,8 @@ export function FlightScanner({
   // 카메라 시작 + 프레임 디코딩 루프
   useEffect(() => {
     if (!open) return;
+    const sessions = sessionRef;
+    const session = ++sessions.current;
     doneRef.current = false;
     setSuccess(false);
     setTorch(null);
@@ -117,7 +125,7 @@ export function FlightScanner({
         ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
         try {
           const hit = await decode(ctx.getImageData(0, 0, canvas.width, canvas.height), false);
-          if (hit && alive) return finish(hit);
+          if (hit && alive) return finish(hit, session);
         } catch {
           // 디코더 로딩 실패 등은 다음 프레임에서 재시도
         }
@@ -158,7 +166,13 @@ export function FlightScanner({
 
     return () => {
       alive = false;
+      // 닫히면 세션을 끝내 진행 중인 디코딩·성공 타이머가 결과를 넘기지 않게 한다
+      sessions.current++;
       if (timer) clearTimeout(timer);
+      if (successTimer.current) {
+        clearTimeout(successTimer.current);
+        successTimer.current = null;
+      }
       stop();
       setCam("idle");
     };
@@ -177,13 +191,15 @@ export function FlightScanner({
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    const session = sessionRef.current;
     setBusy(true);
     try {
       const hit = await decode(file, true);
-      if (hit) finish(hit);
+      if (session !== sessionRef.current) return;
+      if (hit) finish(hit, session);
       else toast.error("바코드를 찾지 못했어요. 바코드가 크게 보이는 스크린샷으로 다시 시도해 주세요.");
     } catch {
-      toast.error("이미지를 읽지 못했어요. 인터넷 연결을 확인해 주세요.");
+      if (session === sessionRef.current) toast.error("이미지를 읽지 못했어요. 인터넷 연결을 확인해 주세요.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";

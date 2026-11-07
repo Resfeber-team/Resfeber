@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { useTrip } from "@/components/trip/trip-provider";
 import { fetchFlightStatus } from "@/components/flights/flight-status";
 import type { ScanResult } from "@/components/flights/flight-scanner";
 import type { Cabin } from "@/lib/bcbp";
-import { airlineInfo, CABIN_LABEL } from "@/lib/flight";
+import { airlineInfo, CABIN_LABEL, utcToZonedWall, zonedWallToUtc } from "@/lib/flight";
 import { fromLocalInput, localDate, localTime, toLocalInput } from "@/lib/datetime";
 import { createClient } from "@/lib/supabase/client";
 import type { BarcodeFormat, Flight } from "@/types/db";
@@ -28,6 +28,18 @@ type Props = {
 };
 
 const CABINS = (Object.keys(CABIN_LABEL) as Cabin[]).map((c) => ({ value: c, label: CABIN_LABEL[c] }));
+
+/** UTC 시각을 공항 현지 날짜 기준으로 days 만큼 옮긴다 */
+function shiftInZone(iso: string, timeZone: string | null | undefined, days: number) {
+  if (!days) return new Date(iso);
+  const wall = timeZone ? utcToZonedWall(iso, timeZone) : null;
+  if (wall && timeZone) {
+    const movedDate = format(addDays(parseISO(wall.slice(0, 10)), days), "yyyy-MM-dd");
+    const moved = zonedWallToUtc(`${movedDate}${wall.slice(10)}`, timeZone);
+    if (moved) return moved;
+  }
+  return addDays(new Date(iso), days);
+}
 
 const FORMAT_LABEL: Record<BarcodeFormat, string> = { pdf417: "PDF417", aztec: "Aztec", qrcode: "QR", datamatrix: "Data Matrix" };
 
@@ -47,7 +59,8 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
   const [leg, setLeg] = useState(0);
   const [timeHint, setTimeHint] = useState<"loading" | "filled" | "manual" | null>(null);
   const [saving, setSaving] = useState(false);
-  const lookupId = useRef(0);
+  /** 사용자가 직접 고친 칸 (늦게 온 시간표 응답이 덮어쓰지 않도록) */
+  const edited = useRef(new Set<string>());
 
   // 기본값 / 기존 항공편
   useEffect(() => {
@@ -65,11 +78,13 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
     setBarcode(flight?.barcode_text ? { text: flight.barcode_text, format: flight.barcode_format ?? null } : null);
     setLeg(0);
     setTimeHint(null);
+    edited.current.clear();
   }, [open, flight, trip.start_date]);
 
   // 스캔 결과 적용
   useEffect(() => {
     if (!open || !scan) return;
+    edited.current.clear();
     setBarcode({ text: scan.text, format: scan.format });
     const l = scan.bcbp?.legs[leg];
     if (!scan.bcbp || !l) {
@@ -79,9 +94,10 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
     setNumber(l.flight);
     setFrom(l.from);
     setTo(l.to);
-    if (l.seat) setSeat(l.seat);
-    if (l.cabin) setCabin(l.cabin);
-    if (l.pnr) setPnr(l.pnr);
+    // 구간을 바꾸면 이전 구간 값이 남지 않도록 항상 덮어쓴다
+    setSeat(l.seat ?? "");
+    setCabin(l.cabin ?? "economy");
+    setPnr(l.pnr ?? "");
     setName(scan.bcbp.passengerName);
     const known = airlineInfo(l.flight)?.name;
     if (known) setAirline(known);
@@ -90,24 +106,32 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
     if (!l.date) return;
     const sameDay = flight && localDate(flight.departure_time) === l.date;
     if (sameDay) return;
-    setDep(`${l.date}T09:00`);
-    setArr(`${l.date}T11:30`);
-    const id = ++lookupId.current;
+    const date = l.date;
+    setDep(`${date}T09:00`);
+    setArr(`${date}T11:30`);
     setTimeHint("loading");
-    fetchFlightStatus(l.flight, l.date)
+    const ctrl = new AbortController();
+    fetchFlightStatus(l.flight, date, ctrl.signal)
       .then(({ status }) => {
-        if (id !== lookupId.current) return;
+        if (ctrl.signal.aborted) return;
         const sDep = status?.departure.scheduled;
         const sArr = status?.arrival.scheduled;
         if (!status || !sDep || !sArr) return setTimeHint("manual");
-        // 다른 날짜 운항 정보면 같은 시각으로 날짜만 옮긴다
-        const shift = status.flight_date ? differenceInCalendarDays(parseISO(l.date!), parseISO(status.flight_date)) : 0;
-        setDep(toLocalInput(addDays(new Date(sDep), shift).toISOString()));
-        setArr(toLocalInput(addDays(new Date(sArr), shift).toISOString()));
-        if (!known && status.airline) setAirline(status.airline);
+        // 다른 날짜 운항 정보면 공항 현지 시각 그대로 날짜만 옮긴다 (서머타임은 그 날짜 기준으로 다시 계산)
+        const shift = status.flight_date ? differenceInCalendarDays(parseISO(date), parseISO(status.flight_date)) : 0;
+        const nextDep = shiftInZone(sDep, status.departure.timezone, shift);
+        const nextArr = shiftInZone(sArr, status.arrival.timezone, shift);
+        // 사용자가 직접 고친 칸은 건드리지 않는다
+        if (!edited.current.has("dep")) setDep(toLocalInput(nextDep.toISOString()));
+        if (!edited.current.has("arr")) setArr(toLocalInput(nextArr.toISOString()));
+        if (!known && status.airline && !edited.current.has("airline")) setAirline(status.airline);
         setTimeHint("filled");
       })
-      .catch(() => id === lookupId.current && setTimeHint("manual"));
+      .catch(() => {
+        if (!ctrl.signal.aborted) setTimeHint("manual");
+      });
+    // 폼을 닫거나 구간·스캔·대상이 바뀌면 늦게 온 응답은 버린다
+    return () => ctrl.abort();
   }, [open, scan, leg, flight]);
 
   const swap = () => {
@@ -258,7 +282,10 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
               <Input id="f-number" placeholder="KE705" value={number} onChange={(e) => setNumber(e.target.value)} required autoCapitalize="characters" autoComplete="off" />
             </Field>
             <Field label="항공사" htmlFor="f-airline">
-              <Input id="f-airline" placeholder="대한항공" value={airline} onChange={(e) => setAirline(e.target.value)} />
+              <Input id="f-airline" placeholder="대한항공" value={airline} onChange={(e) => {
+                  edited.current.add("airline");
+                  setAirline(e.target.value);
+                }} />
             </Field>
           </div>
           <div className="flex items-end gap-2">
@@ -306,10 +333,16 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
             </p>
           )}
           <Field label="출발" htmlFor="f-dep">
-            <Input id="f-dep" type="datetime-local" value={dep} onChange={(e) => setDep(e.target.value)} required />
+            <Input id="f-dep" type="datetime-local" value={dep} onChange={(e) => {
+                edited.current.add("dep");
+                setDep(e.target.value);
+              }} required />
           </Field>
           <Field label="도착" htmlFor="f-arr">
-            <Input id="f-arr" type="datetime-local" value={arr} min={dep} onChange={(e) => setArr(e.target.value)} required />
+            <Input id="f-arr" type="datetime-local" value={arr} min={dep} onChange={(e) => {
+                edited.current.add("arr");
+                setArr(e.target.value);
+              }} required />
           </Field>
         </FormSection>
 

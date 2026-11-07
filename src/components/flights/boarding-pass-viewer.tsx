@@ -7,7 +7,7 @@ import { ko } from "date-fns/locale";
 import { AnimatePresence, motion } from "framer-motion";
 import { Airplane, Barcode, SunDim, X } from "@/components/icons";
 import { BarcodeView } from "@/components/flights/barcode-view";
-import { airlineName, airportName, cabinLabel, effectiveDeparture } from "@/lib/flight";
+import { airlineName, airportName, cabinLabel, effectiveDeparture, statusOf } from "@/lib/flight";
 import { cn } from "@/lib/utils";
 import type { Flight } from "@/types/db";
 
@@ -59,6 +59,7 @@ export function BoardingPassViewer({ flight, onClose }: { flight: Flight | null;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const locked = useWakeLock(Boolean(flight));
+  const status = flight ? statusOf(flight) : null;
 
   // Esc 로 닫기 + 뒤 화면 스크롤 잠금
   useEffect(() => {
@@ -112,7 +113,7 @@ export function BoardingPassViewer({ flight, onClose }: { flight: Flight | null;
             <div className="mt-4 flex items-end justify-between">
               <div>
                 <p className="text-5xl font-black leading-none tracking-tight">{flight.departure_airport}</p>
-                <p className="mt-1 text-sm text-ink-muted">{airportName(flight.departure_airport, flight.status_json?.departure.airport)}</p>
+                <p className="mt-1 text-sm text-ink-muted">{airportName(flight.departure_airport, status?.departure.airport)}</p>
               </div>
               <div className="mb-6 flex flex-1 items-center gap-1 px-3 text-ink-subtle">
                 <span className="h-px flex-1 border-t-2 border-dashed border-border" />
@@ -121,7 +122,7 @@ export function BoardingPassViewer({ flight, onClose }: { flight: Flight | null;
               </div>
               <div className="text-right">
                 <p className="text-5xl font-black leading-none tracking-tight">{flight.arrival_airport}</p>
-                <p className="mt-1 text-sm text-ink-muted">{airportName(flight.arrival_airport, flight.status_json?.arrival.airport)}</p>
+                <p className="mt-1 text-sm text-ink-muted">{airportName(flight.arrival_airport, status?.arrival.airport)}</p>
               </div>
             </div>
 
@@ -129,7 +130,7 @@ export function BoardingPassViewer({ flight, onClose }: { flight: Flight | null;
               <Info label="편명" value={flight.flight_number} />
               <Info label="날짜" value={format(new Date(flight.departure_time), "M.d (EEE)", { locale: ko })} />
               <Info label="출발" value={format(effectiveDeparture(flight), "HH:mm")} className="text-right" />
-              <Info label="게이트" value={flight.status_json?.departure.gate} />
+              <Info label="게이트" value={status?.departure.gate} />
               <Info label="좌석" value={flight.seat} />
               <Info label="탑승" value={format(new Date(effectiveDeparture(flight).getTime() - 40 * 60000), "HH:mm")} className="text-right" />
             </div>

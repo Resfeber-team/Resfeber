@@ -17,8 +17,9 @@ import { FlightScanner, type ScanResult } from "@/components/flights/flight-scan
 import { BoardingPassViewer } from "@/components/flights/boarding-pass-viewer";
 import { warmBarcode } from "@/components/flights/barcode-view";
 import { useTrip } from "@/components/trip/trip-provider";
-import { useFlights } from "@/hooks/use-trip-data";
-import { shareOrDownloadIcs } from "@/lib/flight";
+import { writeCache } from "@/hooks/use-live-query";
+import { tripQueries, useFlights } from "@/hooks/use-trip-data";
+import { shareOrDownloadIcs, statusOf } from "@/lib/flight";
 import { createClient } from "@/lib/supabase/client";
 import type { Flight } from "@/types/db";
 
@@ -78,6 +79,17 @@ function EmptyHero({ onScan, onManual }: { onScan: () => void; onManual: () => v
 export default function FlightsPage() {
   const { trip, me, memberById, memberName } = useTrip();
   const { data: flights, setData } = useFlights(trip.id);
+  const cacheKey = tripQueries.flights(trip.id).key;
+  /** 화면 상태를 바꾸면서 오프라인 캐시에도 같이 저장한다 (공항에서 새로고침해도 최신 탑승권·운항 상태가 보이도록) */
+  const updateFlights = useCallback(
+    (fn: (prev: Flight[]) => Flight[]) =>
+      setData((prev) => {
+        const next = fn(prev);
+        writeCache(cacheKey, next);
+        return next;
+      }),
+    [setData, cacheKey]
+  );
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Flight | null>(null);
@@ -126,12 +138,12 @@ export default function FlightsPage() {
   };
 
   const patchFlight = useCallback(
-    (id: string, patch: FlightPatch) => setData((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f))),
-    [setData]
+    (id: string, patch: FlightPatch) => updateFlights((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f))),
+    [updateFlights]
   );
 
   const onSaved = (saved: Flight) => {
-    setData((prev) => {
+    updateFlights((prev) => {
       const exists = prev.some((f) => f.id === saved.id);
       const next = exists ? prev.map((f) => (f.id === saved.id ? saved : f)) : [...prev, saved];
       return next.sort((a, b) => a.departure_time.localeCompare(b.departure_time));
@@ -140,7 +152,7 @@ export default function FlightsPage() {
 
   const remove = async (f: Flight) => {
     if (!window.confirm(`${f.flight_number} 항공편을 삭제할까요?`)) return;
-    setData((prev) => prev.filter((x) => x.id !== f.id));
+    updateFlights((prev) => prev.filter((x) => x.id !== f.id));
     const { error } = await createClient().from("flights").delete().eq("id", f.id);
     if (error) toast.error("삭제하지 못했어요.");
   };
@@ -202,7 +214,7 @@ export default function FlightsPage() {
           <ListGroup>
             {others.map((f) => {
               const member = memberById(f.user_id);
-              const s = f.status_json;
+              const s = statusOf(f);
               return (
                 <div key={f.id} className="flex min-h-[72px] items-center gap-3 px-4 py-3">
                   <UserAvatar id={f.user_id} name={member?.profile?.display_name} src={member?.profile?.avatar_url} size={40} />
