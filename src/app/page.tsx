@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, MapPinned, Users, Wallet } from "lucide-react";
+import { CalendarDays, MapPinned, Users, Wallet } from "@/components/icons";
 import { BrandMark } from "@/components/brand";
 import { LegalLinks } from "@/components/legal/legal-page";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,8 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   if (isSupabaseConfigured) {
     const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
     if (user) redirect("/trips");
   }
 

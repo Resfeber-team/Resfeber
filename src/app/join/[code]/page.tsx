@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { CalendarDays, MapPin, Users } from "lucide-react";
+import { CalendarDays, MapPin, Users } from "@/components/icons";
 import { BrandMark } from "@/components/brand";
 import { JoinTripButton } from "@/components/trip/join-trip-button";
 import { formatRange } from "@/lib/date";
@@ -13,9 +13,8 @@ type Preview = { id: string; name: string; destination: string | null; start_dat
 export default async function JoinPage({ params }: { params: { code: string } }) {
   const code = decodeURIComponent(params.code).toUpperCase();
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: claimData } = await supabase.auth.getClaims();
+  const user = claimData?.claims?.sub ? { id: claimData.claims.sub } : null;
   if (!user) redirect(`/login?next=${encodeURIComponent(`/join/${code}`)}`);
 
   const { data } = await supabase.rpc("preview_trip", { code });

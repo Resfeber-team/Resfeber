@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
-import { HandCoins, Plus, Receipt } from "lucide-react";
+import { HandCoins, Plus, Receipt } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
@@ -69,7 +69,7 @@ export default function ExpensesPage() {
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/80">
           {Array.from(stats.byCategory.entries()).map(([c, v]) => (
             <span key={c}>
-              {EXPENSE_CATEGORY_META[c].emoji} {EXPENSE_CATEGORY_META[c].label} {Math.round((v / stats.totalKrw) * 100)}%
+              {EXPENSE_CATEGORY_META[c].label} {Math.round((v / stats.totalKrw) * 100)}%
             </span>
           ))}
         </div>
@@ -107,8 +107,8 @@ export default function ExpensesPage() {
                     }}
                     className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left active:bg-surface"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg" style={{ backgroundColor: `${meta.color}1f` }}>
-                      {meta.emoji}
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: meta.color }}>
+                      <meta.icon weight="fill" className="h-5 w-5" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{e.description || meta.label}</span>
@@ -128,7 +128,7 @@ export default function ExpensesPage() {
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto grid max-w-lg grid-cols-2 gap-2 px-4 pb-safe">
+      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto grid max-w-lg grid-cols-2 gap-2 px-4">
         <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={() => setSettleOpen(true)}>
           <HandCoins />
           정산하기

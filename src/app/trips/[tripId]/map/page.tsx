@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMap } from "@vis.gl/react-google-maps";
-import { Sparkles, Vote } from "lucide-react";
+import { Sparkles, Vote } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { MapsProvider, TripMap, hasMapsKey } from "@/components/map/trip-map";
 import { MarkerListView } from "@/components/map/marker-list-view";

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdvancedMarker, APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
-import { LocateFixed, Plus } from "lucide-react";
+import { LocateFixed, Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
@@ -143,7 +143,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
         </div>
       </div>
 
-      <div className="absolute bottom-24 right-4 z-10 flex flex-col items-end gap-3 pb-safe">
+      <div className="absolute bottom-nav-offset right-4 z-10 flex flex-col items-end gap-3">
         {extensions?.floating}
         <MyLocationButton />
         <Button

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Crown, RefreshCw, Share2, UserMinus } from "lucide-react";
+import { Copy, Crown, RefreshCw, Share2, UserMinus } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

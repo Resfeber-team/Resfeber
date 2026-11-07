@@ -1,4 +1,4 @@
-import { WifiOff } from "lucide-react";
+import { WifiOff } from "@/components/icons";
 
 export const metadata = { title: "오프라인" };
 

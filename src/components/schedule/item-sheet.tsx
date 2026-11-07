@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, MapPin, Plus, Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -101,7 +101,7 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
     onOpenChange(false);
   };
 
-  const heading = item ? `${SCHEDULE_META[item.type].emoji} ${SCHEDULE_META[item.type].label}` : "일정 추가";
+  const heading = item ? SCHEDULE_META[item.type].label : "일정 추가";
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={heading}>
@@ -110,7 +110,11 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
           <div className="flex gap-2">
             {(["spot", "checkin"] as ScheduleType[]).map((t) => (
               <Chip key={t} selected={type === t} onClick={() => setType(t)}>
-                {SCHEDULE_META[t].emoji} {SCHEDULE_META[t].label}
+                {(() => {
+                  const Icon = SCHEDULE_META[t].icon;
+                  return <Icon weight="duotone" />;
+                })()}
+                {SCHEDULE_META[t].label}
               </Chip>
             ))}
           </div>

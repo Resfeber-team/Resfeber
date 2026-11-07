@@ -40,6 +40,11 @@ const withPWA = withPWAInit({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // 탭을 오갈 때 서버 왕복 없이 즉시 전환
+    staleTimes: { dynamic: 60, static: 300 },
+    optimizePackageImports: ["@phosphor-icons/react", "framer-motion", "date-fns"],
+  },
 };
 
 export default withPWA(nextConfig);

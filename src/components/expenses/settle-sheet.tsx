@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Copy } from "lucide-react";
+import { ArrowRight, Check, Copy } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Navigation } from "lucide-react";
+import { MapPin, Navigation } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Card, EmptyState } from "@/components/ui/card";
 import { DateFilter } from "@/components/map/date-filter";
@@ -29,8 +29,8 @@ export function MarkerListView({ notice }: { notice: string }) {
             const meta = CATEGORY_META[m.category];
             return (
               <li key={m.id} className="flex min-h-[64px] items-center gap-3 border-b border-border/60 px-4 py-3 last:border-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg" style={{ backgroundColor: `${meta.color}22` }}>
-                  {meta.emoji}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: meta.color }}>
+                  <meta.icon weight="fill" className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{m.name}</p>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Vote } from "lucide-react";
+import { Plus, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState } from "@/components/ui/card";
@@ -63,7 +63,7 @@ export default function PollsPage() {
           )}
         </div>
       )}
-      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto max-w-lg px-4 pb-safe">
+      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg px-4">
         <Button
           size="lg"
           className="w-full shadow-lg"

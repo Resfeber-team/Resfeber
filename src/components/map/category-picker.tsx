@@ -9,7 +9,10 @@ export function CategoryPicker({ value, onChange }: { value: MarkerCategory; onC
     <div className="flex flex-wrap gap-2">
       {CATEGORIES.map((c) => (
         <Chip key={c} selected={value === c} color={CATEGORY_META[c].color} onClick={() => onChange(c)}>
-          <span aria-hidden="true">{CATEGORY_META[c].emoji}</span>
+          {(() => {
+            const Icon = CATEGORY_META[c].icon;
+            return <Icon weight={value === c ? "fill" : "duotone"} style={value === c ? undefined : { color: CATEGORY_META[c].color }} />;
+          })()}
           {CATEGORY_META[c].label}
         </Chip>
       ))}

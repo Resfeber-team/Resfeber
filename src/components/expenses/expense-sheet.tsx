@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,7 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset }: Props) {
         <div>
           <Label htmlFor="exp-amount">금액</Label>
           <div className="flex gap-2">
-            <select aria-label="통화" className="h-14 w-28 rounded-xl border border-border bg-white px-3 text-base font-semibold" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            <select aria-label="통화" className="field h-14 w-28 font-semibold" value={currency} onChange={(e) => setCurrency(e.target.value)}>
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.code}
@@ -193,7 +193,11 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset }: Props) {
           <div className="flex flex-wrap gap-2">
             {(Object.keys(EXPENSE_CATEGORY_META) as ExpenseCategory[]).map((c) => (
               <Chip key={c} selected={category === c} color={EXPENSE_CATEGORY_META[c].color} onClick={() => setCategory(c)}>
-                {EXPENSE_CATEGORY_META[c].emoji} {EXPENSE_CATEGORY_META[c].label}
+                {(() => {
+                  const Icon = EXPENSE_CATEGORY_META[c].icon;
+                  return <Icon weight={category === c ? "fill" : "duotone"} style={category === c ? undefined : { color: EXPENSE_CATEGORY_META[c].color }} />;
+                })()}
+                {EXPENSE_CATEGORY_META[c].label}
               </Chip>
             ))}
           </div>

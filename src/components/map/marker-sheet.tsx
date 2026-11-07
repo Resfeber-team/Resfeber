@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Navigation, Pencil, Trash2, User } from "lucide-react";
+import { CalendarDays, Navigation, Pencil, Trash2, User } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/card";
@@ -99,7 +99,7 @@ export function MarkerSheet({ marker, onClose, children, actions }: Props) {
         <div className="flex flex-col gap-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge color={meta.color}>
-              {meta.emoji} {meta.label}
+              <meta.icon weight="fill" className="h-3.5 w-3.5" /> {meta.label}
             </Badge>
             {marker.date_tag && (
               <Badge>

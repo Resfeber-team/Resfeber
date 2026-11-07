@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { Check, Loader2, Plus, Star } from "lucide-react";
+import { Check, Loader2, Plus, Star } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -113,7 +113,7 @@ export function NearbySheet({ open, onOpenChange, center, centerName }: { open: 
                 <p className="flex items-center gap-2 text-xs text-ink-muted">
                   {r.rating != null && (
                     <span className="inline-flex items-center gap-0.5 font-semibold text-ink">
-                      <Star className="h-3 w-3 fill-accent text-accent" />
+                      <Star weight="fill" className="h-3 w-3 text-accent" />
                       {r.rating.toFixed(1)}
                       <span className="font-normal text-ink-muted">({r.count?.toLocaleString() ?? 0})</span>
                     </span>

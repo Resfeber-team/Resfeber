@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ListChecks, Plus } from "lucide-react";
+import { ListChecks, Plus } from "@/components/icons";
 import { toast } from "sonner";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { BottomSheet } from "@/components/ui/sheet";
@@ -78,7 +78,7 @@ export default function ChecklistPage() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto max-w-lg px-4 pb-safe">
+      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg px-4">
         <Button size="lg" className="w-full shadow-lg" onClick={() => setOpen(true)}>
           <Plus />
           {scope === "shared" ? "공용 목록 추가" : "개인 목록 추가"}

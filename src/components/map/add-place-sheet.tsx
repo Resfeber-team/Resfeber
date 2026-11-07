@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { Crosshair, Loader2, MapPin, Search, X } from "lucide-react";
+import { Crosshair, Loader2, MapPin, Search, X } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";

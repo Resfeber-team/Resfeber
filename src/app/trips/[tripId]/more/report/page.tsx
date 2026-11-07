@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { Download, FileText, Share2 } from "lucide-react";
+import { Download, FileText, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/brand";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
@@ -171,7 +171,7 @@ export default function ReportPage() {
             <div className="relative mt-3 flex flex-wrap gap-1.5">
               {report.byCategory.map(({ c, n }) => (
                 <span key={c} className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
-                  {CATEGORY_META[c].emoji} {CATEGORY_META[c].label} {n}
+                  {CATEGORY_META[c].label} {n}
                 </span>
               ))}
             </div>
@@ -188,7 +188,7 @@ export default function ReportPage() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-20 z-20 mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 pb-safe print:hidden">
+      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 print:hidden">
         <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={download} disabled={busy}>
           <Download />
           저장

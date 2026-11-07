@@ -1,4 +1,4 @@
-import { Bus, Car, Footprints } from "lucide-react";
+import { Bus, Car, Footprints } from "@/components/icons";
 import { formatMoney } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { TransportLeg, TravelMode } from "@/types/db";

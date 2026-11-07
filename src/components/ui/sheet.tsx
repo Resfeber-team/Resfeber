@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Drawer } from "vaul";
+import { X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type SheetProps = {
@@ -10,30 +11,118 @@ type SheetProps = {
   title?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
+  /** 하단 고정 영역 (저장 버튼 등). 키보드가 올라와도 항상 보인다. */
+  footer?: React.ReactNode;
   className?: string;
+  bodyClassName?: string;
   modal?: boolean;
+  /** 상단 헤더 오른쪽 영역 */
+  headerRight?: React.ReactNode;
+  hideClose?: boolean;
   snapPoints?: (number | string)[];
+  activeSnapPoint?: number | string | null;
+  setActiveSnapPoint?: (snap: number | string | null) => void;
+  dark?: boolean;
 };
 
-export function BottomSheet({ open, onOpenChange, title, description, children, className, modal = true }: SheetProps) {
+/** iOS 키보드가 올라온 만큼의 높이 */
+function useKeyboardInset(active: boolean) {
+  const [inset, setInset] = React.useState(0);
+  React.useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !vv) return;
+    const update = () => setInset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setInset(0);
+    };
+  }, [active]);
+  return inset;
+}
+
+export function BottomSheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  className,
+  bodyClassName,
+  modal = true,
+  headerRight,
+  hideClose,
+  snapPoints,
+  activeSnapPoint,
+  setActiveSnapPoint,
+  dark,
+}: SheetProps) {
+  const keyboard = useKeyboardInset(open);
+  const snapProps = snapPoints ? { snapPoints, activeSnapPoint, setActiveSnapPoint, fadeFromIndex: snapPoints.length - 1 } : {};
+
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange} modal={modal} repositionInputs={false}>
+    <Drawer.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      modal={modal}
+      repositionInputs={false}
+      noBodyStyles
+      {...(snapProps as object)}
+    >
       <Drawer.Portal>
-        {modal && <Drawer.Overlay className="fixed inset-0 z-40 bg-black/30" />}
+        {modal && <Drawer.Overlay className="fixed inset-0 z-40 bg-[rgba(10,12,24,0.38)] backdrop-blur-[2px]" />}
         <Drawer.Content
+          style={{ bottom: keyboard, maxHeight: keyboard ? `calc(100dvh - ${keyboard}px - 12px)` : undefined }}
           className={cn(
-            "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-2xl bg-white outline-none",
+            "fixed inset-x-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] outline-none transition-[bottom] duration-200",
+            dark ? "bg-night-card text-white" : "bg-white shadow-[0_-8px_40px_-12px_rgba(15,18,34,0.25)]",
+            snapPoints && "h-full max-h-[96dvh]",
             className
           )}
+          aria-describedby={undefined}
         >
-          <div className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-light" />
-          <div className="px-5 pt-3">
-            <Drawer.Title className={cn("text-lg font-bold", !title && "sr-only")}>{title ?? "시트"}</Drawer.Title>
-            <Drawer.Description className={cn("text-sm text-ink-muted", !description && "sr-only")}>
-              {description ?? "상세 정보"}
-            </Drawer.Description>
+          <div className={cn("mx-auto mt-2.5 h-[5px] w-10 shrink-0 rounded-full", dark ? "bg-white/20" : "bg-ink/10")} />
+          <div className={cn("flex items-start gap-3 px-5 pt-3", !title && !headerRight && hideClose && "pt-0")}>
+            <div className="min-w-0 flex-1">
+              <Drawer.Title className={cn("text-[19px] font-bold tracking-tight", !title && "sr-only")}>{title ?? "시트"}</Drawer.Title>
+              <Drawer.Description className={cn("mt-0.5 text-sm", dark ? "text-white/60" : "text-ink-muted", !description && "sr-only")}>
+                {description ?? "상세 정보"}
+              </Drawer.Description>
+            </div>
+            {headerRight}
+            {!hideClose && (
+              <Drawer.Close
+                aria-label="닫기"
+                className={cn(
+                  "-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90",
+                  dark ? "bg-white/10 text-white/80" : "bg-fill text-ink-muted"
+                )}
+              >
+                <X className="h-[18px] w-[18px]" />
+              </Drawer.Close>
+            )}
           </div>
-          <div className="flex-1 overflow-y-auto px-5 pb-8 pt-3 pb-safe">{children}</div>
+          <div
+            data-vaul-no-drag={snapPoints ? undefined : ""}
+            className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 pt-4", !footer && "pb-[max(1.5rem,env(safe-area-inset-bottom))]", bodyClassName)}
+          >
+            {children}
+          </div>
+          {footer && (
+            <div
+              className={cn(
+                "shrink-0 border-t px-5 pt-3",
+                keyboard ? "pb-3" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                dark ? "border-white/10" : "border-border/70 bg-white"
+              )}
+            >
+              {footer}
+            </div>
+          )}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

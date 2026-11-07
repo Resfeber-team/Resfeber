@@ -1,12 +1,13 @@
+import { Bus, ForkKnife, MapPin, MapPinned, Bed, TrainFront, type AppIcon } from "@/components/icons";
 import type { MarkerCategory } from "@/types/db";
 
-export const CATEGORY_META: Record<MarkerCategory, { label: string; color: string; emoji: string }> = {
-  spot: { label: "여행지", color: "#6366F1", emoji: "📍" },
-  restaurant: { label: "식당/카페", color: "#E74C3C", emoji: "🍜" },
-  hotel: { label: "숙소", color: "#8E44AD", emoji: "🏨" },
-  subway: { label: "지하철", color: "#27AE60", emoji: "🚇" },
-  bus: { label: "버스", color: "#F39C12", emoji: "🚌" },
-  other: { label: "기타", color: "#95A5A6", emoji: "📌" },
+export const CATEGORY_META: Record<MarkerCategory, { label: string; color: string; emoji: string; icon: AppIcon }> = {
+  spot: { label: "여행지", color: "#6366F1", emoji: "📍", icon: MapPinned },
+  restaurant: { label: "식당/카페", color: "#F43F5E", emoji: "🍜", icon: ForkKnife },
+  hotel: { label: "숙소", color: "#A855F7", emoji: "🏨", icon: Bed },
+  subway: { label: "지하철", color: "#10B981", emoji: "🚇", icon: TrainFront },
+  bus: { label: "버스", color: "#F59E0B", emoji: "🚌", icon: Bus },
+  other: { label: "기타", color: "#64748B", emoji: "📌", icon: MapPin },
 };
 
 export const CATEGORIES = Object.keys(CATEGORY_META) as MarkerCategory[];

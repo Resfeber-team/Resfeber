@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
 import { TripForm } from "@/components/trip/trip-form";
 import { Button } from "@/components/ui/button";
 
