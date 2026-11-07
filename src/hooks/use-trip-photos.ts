@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useLiveQuery, unwrap } from "@/hooks/use-live-query";
 import { createClient } from "@/lib/supabase/client";
-import { PHOTO_BUCKET, getLocalPreview, getUploadsSnapshot, settleUploads, subscribeUploads, type UploadItem } from "@/lib/photo-upload";
+import {
+  PHOTO_BUCKET,
+  getLocalPreview,
+  getUploadsSnapshot,
+  releaseLocalPreview,
+  settleUploads,
+  subscribeUploads,
+  type UploadItem,
+} from "@/lib/photo-upload";
 import type { MarkerPhoto } from "@/types/db";
 
 export type TripPhoto = MarkerPhoto & {
@@ -21,6 +29,29 @@ const TTL_SEC = 60 * 60;
 const MARGIN_MS = 5 * 60 * 1000;
 const urlCache = new Map<string, { url: string; exp: number }>();
 const inflight = new Map<string, Promise<void>>();
+const cacheListeners = new Set<() => void>();
+let cacheVersion = 0;
+
+function notifyCache() {
+  cacheVersion++;
+  cacheListeners.forEach((l) => l());
+}
+
+function subscribeCache(listener: () => void) {
+  cacheListeners.add(listener);
+  return () => {
+    cacheListeners.delete(listener);
+  };
+}
+
+/** 서명 URL 캐시가 바뀔 때마다 다시 그리기 위한 버전 */
+export function useSignedUrlVersion() {
+  return useSyncExternalStore(
+    subscribeCache,
+    () => cacheVersion,
+    () => 0
+  );
+}
 
 function cached(path: string | null | undefined) {
   if (!path) return null;
@@ -41,6 +72,7 @@ async function signPaths(paths: string[]) {
       (data ?? []).forEach((d) => {
         if (d.path && d.signedUrl) urlCache.set(d.path, { url: d.signedUrl, exp });
       });
+      notifyCache();
     })().finally(() => chunk.forEach((p) => inflight.delete(p)));
     chunk.forEach((p) => inflight.set(p, job));
     waits.push(job);
@@ -52,6 +84,13 @@ async function signPaths(paths: string[]) {
 export async function getSignedPhotoUrl(path: string) {
   const hit = cached(path);
   if (hit) return hit;
+  await signPaths([path]);
+  return cached(path);
+}
+
+/** 이미지 로드 실패 시: 캐시를 버리고 다시 서명 */
+export async function refreshSignedUrl(path: string) {
+  urlCache.delete(path);
   await signPaths([path]);
   return cached(path);
 }
@@ -91,7 +130,7 @@ export function useTripPhotos(tripId: string, opts: { eagerFull?: boolean } = {}
     []
   );
   const uploads = usePhotoUploads(tripId);
-  const [version, setVersion] = useState(0);
+  const version = useSignedUrlVersion();
 
   // 업로드 완료 직후 실시간 반영 전에도 바로 보이도록 합친다
   const merged = useMemo(() => {
@@ -108,20 +147,22 @@ export function useTripPhotos(tripId: string, opts: { eagerFull?: boolean } = {}
   }, [rows, uploads]);
 
   useEffect(() => {
-    let alive = true;
     const sign = () => {
       const paths = merged.flatMap((r) => (eagerFull ? [r.thumb_path ?? r.path, r.path] : [r.thumb_path ?? r.path]));
-      if (!paths.some((p) => !cached(p))) return;
-      signPaths(paths).then(() => alive && setVersion((v) => v + 1));
+      if (paths.some((p) => !cached(p))) signPaths(paths);
     };
     sign();
     // 만료 전에 다시 서명
     const timer = setInterval(sign, 10 * 60 * 1000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
+    return () => clearInterval(timer);
   }, [merged, eagerFull]);
+
+  // 서명 URL이 준비된 사진의 로컬 미리보기는 해제
+  useEffect(() => {
+    merged.forEach((r) => {
+      if (getLocalPreview(r.id) && cached(r.thumb_path ?? r.path)) releaseLocalPreview(r.id);
+    });
+  }, [merged, version]);
 
   const photos = useMemo<TripPhoto[]>(() => {
     void version;
