@@ -22,7 +22,7 @@ export function WeatherChip({ className }: { className?: string }) {
         aria-label={`현지 날씨 ${c.label} ${cur.temp}도, 자세히 보기`}
         className={cn("glass press inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[15px] font-bold text-ink shadow-float tabular", className)}
       >
-        <c.Icon weight="duotone" className="h-6 w-6" style={{ color: c.tint }} />
+        <c.Icon aria-hidden weight="duotone" className="h-6 w-6" style={{ color: c.tint }} />
         {cur.temp}°
       </button>
       <WeatherSheet open={open} onOpenChange={setOpen} />

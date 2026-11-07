@@ -25,6 +25,8 @@ export type HourlyWeather = {
   time: string;
   date: string;
   hour: number;
+  /** 30·45분 시차 지역을 위한 분 */
+  minute: number;
   temp: number;
   feels: number;
   id: number;
@@ -74,7 +76,27 @@ export type WeatherResponse = {
   hourly?: HourlyWeather[];
   /** UTC 대비 현지 시차 (초) */
   timezoneOffset?: number;
+  /** 현재 날씨·예보 중 하나만 받아온 경우 */
+  partial?: boolean;
 };
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/** 실패 응답이 데이터 캐시에 남지 않도록, 실패하면 캐시 없이 한 번 더 시도 */
+async function fetchOWM<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { next: { revalidate: 1800 } });
+    if (res.ok) return (await res.json()) as T;
+  } catch {
+    // 아래에서 재시도
+  }
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
 
 const localISO = (unix: number, offset: number) => new Date((unix + offset) * 1000).toISOString().slice(0, 16);
 
@@ -103,12 +125,11 @@ export async function GET(request: Request) {
 
   const qs = `lat=${lat}&lon=${lng}&units=metric&lang=kr&appid=${key}`;
   try {
-    const [curRes, fcRes] = await Promise.all([
-      fetch(`https://api.openweathermap.org/data/2.5/weather?${qs}`, { next: { revalidate: 1800 } }),
-      fetch(`https://api.openweathermap.org/data/2.5/forecast?${qs}`, { next: { revalidate: 1800 } }),
+    const [cur, fc] = await Promise.all([
+      fetchOWM<CurrentRaw>(`https://api.openweathermap.org/data/2.5/weather?${qs}`),
+      fetchOWM<{ list: ForecastEntry[]; city: { timezone: number } }>(`https://api.openweathermap.org/data/2.5/forecast?${qs}`),
     ]);
-    const cur = curRes.ok ? ((await curRes.json()) as CurrentRaw) : null;
-    const fc = fcRes.ok ? ((await fcRes.json()) as { list: ForecastEntry[]; city: { timezone: number } }) : null;
+    if (!cur && !fc) return NextResponse.json({ error: "upstream unavailable" }, { status: 502, headers: NO_STORE });
     const offset = fc?.city.timezone ?? cur?.timezone ?? 0;
 
     const hourly: HourlyWeather[] = (fc?.list ?? []).map((e) => {
@@ -118,6 +139,7 @@ export async function GET(request: Request) {
         time,
         date: time.slice(0, 10),
         hour: Number(time.slice(11, 13)),
+        minute: Number(time.slice(14, 16)),
         temp: Math.round(e.main.temp),
         feels: Math.round(e.main.feels_like),
         id: w?.id ?? 800,
@@ -153,7 +175,7 @@ export async function GET(request: Request) {
       raw.set(d, [...(raw.get(d) ?? []), e]);
     });
 
-    const today = current?.time.slice(0, 10);
+    const today = localISO(Math.floor(Date.now() / 1000), offset).slice(0, 10);
     // 예보 끝자락의 하루는 한두 구간뿐이라 최저·최고가 왜곡되므로 뺀다
     const dated = Array.from(byDate.entries()).filter(([date, entries], i, all) => !(i === all.length - 1 && i > 0 && date !== today && entries.length < 4));
     const daily: DailyWeather[] = dated.map(([date, entries]) => {
@@ -176,11 +198,12 @@ export async function GET(request: Request) {
       };
     });
 
+    const partial = !cur || !fc;
     return NextResponse.json(
-      { configured: true, current, daily, hourly, timezoneOffset: offset } satisfies WeatherResponse,
-      { headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=600" } }
+      { configured: true, current, daily, hourly, timezoneOffset: offset, ...(partial ? { partial } : {}) } satisfies WeatherResponse,
+      { headers: partial ? NO_STORE : { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=600" } }
     );
   } catch {
-    return NextResponse.json({ configured: true, current: null, daily: [], hourly: [] } satisfies WeatherResponse);
+    return NextResponse.json({ error: "weather failed" }, { status: 502, headers: NO_STORE });
   }
 }
