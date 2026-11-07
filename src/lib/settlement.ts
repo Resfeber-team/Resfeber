@@ -8,7 +8,12 @@ export const EXPENSE_CATEGORY_META = {
   transport: { label: "교통", emoji: "🚃", color: "#10B981", icon: TrainFront },
   ticket: { label: "입장료", emoji: "🎟️", color: "#6366F1", icon: Ticket },
   shopping: { label: "쇼핑", emoji: "🛍️", color: "#F59E0B", icon: ShoppingBag },
-  other: { label: "기타", emoji: "💳", color: "#64748B", icon: CircleDollarSign },
+  other: {
+    label: "기타",
+    emoji: "💳",
+    color: "#64748B",
+    icon: CircleDollarSign,
+  },
 } as const;
 
 export function expenseKrw(e: Pick<Expense, "amount" | "amount_krw" | "currency">, convert?: (a: number, from: string) => number) {
@@ -19,12 +24,7 @@ export function expenseKrw(e: Pick<Expense, "amount" | "amount_krw" | "currency"
 }
 
 /** 멤버별 순 잔액(원화). 양수 = 받을 돈, 음수 = 보낼 돈 */
-export function computeBalances(
-  memberIds: string[],
-  expenses: Expense[],
-  settlements: Settlement[],
-  convert?: (a: number, from: string) => number
-) {
+export function computeBalances(memberIds: string[], expenses: Expense[], settlements: Settlement[], convert?: (a: number, from: string) => number) {
   const bal = new Map<string, number>(memberIds.map((id) => [id, 0]));
   const add = (id: string, v: number) => bal.set(id, (bal.get(id) ?? 0) + v);
 
@@ -40,7 +40,15 @@ export function computeBalances(
     add(s.from_user, Number(s.amount_krw));
     add(s.to_user, -Number(s.amount_krw));
   }
-  return bal;
+  // 정수 원화 잔액의 합계를 보존한다. 잔여 원은 소수 부분이 큰 순서로 배분한다.
+  const entries = Array.from(bal, ([id, value]) => ({
+    id,
+    floor: Math.floor(value),
+    fraction: value - Math.floor(value),
+  }));
+  const remainder = -entries.reduce((sum, e) => sum + e.floor, 0);
+  entries.sort((a, b) => b.fraction - a.fraction || a.id.localeCompare(b.id));
+  return new Map(entries.map((e, i) => [e.id, e.floor + (i < remainder ? 1 : 0)]));
 }
 
 /** 최소 송금 횟수에 가까운 정산 목록 (큰 채무자 ↔ 큰 채권자부터 매칭) */
@@ -65,6 +73,34 @@ export function minimizeTransfers(balances: Map<string, number>, threshold = 1):
     creditors[j].amt -= pay;
     if (debtors[i].amt < threshold) i++;
     if (creditors[j].amt < threshold) j++;
+  }
+  // 소규모 여행은 가능한 매칭도 비교한다. 큰 그룹은 탐색 비용을 제한한다.
+  if (debtors.length + creditors.length <= 10 && result.length > 1) {
+    const debts = Array.from(balances, ([id, v]) => ({ id, amt: -Math.round(v) })).filter((v) => v.amt >= threshold);
+    const credits = Array.from(balances, ([id, v]) => ({ id, amt: Math.round(v) })).filter((v) => v.amt >= threshold);
+    let best = result;
+    let visits = 0;
+    const path: Transfer[] = [];
+    const search = (index: number) => {
+      if (++visits > 20_000) return;
+      while (index < debts.length && debts[index].amt < threshold) index++;
+      if (index === debts.length) { if (credits.every((c) => c.amt < threshold) && path.length < best.length) best = path.map((t) => ({ ...t })); return; }
+      const remainingDebts = debts.slice(index).filter((d) => d.amt >= threshold).length;
+      const remainingCredits = credits.filter((c) => c.amt >= threshold).length;
+      if (path.length + Math.max(remainingDebts, remainingCredits) >= best.length) return;
+      const seen = new Set<number>();
+      for (const credit of credits) {
+        if (credit.amt < threshold || seen.has(credit.amt)) continue;
+        seen.add(credit.amt);
+        const pay = Math.min(debts[index].amt, credit.amt);
+        debts[index].amt -= pay; credit.amt -= pay;
+        path.push({ from: debts[index].id, to: credit.id, amount: pay });
+        search(index);
+        path.pop(); debts[index].amt += pay; credit.amt += pay;
+      }
+    };
+    search(0);
+    return best;
   }
   return result;
 }

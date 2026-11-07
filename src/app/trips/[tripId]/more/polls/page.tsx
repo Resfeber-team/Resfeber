@@ -1,11 +1,12 @@
 "use client";
+import { ActionBar } from "@/components/layout/action-bar";
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, EmptyState } from "@/components/ui/card";
+import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/card";
 import { PollCard, isPollOpen } from "@/components/polls/poll-card";
 import { PollCreateSheet, type PollPreset } from "@/components/polls/poll-create-sheet";
 import { useTrip } from "@/components/trip/trip-provider";
@@ -15,7 +16,7 @@ export default function PollsPage() {
   const { trip } = useTrip();
   const router = useRouter();
   const params = useSearchParams();
-  const { data: polls } = usePolls(trip.id);
+  const { data: polls, loading, error, refresh } = usePolls(trip.id);
   const [open, setOpen] = useState(false);
   const [preset, setPreset] = useState<PollPreset | null>(null);
 
@@ -39,9 +40,26 @@ export default function PollsPage() {
   return (
     <TabPage withAction>
       <PageHeader title="투표" back={`/trips/${trip.id}/more`} />
-      {polls.length === 0 ? (
+      {Boolean(error) && <ErrorState onRetry={() => refresh()} />}
+      {loading && !polls.length ? (
+        <Skeleton className="h-48" />
+      ) : polls.length === 0 ? (
         <Card>
-          <EmptyState icon={<Vote className="h-8 w-8" />} title="진행 중인 투표가 없어요" description="갈 곳, 먹을 곳을 친구들과 투표로 정해 보세요." />
+          <EmptyState
+            icon={<Vote className="h-8 w-8" />}
+            title="진행 중인 투표가 없어요"
+            description="갈 곳, 먹을 곳을 친구들과 투표로 정해 보세요."
+            action={
+              <Button
+                onClick={() => {
+                  setPreset(null);
+                  setOpen(true);
+                }}
+              >
+                <Plus />첫 투표 만들기
+              </Button>
+            }
+          />
         </Card>
       ) : (
         <div className="flex flex-col gap-6">
@@ -63,7 +81,7 @@ export default function PollsPage() {
           )}
         </div>
       )}
-      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg px-4">
+      <ActionBar>
         <Button
           size="lg"
           className="w-full shadow-lg"
@@ -74,7 +92,7 @@ export default function PollsPage() {
         >
           <Plus />새 투표
         </Button>
-      </div>
+      </ActionBar>
       <PollCreateSheet open={open} onOpenChange={setOpen} preset={preset} />
     </TabPage>
   );

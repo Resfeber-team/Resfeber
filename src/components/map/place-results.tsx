@@ -19,10 +19,11 @@ type Props = {
   onClose: () => void;
   onSave: (p: FoundPlace) => void;
   onDirections: (p: FoundPlace) => void;
+  onDetails: (p: FoundPlace) => void;
 };
 
 /** 검색 결과 가로 카드 (스와이프하면 지도도 함께 이동) */
-export function PlaceResults({ origin, places, label, active, onActive, onClose, onSave, onDirections }: Props) {
+export function PlaceResults({ origin, places, label, active, onActive, onClose, onSave, onDirections, onDetails }: Props) {
   const map = useMap();
   const scroller = useRef<HTMLDivElement>(null);
   const programmatic = useRef(false);
@@ -67,12 +68,19 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
         <span className="glass rounded-full px-3 py-1.5 text-[13px] font-bold shadow-float ring-1 ring-black/5">
           {places.length > 1 ? `'${label}' ${places.length}곳` : label}
         </span>
-        <button type="button" aria-label="검색 결과 닫기" onClick={onClose} className="glass flex h-9 w-9 items-center justify-center rounded-full shadow-float ring-1 ring-black/5">
+        <button
+          type="button"
+          aria-label="검색 결과 닫기"
+          onClick={onClose}
+          className="glass flex h-9 w-9 items-center justify-center rounded-full shadow-float ring-1 ring-black/5"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
       {places.length === 0 ? (
-        <div className="pointer-events-auto mx-4 rounded-3xl bg-white p-5 text-center text-sm text-ink-muted shadow-float">검색 결과가 없어요. 지도를 옮기거나 다른 검색어를 써 보세요.</div>
+        <div className="pointer-events-auto mx-4 rounded-3xl bg-white p-5 text-center text-sm text-ink-muted shadow-float">
+          검색 결과가 없어요. 지도를 옮기거나 다른 검색어를 써 보세요.
+        </div>
       ) : (
         <div ref={scroller} onScroll={onScroll} className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
           {places.map((p, i) => {
@@ -81,11 +89,10 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
             return (
               <article
                 key={p.id}
-                onClick={() => onActive(i)}
                 className={cn(
                   "flex w-[86%] shrink-0 snap-center gap-3 rounded-3xl bg-white p-3 shadow-float transition-[transform,box-shadow] duration-300",
                   places.length === 1 && "w-full",
-                  i === active ? "ring-2 ring-accent/70" : "scale-[0.97] opacity-90"
+                  i === active ? "ring-2 ring-accent/70" : "scale-[0.97] opacity-90",
                 )}
               >
                 <div className="relative h-[104px] w-[96px] shrink-0 overflow-hidden rounded-2xl bg-fill">
@@ -96,10 +103,22 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
                       <ImageSquare className="h-7 w-7" />
                     </div>
                   )}
-                  {places.length > 1 && <span className="absolute left-1.5 top-1.5 rounded-full bg-ink/80 px-1.5 text-[11px] font-bold text-white tabular">{i + 1}</span>}
+                  {places.length > 1 && (
+                    <span className="absolute left-1.5 top-1.5 rounded-full bg-ink/80 px-1.5 text-[11px] font-bold text-white tabular">{i + 1}</span>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <p className="truncate text-[15px] font-bold tracking-tight">{p.name}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onActive(i);
+                      onDetails(p);
+                    }}
+                    className="min-h-11 text-left text-[15px] font-bold tracking-tight"
+                  >
+                    <span className="line-clamp-2">{p.name}</span>
+                    <span className="block text-[11px] font-medium text-primary">상세 정보 보기</span>
+                  </button>
                   <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-ink-muted">
                     {p.rating != null && (
                       <>

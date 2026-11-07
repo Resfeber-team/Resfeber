@@ -1,6 +1,8 @@
 "use client";
+import { ActionBar } from "@/components/layout/action-bar";
 
 /* eslint-disable @next/next/no-img-element */
+import { DayStory } from "@/components/assistant/feature-tools";
 import { useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import { Download, FileText, Share2 } from "@/components/icons";
@@ -54,8 +56,17 @@ export default function ReportPage() {
     const transitKm = transport.reduce((s, t) => s + (t.route_json?.legs ?? []).reduce((a, l) => a + l.distanceM / 1000, 0), 0);
     const totalKrw = expenses.reduce((s, e) => s + expenseKrw(e, (a, from) => convert(a, from, "KRW")), 0);
     const visited = new Set(days.flatMap((d) => d.markers.map((m) => m.id)));
-    const byCategory = CATEGORIES.map((c) => ({ c, n: markers.filter((m) => m.category === c).length })).filter((x) => x.n > 0);
-    return { days: days.filter((d) => d.markers.length > 0), km: transitKm || routeKm, totalKrw, visited: visited.size || markers.length, byCategory };
+    const byCategory = CATEGORIES.map((c) => ({
+      c,
+      n: markers.filter((m) => m.category === c).length,
+    })).filter((x) => x.n > 0);
+    return {
+      days: days.filter((d) => d.markers.length > 0),
+      km: transitKm || routeKm,
+      totalKrw,
+      visited: visited.size || markers.length,
+      byCategory,
+    };
   }, [markers, items, expenses, transport, trip.start_date, trip.end_date, convert]);
 
   const cover = photos[0]?.url;
@@ -63,7 +74,11 @@ export default function ReportPage() {
 
   const render = async () => {
     if (!cardRef.current) return null;
-    return toPng(cardRef.current, { pixelRatio: 3, cacheBust: true, backgroundColor: "#1E1B4B" });
+    return toPng(cardRef.current, {
+      pixelRatio: 3,
+      cacheBust: true,
+      backgroundColor: "#1E1B4B",
+    });
   };
 
   const download = async () => {
@@ -88,9 +103,15 @@ export default function ReportPage() {
       const url = await render();
       if (!url) return;
       const blob = await (await fetch(url)).blob();
-      const file = new File([blob], `resfeber-${trip.id.slice(0, 8)}.png`, { type: "image/png" });
+      const file = new File([blob], `resfeber-${trip.id.slice(0, 8)}.png`, {
+        type: "image/png",
+      });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: trip.name, text: `${trip.name} 여행 리포트 · Resfeber` });
+        await navigator.share({
+          files: [file],
+          title: trip.name,
+          text: `${trip.name} 여행 리포트 · Resfeber`,
+        });
       } else {
         await download();
       }
@@ -118,7 +139,7 @@ export default function ReportPage() {
           ref={cardRef}
           className={cn(
             "relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-primary via-[#312E81] to-[#1E1B4B] p-6 text-white",
-            ratio === "feed" ? "min-h-[480px]" : "min-h-[683px]"
+            ratio === "feed" ? "min-h-[480px]" : "min-h-[683px]",
           )}
         >
           {cover && (
@@ -144,7 +165,12 @@ export default function ReportPage() {
               <div className="mt-1 flex flex-wrap gap-x-2 px-1 text-[10px] text-white/70">
                 {report.days.map((d, i) => (
                   <span key={d.date} className="inline-flex items-center gap-1">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DAY_COLORS[i % DAY_COLORS.length] }} />
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        backgroundColor: DAY_COLORS[i % DAY_COLORS.length],
+                      }}
+                    />
                     Day {tripDays(trip.start_date, trip.end_date).indexOf(d.date) + 1}
                   </span>
                 ))}
@@ -188,7 +214,8 @@ export default function ReportPage() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 print:hidden">
+      <DayStory />
+      <ActionBar className="grid grid-cols-3">
         <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={download} disabled={busy}>
           <Download />
           저장
@@ -201,7 +228,7 @@ export default function ReportPage() {
           <Share2 />
           공유
         </Button>
-      </div>
+      </ActionBar>
     </TabPage>
   );
 }

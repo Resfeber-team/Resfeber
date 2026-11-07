@@ -1,5 +1,7 @@
 "use client";
+import { ActionBar } from "@/components/layout/action-bar";
 
+import { PackingButton } from "@/components/assistant/feature-tools";
 import { useState } from "react";
 import { ListChecks, Plus } from "@/components/icons";
 import { toast } from "sonner";
@@ -33,11 +35,21 @@ export default function ChecklistPage() {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("checklists")
-      .insert({ trip_id: trip.id, title: name.trim(), user_id: scope === "personal" ? me.id : null })
+      .insert({
+        trip_id: trip.id,
+        title: name.trim(),
+        user_id: scope === "personal" ? me.id : null,
+      })
       .select()
       .single();
     if (!error && data && items.length) {
-      await supabase.from("checklist_items").insert(items.map((content, i) => ({ checklist_id: data.id, content, order_index: i + 1 })));
+      await supabase.from("checklist_items").insert(
+        items.map((content, i) => ({
+          checklist_id: data.id,
+          content,
+          order_index: i + 1,
+        })),
+      );
     }
     setSaving(false);
     if (error) return toast.error("목록을 만들지 못했어요.");
@@ -49,6 +61,9 @@ export default function ChecklistPage() {
   return (
     <TabPage withAction>
       <PageHeader title="체크리스트" back={`/trips/${trip.id}/more`} />
+      <div className="mb-3">
+        <PackingButton />
+      </div>
       <div className="mb-4 grid grid-cols-2 rounded-2xl bg-surface p-1">
         {(["shared", "personal"] as Scope[]).map((s) => (
           <button
@@ -78,12 +93,12 @@ export default function ChecklistPage() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg px-4">
+      <ActionBar>
         <Button size="lg" className="w-full shadow-lg" onClick={() => setOpen(true)}>
           <Plus />
           {scope === "shared" ? "공용 목록 추가" : "개인 목록 추가"}
         </Button>
-      </div>
+      </ActionBar>
 
       <BottomSheet open={open} onOpenChange={setOpen} title={scope === "shared" ? "공용 체크리스트" : "개인 체크리스트"}>
         <div className="flex flex-col gap-5">

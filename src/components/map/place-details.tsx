@@ -18,10 +18,21 @@ export function OpenStateBadge({ state, minutesLeft }: { state: keyof typeof OPE
 }
 
 export function PlaceDetailsSection({ placeId }: { placeId: string | null }) {
-  const details = usePlaceDetails(placeId);
+  const [attempt, setAttempt] = useState(0);
+  const details = usePlaceDetails(placeId, { attempt });
   const [showHours, setShowHours] = useState(false);
   if (!placeId) return null;
   if (!details) return <div className="h-20 animate-pulse rounded-2xl bg-surface" />;
+
+  if (details.unavailable)
+    return (
+      <div role="alert" className="space-y-2 rounded-xl bg-fill p-4">
+        <p className="text-sm">장소 상세를 불러오지 못했어요.</p>
+        <button type="button" className="min-h-11 text-sm font-semibold text-primary" onClick={() => setAttempt((n) => n + 1)}>
+          다시 시도
+        </button>
+      </div>
+    );
 
   const closedForGood = details.businessStatus === "CLOSED_PERMANENTLY";
   const now = closedForGood ? { state: "closed" as const } : stateNow(details.periods, details.utcOffsetMinutes);
@@ -68,14 +79,24 @@ export function PlaceDetailsSection({ placeId }: { placeId: string | null }) {
 
       <div className="flex flex-wrap gap-2 text-sm">
         {details.googleMapsURI && (
-          <a href={details.googleMapsURI} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-3 font-semibold text-primary">
+          <a
+            href={details.googleMapsURI}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-3 font-semibold text-primary"
+          >
             <Users className="h-4 w-4" />
             혼잡도 보기
             <ExternalLink className="h-3 w-3" />
           </a>
         )}
         {details.websiteURI && (
-          <a href={details.websiteURI} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-3 font-semibold text-primary">
+          <a
+            href={details.websiteURI}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-3 font-semibold text-primary"
+          >
             <Globe className="h-4 w-4" />
             웹사이트
           </a>

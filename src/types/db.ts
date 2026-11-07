@@ -102,7 +102,10 @@ export type FlightStatus = {
 };
 
 /** flights.status_json 에 저장되는 형태 (게이트 변경 이력 포함) */
-export type StoredFlightStatus = FlightStatus & { prev_gate?: string | null; gate_changed_at?: string | null };
+export type StoredFlightStatus = FlightStatus & {
+  prev_gate?: string | null;
+  gate_changed_at?: string | null;
+};
 
 export type ScheduleType = "spot" | "flight" | "checkin" | "breakfast" | "lunch" | "dinner";
 
@@ -128,6 +131,25 @@ export interface ExpenseSplit {
   user_id: string;
   amount: number;
   settled: boolean;
+  /** 비율 분배일 때의 몫 (v2) */
+  weight?: number | null;
+}
+
+export type ExpenseSplitType = "equal" | "custom" | "ratio" | "itemized";
+
+/** 영수증 항목. price 는 수량을 반영한 줄 합계 */
+export interface ReceiptItem {
+  name: string;
+  name_ko?: string | null;
+  price: number;
+  qty: number;
+  /** 항목별 나누기에서 이 항목을 나눠 낼 사람 */
+  user_ids?: string[];
+}
+
+export interface ExpenseReceipt {
+  merchant?: string | null;
+  items: ReceiptItem[];
 }
 
 export interface Expense {
@@ -140,9 +162,12 @@ export interface Expense {
   category: ExpenseCategory;
   description: string | null;
   marker_id: string | null;
-  split_type: "equal" | "custom";
+  split_type: ExpenseSplitType;
   created_at: string;
   created_by: string | null;
+  /** 사용 날짜 YYYY-MM-DD (v2, 없으면 created_at 기준) */
+  spent_at?: string | null;
+  receipt?: ExpenseReceipt | null;
   expense_splits?: ExpenseSplit[];
 }
 

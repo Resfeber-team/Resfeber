@@ -12,6 +12,7 @@ import { guessCategory } from "@/lib/place-category";
 import { distanceKm } from "@/lib/transport-passes";
 import { createClient } from "@/lib/supabase/client";
 import type { Marker, MarkerCategory } from "@/types/db";
+import type { FoundPlace } from "@/components/map/place-search";
 
 const FILTERS: { key: string; label: string; types: string[] }[] = [
   { key: "food", label: "🍜 맛집", types: ["restaurant"] },
@@ -23,7 +24,19 @@ const FILTERS: { key: string; label: string; types: string[] }[] = [
 
 type Result = { id: string; name: string; address: string | null; lat: number; lng: number; rating: number | null; count: number | null; types: string[] };
 
-export function NearbySheet({ open, onOpenChange, center, centerName }: { open: boolean; onOpenChange: (o: boolean) => void; center: { lat: number; lng: number } | null; centerName?: string }) {
+export function NearbySheet({
+  open,
+  onOpenChange,
+  center,
+  centerName,
+  onDetails,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  center: { lat: number; lng: number } | null;
+  centerName?: string;
+  onDetails?: (p: FoundPlace) => void;
+}) {
   const { trip, me, markers, setMarkers } = useTrip();
   const places = useMapsLibrary("places");
   const map = useMap();
@@ -58,7 +71,7 @@ export function NearbySheet({ open, onOpenChange, center, centerName }: { open: 
               rating: p.rating ?? null,
               count: p.userRatingCount ?? null,
               types: p.types ?? [],
-            }))
+            })),
         );
       })
       .catch(() => alive && setResults([]))
@@ -107,6 +120,22 @@ export function NearbySheet({ open, onOpenChange, center, centerName }: { open: 
                 onClick={() => {
                   map?.panTo({ lat: r.lat, lng: r.lng });
                   map?.setZoom(17);
+                  if (onDetails) {
+                    onOpenChange(false);
+                    onDetails({
+                      id: r.id,
+                      name: r.name,
+                      address: r.address,
+                      lat: r.lat,
+                      lng: r.lng,
+                      rating: r.rating,
+                      ratingCount: r.count,
+                      types: r.types,
+                      typeLabel: null,
+                      photoUrl: null,
+                      priceLevel: null,
+                    });
+                  }
                 }}
               >
                 <p className="truncate font-semibold">{r.name}</p>

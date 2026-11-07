@@ -119,6 +119,9 @@ import {
   ThermometerCold as PThermometerCold,
   ThermometerHot as PThermometerHot,
   X as PX,
+  Backspace as PBackspace,
+  Minus as PMinus,
+  ClockCounterClockwise as PClockCounterClockwise,
 } from "@phosphor-icons/react/dist/ssr";
 
 export type { IconProps };
@@ -158,7 +161,9 @@ export const FileText = /*#__PURE__*/ icon(PFileText);
 export const Flag = /*#__PURE__*/ icon(PFlag);
 export const Footprints = /*#__PURE__*/ icon(PPersonSimpleWalk);
 export const Globe = /*#__PURE__*/ icon(PGlobe);
-export const GripVertical = /*#__PURE__*/ icon(PDotsSixVertical, { weight: "bold" });
+export const GripVertical = /*#__PURE__*/ icon(PDotsSixVertical, {
+  weight: "bold",
+});
 export const HandCoins = /*#__PURE__*/ icon(PHandCoins);
 export const ListChecks = /*#__PURE__*/ icon(PListChecks);
 export const Loader2 = /*#__PURE__*/ icon(PCircleNotch, { weight: "bold" });
@@ -168,7 +173,9 @@ export const LogOut = /*#__PURE__*/ icon(PSignOut);
 export const Map = /*#__PURE__*/ icon(PMapTrifold);
 export const MapPin = /*#__PURE__*/ icon(PMapPin);
 export const MapPinned = /*#__PURE__*/ icon(PMapPinArea);
-export const MoreHorizontal = /*#__PURE__*/ icon(PDotsThree, { weight: "bold" });
+export const MoreHorizontal = /*#__PURE__*/ icon(PDotsThree, {
+  weight: "bold",
+});
 export const Navigation = /*#__PURE__*/ icon(PNavigationArrow);
 export const Pencil = /*#__PURE__*/ icon(PPencilSimple);
 export const Phone = /*#__PURE__*/ icon(PPhone);
@@ -209,7 +216,9 @@ export const QrCode = /*#__PURE__*/ icon(PQrCode);
 export const Barcode = /*#__PURE__*/ icon(PBarcode);
 export const Play = /*#__PURE__*/ icon(PPlay, { weight: "fill" });
 export const Pause = /*#__PURE__*/ icon(PPause, { weight: "fill" });
-export const Replay = /*#__PURE__*/ icon(PArrowCounterClockwise, { weight: "bold" });
+export const Replay = /*#__PURE__*/ icon(PArrowCounterClockwise, {
+  weight: "bold",
+});
 export const Path = /*#__PURE__*/ icon(PPath);
 export const Signpost = /*#__PURE__*/ icon(PSignpost);
 export const Storefront = /*#__PURE__*/ icon(PStorefront);
@@ -250,6 +259,9 @@ export const Keyboard = /*#__PURE__*/ icon(PKeyboard);
 export const Seat = /*#__PURE__*/ icon(PSeat);
 export const Suitcase = /*#__PURE__*/ icon(PSuitcaseRolling);
 export const SunDim = /*#__PURE__*/ icon(PSunDim);
+export const Backspace = /*#__PURE__*/ icon(PBackspace);
+export const Minus = /*#__PURE__*/ icon(PMinus, { weight: "bold" });
+export const History = /*#__PURE__*/ icon(PClockCounterClockwise);
 
 /** 탭바처럼 활성 상태에 채움 아이콘이 필요한 곳에서 사용 */
 export const NavIcons = {
@@ -259,4 +271,3 @@ export const NavIcons = {
   expenses: PWallet,
   more: PDotsThreeOutline,
 } as const;
-

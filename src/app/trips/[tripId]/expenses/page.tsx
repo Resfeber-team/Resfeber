@@ -1,152 +1,364 @@
 "use client";
+import { ActionBar } from "@/components/layout/action-bar";
 
-import { useMemo, useState } from "react";
-import { format } from "date-fns";
-import { HandCoins, Plus, Receipt } from "@/components/icons";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { HandCoins, Plus, Receipt, Search, Trash2 } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, EmptyState } from "@/components/ui/card";
-import { ExpenseSheet } from "@/components/expenses/expense-sheet";
+import { Input, Select, Segmented } from "@/components/ui/input";
+import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/card";
+import { ExpenseSheet, type ExpensePreset } from "@/components/expenses/expense-sheet";
+import { ReceiptScanner } from "@/components/expenses/receipt-scanner";
 import { SettleSheet } from "@/components/expenses/settle-sheet";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useExchangeRates } from "@/hooks/use-exchange-rates";
 import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
+import { useOnline } from "@/hooks/use-online";
 import { formatMoney } from "@/lib/constants";
-import { computeBalances, EXPENSE_CATEGORY_META, expenseKrw, minimizeTransfers } from "@/lib/settlement";
+import { computeExpenseStats, filterExpenses, groupByDay, type OwnerFilter } from "@/lib/expenses";
+import { insertExpense, updateExpense, deleteExpense } from "@/lib/expense-actions";
+import { EXPENSE_CATEGORY_META } from "@/lib/settlement";
 import type { Expense, ExpenseCategory } from "@/types/db";
 
 export default function ExpensesPage() {
   const { trip, me, members, memberName } = useTrip();
   const { convert } = useExchangeRates();
-  const { data: expenses } = useExpenses(trip.id);
+  const query = useExpenses(trip.id);
   const { data: settlements } = useSettlements(trip.id);
+  const online = useOnline();
   const [editing, setEditing] = useState<Expense | null>(null);
+  const [preset, setPreset] = useState<ExpensePreset | null>(null);
   const [open, setOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
-
-  const conv = (a: number, from: string) => convert(a, from, "KRW");
-  const memberIds = members.map((m) => m.user_id);
-
-  const stats = useMemo(() => {
-    const totalKrw = expenses.reduce((s, e) => s + expenseKrw(e, conv), 0);
-    const totalLocal = expenses.filter((e) => e.currency === trip.currency).reduce((s, e) => s + Number(e.amount), 0);
-    const otherCurrencies = expenses.some((e) => e.currency !== trip.currency);
-    const myShare = expenses.reduce((s, e) => {
-      const splits = e.expense_splits ?? [];
-      const total = splits.reduce((a, x) => a + Number(x.amount), 0);
-      const mine = splits.find((x) => x.user_id === me.id);
-      return mine && total > 0 ? s + (Number(mine.amount) / total) * expenseKrw(e, conv) : s;
-    }, 0);
-    const byCategory = new Map<ExpenseCategory, number>();
-    expenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + expenseKrw(e, conv)));
-    const balances = computeBalances(memberIds, expenses, settlements, conv);
-    return { totalKrw, totalLocal, otherCurrencies, myShare, byCategory, balances, transfers: minimizeTransfers(balances) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expenses, settlements, convert, me.id, trip.currency, memberIds.join(",")]);
-
-  const myBalance = Math.round(stats.balances.get(me.id) ?? 0);
-
+  const [owner, setOwner] = useState<OwnerFilter>("all");
+  const [category, setCategory] = useState<ExpenseCategory | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const pending = useRef(new Set<string>());
+  const expenses = query.data;
+  const stats = useMemo(
+    () =>
+      computeExpenseStats({
+        expenses,
+        settlements,
+        memberIds: members.map((m) => m.user_id),
+        meId: me.id,
+        tripCurrency: trip.currency,
+        convert: (a, from) => convert(a, from, "KRW"),
+      }),
+    [expenses, settlements, members, me.id, trip.currency, convert],
+  );
+  const groups = useMemo(
+    () => groupByDay(filterExpenses(expenses, { owner, category, day, query: search }, me.id, memberName), stats.krwOf),
+    [expenses, owner, category, day, search, me.id, memberName, stats.krwOf],
+  );
+  const balance = Math.round(stats.balances.get(me.id) ?? 0);
+  const myTransfers = stats.transfers.filter((t) => t.from === me.id || t.to === me.id);
+  const dayTotals = Array.from(stats.byDay).sort(([a], [b]) => a.localeCompare(b));
+  const maxDay = Math.max(1, ...dayTotals.map(([, n]) => n));
+  const replace = (e: Expense) =>
+    query.setData((p) => {
+      const value = [e, ...p.filter((x) => x.id !== e.id)];
+      return value;
+    });
+  const removeLocal = (id: string) =>
+    query.setData((p) => {
+      const value = p.filter((x) => x.id !== id);
+      return value;
+    });
+  const add = () => {
+    setEditing(null);
+    setPreset(null);
+    setOpen(true);
+  };
+  const remove = async (e: Expense) => {
+    if (!online || pending.current.has(e.id)) return;
+    if (!window.confirm(`'${e.description || "지출"}'을 삭제할까요?`)) return;
+    pending.current.add(e.id);
+    removeLocal(e.id);
+    try {
+      const error = await deleteExpense(e.id);
+      if (error) throw error;
+      toast.success("지출을 삭제했어요.", {
+        action: {
+          label: "되돌리기",
+          onClick: async () => {
+            const error = await insertExpense(e);
+            if (error) toast.error("되돌리지 못했어요.");
+            else replace(e);
+          },
+        },
+      });
+    } catch {
+      replace(e);
+      toast.error("삭제하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      pending.current.delete(e.id);
+    }
+  };
+  const save = async (e: Expense, isNew: boolean) => {
+    if (pending.current.has(e.id)) return;
+    pending.current.add(e.id);
+    const before = expenses.find((x) => x.id === e.id);
+    replace(e);
+    try {
+      const error = await (isNew ? insertExpense(e) : updateExpense(e));
+      if (error) throw error;
+      void query.refresh();
+      toast.success(isNew ? "지출을 기록했어요." : "지출을 수정했어요.", {
+        action: {
+          label: "되돌리기",
+          onClick: async () => {
+            const error = before ? await updateExpense(before) : await deleteExpense(e.id);
+            if (error) toast.error("되돌리지 못했어요.");
+            else if (before) replace(before);
+            else removeLocal(e.id);
+          },
+        },
+      });
+    } catch {
+      if (before) replace(before);
+      else removeLocal(e.id);
+      setEditing(isNew ? null : e);
+      setPreset(
+        isNew
+          ? {
+              amount: e.amount,
+              currency: e.currency,
+              description: e.description ?? "",
+              category: e.category,
+              date: e.spent_at,
+              merchant: e.receipt?.merchant,
+              items: e.receipt?.items,
+            }
+          : null,
+      );
+      setOpen(true);
+      toast.error("저장하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.");
+    } finally {
+      pending.current.delete(e.id);
+    }
+  };
   return (
     <TabPage withAction>
-      <PageHeader title="정산" />
-
-      <Card className="bg-primary text-white ring-0">
-        <p className="text-sm text-light">총 지출</p>
-        <p className="mt-1 text-3xl font-bold">{formatMoney(Math.round(stats.totalKrw), "KRW")}</p>
-        {trip.currency !== "KRW" && (
-          <p className="mt-0.5 text-sm text-white/80">
-            {formatMoney(stats.totalLocal, trip.currency)}
-            {stats.otherCurrencies && " + 기타 통화"}
-          </p>
-        )}
-        {stats.totalKrw > 0 && (
-          <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-white/20">
-            {Array.from(stats.byCategory.entries()).map(([c, v]) => (
-              <span key={c} style={{ width: `${(v / stats.totalKrw) * 100}%`, backgroundColor: EXPENSE_CATEGORY_META[c].color }} />
-            ))}
-          </div>
-        )}
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/80">
-          {Array.from(stats.byCategory.entries()).map(([c, v]) => (
-            <span key={c}>
-              {EXPENSE_CATEGORY_META[c].label} {Math.round((v / stats.totalKrw) * 100)}%
-            </span>
-          ))}
+      <PageHeader title="지출 · 정산" />
+      {!online && (
+        <p role="status" className="mb-3 rounded-xl bg-fill p-3 text-sm">
+          오프라인이에요. 저장된 기록을 볼 수 있고, 연결되면 수정할 수 있어요.
+        </p>
+      )}
+      {Boolean(query.error) && <ErrorState onRetry={() => query.refresh()} />}
+      {query.loading && !expenses.length ? (
+        <div className="space-y-3">
+          <Skeleton className="h-40" />
+          <Skeleton className="h-20" />
+          <Skeleton className="h-48" />
         </div>
-      </Card>
-
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <Card>
-          <p className="text-xs font-semibold text-ink-muted">나의 부담</p>
-          <p className="mt-1 text-lg font-bold">{formatMoney(Math.round(stats.myShare), "KRW")}</p>
-        </Card>
-        <Card>
-          <p className="text-xs font-semibold text-ink-muted">{myBalance >= 0 ? "받을 돈" : "보낼 돈"}</p>
-          <p className={`mt-1 text-lg font-bold ${myBalance > 0 ? "text-success" : myBalance < 0 ? "text-danger" : ""}`}>{formatMoney(Math.abs(myBalance), "KRW")}</p>
-        </Card>
-      </div>
-
-      <section className="mt-6">
-        <h2 className="mb-3 text-sm font-bold text-ink-muted">최근 지출</h2>
-        {expenses.length === 0 ? (
+      ) : (
+        <>
           <Card>
-            <EmptyState icon={<Receipt className="h-8 w-8" />} title="아직 지출이 없어요" description="함께 쓴 돈을 기록하면 자동으로 정산해 드려요." />
+            <p className="text-sm text-ink-muted">{balance > 0 ? "내가 받을 돈" : balance < 0 ? "내가 보낼 돈" : "남은 정산"}</p>
+            <p className="mt-1 break-all text-4xl font-bold tabular">{formatMoney(Math.abs(balance), "KRW")}</p>
+            {myTransfers.map((t) => (
+              <p key={`${t.from}-${t.to}`} className="mt-1 text-sm text-ink-muted">
+                {memberName(t.from)} → {memberName(t.to)} · {formatMoney(t.amount, "KRW")}
+              </p>
+            ))}
+            <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+              <div>
+                <p className="text-xs text-ink-muted">여행 총지출</p>
+                <p className="font-semibold">{formatMoney(Math.round(stats.totalKrw), "KRW")}</p>
+                <p className="text-xs text-ink-muted">
+                  {formatMoney(stats.totalLocal, trip.currency)}
+                  {stats.hasOtherCurrency ? " + 기타 통화" : ""}
+                </p>
+              </div>
+              <Button variant="soft" onClick={() => setSettleOpen(true)}>
+                <HandCoins />
+                정산하기
+              </Button>
+            </div>
           </Card>
-        ) : (
-          <ul className="overflow-hidden rounded-2xl bg-white ring-1 ring-border/60">
-            {expenses.map((e) => {
-              const meta = EXPENSE_CATEGORY_META[e.category];
-              const n = e.expense_splits?.length ?? 0;
-              return (
-                <li key={e.id} className="border-b border-border/60 last:border-0">
+          {dayTotals.length > 0 && (
+            <section className="mt-5">
+              <div className="mb-2 flex justify-between">
+                <h2 className="text-sm font-semibold">날짜별 지출</h2>
+                {day && (
+                  <button type="button" className="min-h-11 text-xs text-primary" onClick={() => setDay(null)}>
+                    날짜 필터 해제
+                  </button>
+                )}
+              </div>
+              <div className="no-scrollbar flex gap-2 overflow-x-auto rounded-2xl bg-white p-3">
+                {dayTotals.map(([d, n]) => (
                   <button
                     type="button"
-                    onClick={() => {
-                      setEditing(e);
-                      setOpen(true);
-                    }}
-                    className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left active:bg-surface"
+                    key={d}
+                    aria-pressed={day === d}
+                    aria-label={`${d} ${formatMoney(n, "KRW")} 지출 보기`}
+                    onClick={() => setDay(day === d ? null : d)}
+                    className="flex min-w-16 flex-col items-center justify-end gap-2"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: meta.color }}>
-                      <meta.icon weight="fill" className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{e.description || meta.label}</span>
-                      <span className="block text-xs text-ink-muted">
-                        {memberName(e.paid_by)} 결제 · {n}명 나눔 · {format(new Date(e.created_at), "M/d")}
-                      </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block font-bold">{formatMoney(Number(e.amount), e.currency)}</span>
-                      {e.currency !== "KRW" && <span className="block text-xs text-ink-muted">{formatMoney(Math.round(expenseKrw(e, conv)), "KRW")}</span>}
-                    </span>
+                    <span className="text-[10px] tabular">{Math.round(n).toLocaleString()}</span>
+                    <span className={`w-7 rounded-t-md ${day === d ? "bg-primary" : "bg-primary/30"}`} style={{ height: Math.max(4, (n / maxDay) * 64) }} />
+                    <span className="text-xs">{d.slice(5)}</span>
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto grid max-w-lg grid-cols-2 gap-2 px-4">
-        <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={() => setSettleOpen(true)}>
-          <HandCoins />
-          정산하기
-        </Button>
-        <Button
-          size="lg"
-          className="shadow-lg"
-          onClick={() => {
+                ))}
+              </div>
+            </section>
+          )}
+          {expenses.length > 0 && (
+            <details className="mt-4 rounded-2xl bg-white p-4">
+              <summary className="min-h-11 cursor-pointer text-sm font-semibold">카테고리 · 멤버별 지출</summary>
+              <div className="mt-2 space-y-2">
+                {stats.byCategory.map(({ category: c, krw }) => (
+                  <p key={c} className="flex justify-between text-sm">
+                    <span>{EXPENSE_CATEGORY_META[c].label}</span>
+                    <span className="tabular">{formatMoney(Math.round(krw), "KRW")}</span>
+                  </p>
+                ))}
+                <div className="border-t border-border pt-2">
+                  {stats.perPerson.map((p) => (
+                    <p key={p.id} className="flex justify-between gap-2 py-1 text-xs">
+                      <span className="truncate">{memberName(p.id)}</span>
+                      <span>
+                        결제 {formatMoney(Math.round(p.paid), "KRW")} · 부담 {formatMoney(Math.round(p.share), "KRW")}
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </details>
+          )}
+          <section className="mt-5 space-y-3">
+            <Segmented
+              value={owner}
+              onChange={setOwner}
+              options={[
+                { value: "all", label: "전체" },
+                { value: "paid", label: "내가 낸 것" },
+                { value: "involved", label: "나와 관련" },
+              ]}
+            />
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3 top-3.5 h-4 w-4 text-ink-muted" />
+                <Input className="pl-9" aria-label="지출 검색" placeholder="내용 · 결제자 검색" value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+              <Select
+                aria-label="카테고리 필터"
+                className="w-28"
+                value={category ?? ""}
+                onChange={(e) => setCategory((e.target.value || null) as ExpenseCategory | null)}
+              >
+                <option value="">모든 분류</option>
+                {Object.entries(EXPENSE_CATEGORY_META).map(([c, meta]) => (
+                  <option key={c} value={c}>
+                    {meta.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {!expenses.length ? (
+              <Card>
+                <EmptyState
+                  icon={<Receipt />}
+                  title="함께 쓴 돈, 바로 나눠요"
+                  description="금액만 입력하면 모두에게 1/N로 나눠요. 영수증으로도 기록할 수 있어요."
+                  action={
+                    <Button className="w-full" onClick={add} disabled={!online}>
+                      첫 지출 기록하기
+                    </Button>
+                  }
+                />
+              </Card>
+            ) : !groups.length ? (
+              <EmptyState
+                title="조건에 맞는 지출이 없어요"
+                action={
+                  <Button
+                    variant="soft"
+                    onClick={() => {
+                      setOwner("all");
+                      setCategory(null);
+                      setDay(null);
+                      setSearch("");
+                    }}
+                  >
+                    필터 초기화
+                  </Button>
+                }
+              />
+            ) : (
+              groups.map((g) => (
+                <div key={g.day}>
+                  <h3 className="sticky top-0 z-10 flex justify-between bg-background py-2 text-xs font-semibold text-ink-muted">
+                    <span>{g.day}</span>
+                    <span>{formatMoney(Math.round(g.totalKrw), "KRW")}</span>
+                  </h3>
+                  <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-white">
+                    {g.items.map((e) => (
+                      <li
+                        key={e.id}
+                        className="flex items-center gap-2 px-3"
+                        style={{
+                          contentVisibility: "auto",
+                          containIntrinsicSize: "80px",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="flex min-h-20 min-w-0 flex-1 items-center justify-between gap-3 py-3 text-left"
+                          onClick={() => {
+                            setEditing(e);
+                            setPreset(null);
+                            setOpen(true);
+                          }}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold">{e.description || EXPENSE_CATEGORY_META[e.category].label}</span>
+                            <span className="text-xs text-ink-muted">
+                              {memberName(e.paid_by)} 결제 · {e.expense_splits?.length ?? 0}명 · {EXPENSE_CATEGORY_META[e.category].label}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block text-sm font-bold tabular">{formatMoney(e.amount, e.currency)}</span>
+                            <span className="text-xs text-ink-muted">{formatMoney(Math.round(stats.krwOf.get(e.id) ?? 0), "KRW")}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`${e.description || "지출"} 삭제`}
+                          disabled={!online}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-muted"
+                          onClick={() => remove(e)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+          </section>
+        </>
+      )}
+      <ActionBar className="bg-background py-2">
+        <ReceiptScanner
+          onResult={(p) => {
             setEditing(null);
+            setPreset(p);
             setOpen(true);
           }}
-        >
+        />
+        <Button className="flex-1" onClick={add} disabled={!online}>
           <Plus />
-          지출 추가
+          지출 기록
         </Button>
-      </div>
-
-      <ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} />
+      </ActionBar>
+      <ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} preset={preset} defaultDay={day} onSubmit={save} onDelete={remove} />
       <SettleSheet open={settleOpen} onOpenChange={setSettleOpen} transfers={stats.transfers} />
     </TabPage>
   );

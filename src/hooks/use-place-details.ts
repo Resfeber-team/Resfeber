@@ -5,6 +5,7 @@ import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import type { Period } from "@/lib/opening-hours";
 
 export type PlaceDetails = {
+  unavailable?: boolean;
   periods: Period[] | null;
   weekdayDescriptions: string[];
   utcOffsetMinutes: number | null;
@@ -19,7 +20,7 @@ export type PlaceDetails = {
 
 const cache = new Map<string, Promise<PlaceDetails | null>>();
 
-export function usePlaceDetails(placeId: string | null | undefined, opts: { photos?: boolean } = {}) {
+export function usePlaceDetails(placeId: string | null | undefined, opts: { photos?: boolean; attempt?: number } = {}) {
   const places = useMapsLibrary("places");
   const [details, setDetails] = useState<PlaceDetails | null>(null);
   const withPhotos = opts.photos ?? true;
@@ -28,9 +29,19 @@ export function usePlaceDetails(placeId: string | null | undefined, opts: { phot
     setDetails(null);
     if (!places || !placeId) return;
     const key = `${placeId}:${withPhotos}`;
+    if (opts.attempt) cache.delete(key);
     if (!cache.has(key)) {
       const place = new places.Place({ id: placeId, requestedLanguage: "ko" });
-      const fields = ["regularOpeningHours", "utcOffsetMinutes", "businessStatus", "rating", "userRatingCount", "googleMapsURI", "websiteURI", "nationalPhoneNumber"];
+      const fields = [
+        "regularOpeningHours",
+        "utcOffsetMinutes",
+        "businessStatus",
+        "rating",
+        "userRatingCount",
+        "googleMapsURI",
+        "websiteURI",
+        "nationalPhoneNumber",
+      ];
       if (withPhotos) fields.push("photos");
       cache.set(
         key,
@@ -50,8 +61,20 @@ export function usePlaceDetails(placeId: string | null | undefined, opts: { phot
           }))
           .catch(() => {
             cache.delete(key);
-            return null;
-          })
+            return {
+              unavailable: true,
+              periods: null,
+              weekdayDescriptions: [],
+              utcOffsetMinutes: null,
+              businessStatus: null,
+              rating: null,
+              userRatingCount: null,
+              googleMapsURI: null,
+              websiteURI: null,
+              phone: null,
+              photos: [],
+            };
+          }),
       );
     }
     let alive = true;
@@ -59,7 +82,7 @@ export function usePlaceDetails(placeId: string | null | undefined, opts: { phot
     return () => {
       alive = false;
     };
-  }, [places, placeId, withPhotos]);
+  }, [places, placeId, withPhotos, opts.attempt]);
 
   return details;
 }

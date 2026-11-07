@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AutoPlanButton } from "@/components/assistant/feature-tools";
 import { Play } from "@/components/icons";
 import { TabPage } from "@/components/layout/page-header";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
@@ -23,18 +24,22 @@ function useBaseSlots(): ScheduleSlots {
     dayExtra: (date) => <DayWeatherMini date={date} />,
     itemAside: (item, date) => <ItemWeatherHint item={item} date={date} />,
     footer: (date, items) => <TransportSummaryCard date={date} items={items} />,
-    timelineActions: (date, items) =>
-      items.filter((i) => i.marker_id).length > 1 ? (
-        <Link
-          href={`/trips/${trip.id}/story?date=${date}`}
-          className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-night pl-1 pr-3 text-[13px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(7,11,24,0.6)]"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand">
-            <Play className="h-3 w-3" />
-          </span>
-          루트 재생
-        </Link>
-      ) : null,
+    timelineActions: (date, items) => (
+      <div className="flex flex-wrap gap-2">
+        <AutoPlanButton date={date} />
+        {items.filter((i) => i.marker_id).length > 1 ? (
+          <Link
+            href={`/trips/${trip.id}/story?date=${date}`}
+            className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-night pl-1 pr-3 text-[13px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(7,11,24,0.6)]"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand">
+              <Play className="h-3 w-3" />
+            </span>
+            루트 재생
+          </Link>
+        ) : null}
+      </div>
+    ),
     createPoll: (item) => router.push(pollForMealUrl(trip.id, item)),
   };
 }

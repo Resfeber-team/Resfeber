@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useTrip } from "@/components/trip/trip-provider";
 import { DateTagSelect } from "@/components/map/date-tag-select";
 import { createClient } from "@/lib/supabase/client";
+import { invalidate } from "@/hooks/use-live-query";
 import { cn } from "@/lib/utils";
 import type { Poll, PollOption } from "@/types/db";
 
@@ -37,6 +38,7 @@ export function PollCard({ poll }: { poll: Poll }) {
     const { error } = await supabase.rpc("cast_vote", { oid: o.id });
     setBusy(false);
     if (error) toast.error("투표하지 못했어요.");
+    else invalidate(`polls:${trip.id}`);
   };
 
   const close = async () => {
@@ -55,10 +57,7 @@ export function PollCard({ poll }: { poll: Poll }) {
     if (!winner) return;
     const marker = markers.find((m) => m.id === winner.marker_id);
     if (poll.schedule_item_id) {
-      const { error } = await supabase
-        .from("schedule_items")
-        .update({ title: winner.label, marker_id: winner.marker_id })
-        .eq("id", poll.schedule_item_id);
+      const { error } = await supabase.from("schedule_items").update({ title: winner.label, marker_id: winner.marker_id }).eq("id", poll.schedule_item_id);
       if (error) return toast.error("일정에 반영하지 못했어요.");
       toast.success("일정에 반영했어요.");
       return;
@@ -93,7 +92,10 @@ export function PollCard({ poll }: { poll: Poll }) {
               poll.deadline && (
                 <span className="inline-flex items-center gap-1 font-semibold text-accent">
                   <Clock className="h-3.5 w-3.5" />
-                  {formatDistanceToNowStrict(new Date(poll.deadline), { locale: ko })} 후 마감
+                  {formatDistanceToNowStrict(new Date(poll.deadline), {
+                    locale: ko,
+                  })}{" "}
+                  후 마감
                 </span>
               )
             ) : (
@@ -130,12 +132,18 @@ export function PollCard({ poll }: { poll: Poll }) {
                 className={cn(
                   "relative flex min-h-touch w-full items-center gap-2 overflow-hidden rounded-xl px-3 text-left ring-1",
                   mine ? "ring-2 ring-primary" : "ring-border",
-                  isWinner && "ring-2 ring-accent"
+                  isWinner && "ring-2 ring-accent",
                 )}
               >
                 <span className={cn("absolute inset-y-0 left-0 transition-all", isWinner ? "bg-accent/20" : "bg-surface")} style={{ width: `${pct}%` }} />
                 <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
-                  {mine ? <Check className="h-5 w-5 text-primary" /> : isWinner ? <Trophy className="h-5 w-5 text-accent" /> : o.marker_id ? <MapPin className="h-4 w-4 text-secondary" /> : null}
+                  {mine ? (
+                    <Check className="h-5 w-5 text-primary" />
+                  ) : isWinner ? (
+                    <Trophy className="h-5 w-5 text-accent" />
+                  ) : o.marker_id ? (
+                    <MapPin className="h-4 w-4 text-secondary" />
+                  ) : null}
                 </span>
                 <span className="relative flex-1 py-2 font-semibold">{o.label}</span>
                 <span className="relative flex -space-x-2">

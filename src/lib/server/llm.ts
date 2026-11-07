@@ -57,15 +57,20 @@ export async function generateJson<T>(opts: {
   content: Anthropic.MessageParam["content"];
   fast?: boolean;
   maxTokens?: number;
+  signal?: AbortSignal;
 }): Promise<T> {
-  const res = await llm().messages.create({
-    model: opts.fast ? models.fast : models.smart,
-    max_tokens: opts.maxTokens ?? 4000,
-    system: opts.system,
-    messages: [{ role: "user", content: opts.content }],
-    output_config: { format: { type: "json_schema", schema: opts.schema } },
-  });
+  const res = await llm().messages.create(
+    {
+      model: opts.fast ? models.fast : models.smart,
+      max_tokens: opts.maxTokens ?? 4000,
+      system: opts.system,
+      messages: [{ role: "user", content: opts.content }],
+      output_config: { format: { type: "json_schema", schema: opts.schema } },
+    },
+    { signal: opts.signal },
+  );
   if (res.stop_reason === "refusal") throw new Error("요청을 처리할 수 없어요.");
+  if (res.stop_reason === "max_tokens") throw new Error("답변이 너무 길어 중단됐어요. 범위를 줄여 다시 시도해 주세요.");
   const text = textOf(res);
   try {
     return JSON.parse(text) as T;

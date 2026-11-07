@@ -1,4 +1,5 @@
 "use client";
+import { ActionBar } from "@/components/layout/action-bar";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
@@ -17,8 +18,7 @@ import { FlightScanner, type ScanResult } from "@/components/flights/flight-scan
 import { BoardingPassViewer } from "@/components/flights/boarding-pass-viewer";
 import { warmBarcode } from "@/components/flights/barcode-view";
 import { useTrip } from "@/components/trip/trip-provider";
-import { writeCache } from "@/hooks/use-live-query";
-import { tripQueries, useFlights } from "@/hooks/use-trip-data";
+import { useFlights } from "@/hooks/use-trip-data";
 import { shareOrDownloadIcs, statusOf } from "@/lib/flight";
 import { createClient } from "@/lib/supabase/client";
 import type { Flight } from "@/types/db";
@@ -63,11 +63,19 @@ function EmptyHero({ onScan, onManual }: { onScan: () => void; onManual: () => v
         </p>
       </div>
       <div className="relative mt-6 flex flex-col gap-2">
-        <button type="button" onClick={onScan} className="press flex h-14 items-center justify-center gap-2 rounded-2xl bg-white text-base font-bold text-primary shadow-[0_10px_24px_-10px_rgba(15,18,34,0.45)]">
+        <button
+          type="button"
+          onClick={onScan}
+          className="press flex h-14 items-center justify-center gap-2 rounded-2xl bg-white text-base font-bold text-primary shadow-[0_10px_24px_-10px_rgba(15,18,34,0.45)]"
+        >
           <Scan className="h-5 w-5" weight="bold" />
           탑승권 스캔하기
         </button>
-        <button type="button" onClick={onManual} className="press flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/15 text-[15px] font-semibold ring-1 ring-white/25">
+        <button
+          type="button"
+          onClick={onManual}
+          className="press flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/15 text-[15px] font-semibold ring-1 ring-white/25"
+        >
           <Keyboard className="h-5 w-5" />
           직접 입력
         </button>
@@ -79,17 +87,7 @@ function EmptyHero({ onScan, onManual }: { onScan: () => void; onManual: () => v
 export default function FlightsPage() {
   const { trip, me, memberById, memberName } = useTrip();
   const { data: flights, setData } = useFlights(trip.id);
-  const cacheKey = tripQueries.flights(trip.id).key;
-  /** 화면 상태를 바꾸면서 오프라인 캐시에도 같이 저장한다 (공항에서 새로고침해도 최신 탑승권·운항 상태가 보이도록) */
-  const updateFlights = useCallback(
-    (fn: (prev: Flight[]) => Flight[]) =>
-      setData((prev) => {
-        const next = fn(prev);
-        writeCache(cacheKey, next);
-        return next;
-      }),
-    [setData, cacheKey]
-  );
+  const updateFlights = setData;
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Flight | null>(null);
@@ -139,7 +137,7 @@ export default function FlightsPage() {
 
   const patchFlight = useCallback(
     (id: string, patch: FlightPatch) => updateFlights((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f))),
-    [updateFlights]
+    [updateFlights],
   );
 
   const onSaved = (saved: Flight) => {
@@ -174,7 +172,12 @@ export default function FlightsPage() {
         back={`/trips/${trip.id}/more`}
         right={
           mine.length > 0 ? (
-            <button type="button" onClick={() => openScanner(null)} aria-label="탑승권 스캔" className="press flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-primary/10">
+            <button
+              type="button"
+              onClick={() => openScanner(null)}
+              aria-label="탑승권 스캔"
+              className="press flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-primary/10"
+            >
               <Scan className="h-[22px] w-[22px]" weight="bold" />
             </button>
           ) : undefined
@@ -224,7 +227,10 @@ export default function FlightsPage() {
                       {sameAsMine(f) && <Badge className="shrink-0 bg-success/10 text-success">같은 편</Badge>}
                     </p>
                     <p className="tabular truncate text-[13px] text-ink-muted">
-                      {f.flight_number} · {f.departure_airport} → {f.arrival_airport} · {format(new Date(f.departure_time), "M/d (EEE) HH:mm", { locale: ko })}
+                      {f.flight_number} · {f.departure_airport} → {f.arrival_airport} ·{" "}
+                      {format(new Date(f.departure_time), "M/d (EEE) HH:mm", {
+                        locale: ko,
+                      })}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -239,7 +245,7 @@ export default function FlightsPage() {
       </section>
 
       {mine.length > 0 && (
-        <div className="fixed inset-x-0 bottom-nav-offset z-20 mx-auto flex max-w-lg gap-2 px-4">
+        <ActionBar>
           <Button size="lg" variant="brand" className="flex-1 shadow-float" onClick={() => openScanner(null)}>
             <Barcode weight="bold" />
             탑승권 스캔
@@ -248,7 +254,7 @@ export default function FlightsPage() {
             <Plus />
             직접 입력
           </Button>
-        </div>
+        </ActionBar>
       )}
 
       <FlightFormSheet open={formOpen} onOpenChange={setFormOpen} flight={editing} scan={scan} onScan={() => openScanner(editing)} onSaved={onSaved} />

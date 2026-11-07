@@ -4,7 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AdvancedMarker, APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
-import { ChevronLeft, LocateFixed, Play, Plus, Search } from "@/components/icons";
+import { ChevronLeft, LocateFixed, Play, Plus, Search, Settings, X } from "@/components/icons";
+import { BottomSheet } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { SearchPlaceSheet } from "@/components/map/search-place-sheet";
+import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
 import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { DateFilter } from "@/components/map/date-filter";
@@ -53,7 +57,7 @@ function usePanAbove() {
       const h = map.getDiv().clientHeight;
       setTimeout(() => map.panBy(0, Math.round(h * 0.18)), 60);
     },
-    [map]
+    [map],
   );
 }
 
@@ -74,7 +78,7 @@ function MyLocationButton() {
             setBusy(false);
           },
           () => setBusy(false),
-          { enableHighAccuracy: true, timeout: 8000 }
+          { enableHighAccuracy: true, timeout: 8000 },
         );
       }}
     >
@@ -103,9 +107,27 @@ export type MapExtensions = {
   markerSheetChildren?: (marker: Marker) => React.ReactNode;
   markerSheetActions?: (marker: Marker) => React.ReactNode;
   floating?: React.ReactNode;
+  layers?: {
+    key: string;
+    label: string;
+    visible: boolean;
+    onChange: (v: boolean) => void;
+  }[];
 };
 
-export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extensions?: MapExtensions; addPreset?: AddPlacePreset | null; onAddPresetConsumed?: () => void }) {
+export function TripMap({
+  extensions,
+  addPreset,
+  onAddPresetConsumed,
+  directionTarget,
+  onDirectionConsumed,
+}: {
+  extensions?: MapExtensions;
+  addPreset?: AddPlacePreset | null;
+  onAddPresetConsumed?: () => void;
+  directionTarget?: DirectionsTarget | null;
+  onDirectionConsumed?: () => void;
+}) {
   const { trip, markers, dateFilter, focusMarkerId, setFocusMarkerId } = useTrip();
   const { data: items } = useScheduleItems(trip.id);
   const map = useMap();
@@ -115,9 +137,23 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   const [adding, setAdding] = useState(false);
   const [preset, setPreset] = useState<AddPlacePreset | null>(null);
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<{ places: FoundPlace[]; label: string; origin: { lat: number; lng: number } | null } | null>(null);
+  const [results, setResults] = useState<{
+    places: FoundPlace[];
+    label: string;
+    origin: { lat: number; lng: number } | null;
+  } | null>(null);
   const [activeResult, setActiveResult] = useState(0);
   const [directions, setDirections] = useState<DirectionsTarget | null>(null);
+  const [detailPlace, setDetailPlace] = useState<FoundPlace | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showRoute, setShowRoute] = useState(true);
+  useEffect(() => {
+    if (!directionTarget) return;
+    setSelectedId(null);
+    setDirections(directionTarget);
+    onDirectionConsumed?.();
+  }, [directionTarget, onDirectionConsumed]);
 
   const days = useMemo(() => tripDays(trip.start_date, trip.end_date), [trip.start_date, trip.end_date]);
   const dayIndex = dateFilter ? days.indexOf(dateFilter) : -1;
@@ -177,13 +213,21 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   };
 
   const savePlace = (p: FoundPlace) => {
+    setDetailPlace(null);
     const existing = markers.find((m) => m.place_id === p.id);
     if (existing) {
       setResults(null);
       setSelectedId(existing.id);
       return;
     }
-    setPreset({ name: p.name, address: p.address, lat: p.lat, lng: p.lng, placeId: p.id, category: guessCategory(p.types) });
+    setPreset({
+      name: p.name,
+      address: p.address,
+      lat: p.lat,
+      lng: p.lng,
+      placeId: p.id,
+      category: guessCategory(p.types),
+    });
     setAdding(true);
   };
 
@@ -223,11 +267,19 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
           ))}
         {!inDirections &&
           results?.places.map((p, i) => (
-            <AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => setActiveResult(i)}>
+            <AdvancedMarker
+              key={p.id}
+              position={{ lat: p.lat, lng: p.lng }}
+              zIndex={i === activeResult ? 2000 : 1500}
+              onClick={() => {
+                setActiveResult(i);
+                setDetailPlace(p);
+              }}
+            >
               <ResultPin selected={i === activeResult} label={p.name} index={results.places.length > 1 ? i : undefined} />
             </AdvancedMarker>
           ))}
-        {!inDirections && stops.length > 1 && <DayRouteLayer stops={stops} color={dayColor(dayIndex)} />}
+        {!inDirections && showRoute && stops.length > 1 && <DayRouteLayer stops={stops} color={dayColor(dayIndex)} />}
         {directions && <DirectionsPanel target={directions} onClose={() => setDirections(null)} />}
         {extensions?.overlay}
       </Map>
@@ -270,7 +322,12 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
             </div>
             <AnimatePresence>
               {stops.length > 1 && !results && (
-                <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="pointer-events-auto mt-0.5 flex">
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="pointer-events-auto mt-0.5 flex"
+                >
                   <Link
                     href={`/trips/${trip.id}/story?date=${dateFilter}`}
                     className="press flex h-10 items-center gap-2 rounded-full bg-night px-1.5 pr-4 text-[13px] font-bold text-white shadow-float"
@@ -290,18 +347,46 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
 
       {!inDirections && !results && (
         <div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
-          {extensions?.floating}
+          {menuOpen && (
+            <div className="flex max-h-[45dvh] flex-col items-end gap-2 overflow-y-auto rounded-2xl bg-white p-2 shadow-float">
+              {extensions?.floating}
+              <AssistantLauncher />
+              <button
+                type="button"
+                className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold"
+                onClick={() => {
+                  setLayersOpen(true);
+                  setMenuOpen(false);
+                }}
+              >
+                <Settings className="h-5 w-5" />
+                지도 레이어
+              </button>
+              <button
+                type="button"
+                className="flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold"
+                onClick={() => {
+                  setPreset(null);
+                  setAdding(true);
+                  setMenuOpen(false);
+                }}
+              >
+                <Plus className="h-5 w-5" />
+                장소 추가
+              </button>
+            </div>
+          )}
           <MyLocationButton />
           <button
             type="button"
-            aria-label="장소 추가"
+            aria-label={menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기"}
+            aria-expanded={menuOpen}
             className="press flex h-14 w-14 items-center justify-center rounded-[20px] bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]"
             onClick={() => {
-              setPreset(null);
-              setAdding(true);
+              setMenuOpen((v) => !v);
             }}
           >
-            <Plus className="h-7 w-7" />
+            {menuOpen ? <X className="h-7 w-7" /> : <Plus className="h-7 w-7" />}
           </button>
         </div>
       )}
@@ -317,7 +402,15 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
             onActive={setActiveResult}
             onClose={() => setResults(null)}
             onSave={savePlace}
-            onDirections={(p) => setDirections({ name: p.name, lat: p.lat, lng: p.lng, placeId: p.id })}
+            onDirections={(p) =>
+              setDirections({
+                name: p.name,
+                lat: p.lat,
+                lng: p.lng,
+                placeId: p.id,
+              })
+            }
+            onDetails={setDetailPlace}
           />
         )}
       </AnimatePresence>
@@ -355,12 +448,45 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
           setSelectedId(m.id);
         }}
       />
+      <SearchPlaceSheet
+        place={detailPlace}
+        onClose={() => setDetailPlace(null)}
+        onSave={savePlace}
+        onDirections={(p) => {
+          setDetailPlace(null);
+          setDirections({
+            name: p.name,
+            lat: p.lat,
+            lng: p.lng,
+            placeId: p.id,
+          });
+        }}
+      />
+      <BottomSheet open={layersOpen} onOpenChange={setLayersOpen} title="지도에 표시할 정보">
+        <div className="divide-y divide-border">
+          <label className="flex min-h-14 items-center justify-between gap-4">
+            <span>일정 동선</span>
+            <Switch checked={showRoute} onCheckedChange={setShowRoute} />
+          </label>
+          {extensions?.layers?.map((layer) => (
+            <label key={layer.key} className="flex min-h-14 items-center justify-between gap-4">
+              <span>{layer.label}</span>
+              <Switch checked={layer.visible} onCheckedChange={layer.onChange} />
+            </label>
+          ))}
+        </div>
+      </BottomSheet>
       <MarkerSheet
         marker={inDirections ? null : selected}
         onClose={() => setSelectedId(null)}
         onDirections={(m) => {
           setSelectedId(null);
-          setDirections({ name: m.name, lat: m.lat, lng: m.lng, placeId: m.place_id });
+          setDirections({
+            name: m.name,
+            lat: m.lat,
+            lng: m.lng,
+            placeId: m.place_id,
+          });
         }}
         actions={selected ? extensions?.markerSheetActions?.(selected) : null}
       >

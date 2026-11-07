@@ -1,5 +1,7 @@
 "use client";
 
+import { useAssistantAvailable } from "@/hooks/use-assistant";
+import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
 import Link from "next/link";
 import { BarChart3, ChevronRight, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
@@ -7,16 +9,60 @@ import { useTrip } from "@/components/trip/trip-provider";
 import { formatRange } from "@/lib/date";
 
 const MENU = [
-  { href: "flights", label: "항공편 · 탑승권", desc: "탑승권 스캔 · 게이트 · 운항 상태", icon: Plane, color: "#4F46E5" },
-  { href: "checklist", label: "체크리스트", desc: "공용 · 개인 준비물", icon: ListChecks, color: "#12B76A" },
-  { href: "polls", label: "투표", desc: "장소 후보 투표", icon: Vote, color: "#F79009" },
-  { href: "exchange", label: "환율 계산기", desc: "현지 통화 ↔ 원화", icon: CircleDollarSign, color: "#0284C7" },
-  { href: "report", label: "여행 리포트", desc: "요약 카드 · SNS 공유", icon: BarChart3, color: "#F43F5E" },
-  { href: "settings", label: "설정", desc: "여행방 관리 · 위치 공유 · 오프라인", icon: Settings, color: "#64748B" },
+  {
+    href: "phrases",
+    label: "여행 회화",
+    desc: "현지어 · 읽는 법 · 발음",
+    icon: ListChecks,
+    color: "#4F46E5",
+  },
+  {
+    href: "flights",
+    label: "항공편 · 탑승권",
+    desc: "탑승권 스캔 · 게이트 · 운항 상태",
+    icon: Plane,
+    color: "#4F46E5",
+  },
+  {
+    href: "checklist",
+    label: "체크리스트",
+    desc: "공용 · 개인 준비물",
+    icon: ListChecks,
+    color: "#12B76A",
+  },
+  {
+    href: "polls",
+    label: "투표",
+    desc: "장소 후보 투표",
+    icon: Vote,
+    color: "#F79009",
+  },
+  {
+    href: "exchange",
+    label: "환율 계산기",
+    desc: "현지 통화 ↔ 원화",
+    icon: CircleDollarSign,
+    color: "#0284C7",
+  },
+  {
+    href: "report",
+    label: "여행 리포트",
+    desc: "요약 카드 · SNS 공유",
+    icon: BarChart3,
+    color: "#F43F5E",
+  },
+  {
+    href: "settings",
+    label: "설정",
+    desc: "여행방 관리 · 위치 공유 · 오프라인",
+    icon: Settings,
+    color: "#64748B",
+  },
 ];
 
 export default function MorePage() {
   const { trip } = useTrip();
+  const available = useAssistantAvailable();
   return (
     <TabPage>
       <PageHeader title="더보기" back="/trips" large />
@@ -28,8 +74,11 @@ export default function MorePage() {
         <p className="relative mt-1 text-[22px] font-extrabold tracking-tight">{trip.name}</p>
         <p className="relative mt-1 text-sm text-white/80">{formatRange(trip.start_date, trip.end_date)}</p>
       </div>
+      <div className="mb-4">
+        <AssistantLauncher />
+      </div>
       <ul className="overflow-hidden rounded-3xl bg-white shadow-card">
-        {MENU.map(({ href, label, desc, icon: Icon, color }) => (
+        {MENU.filter((item) => item.href !== "phrases" || available).map(({ href, label, desc, icon: Icon, color }) => (
           <li key={href} className="border-b border-border/70 last:border-0">
             <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[68px] items-center gap-3.5 px-4 transition-colors active:bg-fill">
               <span className="flex h-10 w-10 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: color }}>

@@ -24,6 +24,8 @@ type Entry = {
   timer: ReturnType<typeof setTimeout> | null;
   releaseTimer: ReturnType<typeof setTimeout> | null;
   inflight: Promise<void> | null;
+  revision: number;
+  dirty: boolean;
   fetcher: () => Promise<unknown>;
   snapshot: { data: unknown; loading: boolean; error: unknown };
 };
@@ -43,7 +45,11 @@ function readCache<T>(key: string): T | undefined {
 
 export function writeCache<T>(key: string, value: T) {
   const e = store.get(key);
-  if (e) setEntry(e, { data: value, hasData: true });
+  if (e) {
+    e.revision += 1;
+    if (e.inflight) e.dirty = true;
+    setEntry(e, { data: value, hasData: true });
+  }
   try {
     window.localStorage.setItem(`rf:${key}`, JSON.stringify(value));
   } catch {
@@ -73,6 +79,8 @@ function getEntry(key: string, fetcher: () => Promise<unknown>, initial: unknown
       timer: null,
       releaseTimer: null,
       inflight: null,
+      revision: 0,
+      dirty: false,
       fetcher,
       snapshot: { data: undefined, loading: true, error: null },
     };
@@ -85,12 +93,23 @@ function getEntry(key: string, fetcher: () => Promise<unknown>, initial: unknown
 
 function refresh(key: string) {
   const e = store.get(key);
-  if (!e) return Promise.resolve();
-  if (e.inflight) return e.inflight;
+  if (!e || e.refs === 0) return Promise.resolve();
+  if (e.inflight) {
+    e.dirty = true;
+    return e.inflight;
+  }
+  const revision = e.revision;
   e.inflight = e
     .fetcher()
     .then((result) => {
-      setEntry(e, { data: result, hasData: true, error: null, loading: false, fetchedAt: Date.now() });
+      if (e.revision !== revision) return;
+      setEntry(e, {
+        data: result,
+        hasData: true,
+        error: null,
+        loading: false,
+        fetchedAt: Date.now(),
+      });
       try {
         window.localStorage.setItem(`rf:${key}`, JSON.stringify(result));
       } catch {
@@ -100,6 +119,10 @@ function refresh(key: string) {
     .catch((err) => setEntry(e, { error: err, loading: false }))
     .finally(() => {
       e.inflight = null;
+      if (e.dirty) {
+        e.dirty = false;
+        if (e.refs > 0) void refresh(key);
+      }
     });
   return e.inflight;
 }
@@ -111,7 +134,7 @@ function attach(key: string, subs: LiveSubscription[]) {
     e.releaseTimer = null;
   }
   e.refs += 1;
-  if (e.channel) return;
+  if (e.channel || subs.length === 0) return;
   const supabase = createClient();
   const channel = supabase.channel(`live:${key}:${Math.random().toString(36).slice(2)}`);
   subs.forEach(({ table, filter }) => {
@@ -127,11 +150,16 @@ function attach(key: string, subs: LiveSubscription[]) {
 function detach(key: string) {
   const e = store.get(key);
   if (!e) return;
-  e.refs -= 1;
+  e.refs = Math.max(0, e.refs - 1);
   if (e.refs > 0) return;
   // 탭 전환처럼 곧 다시 쓰일 수 있으니 잠시 유지한 뒤 구독 해제
   e.releaseTimer = setTimeout(() => {
-    if (e.refs > 0 || !e.channel) return;
+    if (e.refs > 0) return;
+    if (e.timer) {
+      clearTimeout(e.timer);
+      e.timer = null;
+    }
+    if (!e.channel) return;
     createClient().removeChannel(e.channel);
     e.channel = null;
     e.fetchedAt = 0; // 구독이 끊긴 동안의 변경은 다음 마운트 때 다시 조회
@@ -139,7 +167,11 @@ function detach(key: string) {
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => store.forEach((e, key) => e.refs > 0 && refresh(key)));
+  const refreshActive = () => store.forEach((e, key) => e.refs > 0 && refresh(key));
+  window.addEventListener("online", refreshActive);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshActive();
+  });
 }
 
 /**
@@ -158,13 +190,17 @@ export function useLiveQuery<T>(key: string | null, fetcher: () => Promise<T>, s
       e.listeners.add(cb);
       return () => e.listeners.delete(cb);
     },
-    [key]
+    [key],
   );
   const getSnapshot = useCallback(() => {
     if (!key) return EMPTY;
     return getEntry(key, () => fetcherRef.current(), initialRef.current).snapshot;
   }, [key]);
-  const serverSnap = useRef({ data: initial as unknown, loading: true, error: null as unknown });
+  const serverSnap = useRef({
+    data: initial as unknown,
+    loading: true,
+    error: null as unknown,
+  });
   const getServerSnapshot = useCallback(() => serverSnap.current, []);
   const snap = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) as { data: T; loading: boolean; error: unknown };
 
@@ -182,14 +218,20 @@ export function useLiveQuery<T>(key: string | null, fetcher: () => Promise<T>, s
       const e = store.get(key);
       if (!e) return;
       const value = typeof next === "function" ? (next as (prev: T) => T)(e.data as T) : next;
-      setEntry(e, { data: value, hasData: true });
+      writeCache(key, value);
     },
-    [key]
+    [key],
   ) as React.Dispatch<React.SetStateAction<T>>;
 
   const doRefresh = useCallback(() => (key ? refresh(key) : Promise.resolve()), [key]);
 
-  return { data: (key ? snap.data : initial) as T, setData, loading: key ? snap.loading : false, error: key ? snap.error : null, refresh: doRefresh };
+  return {
+    data: (key ? snap.data : initial) as T,
+    setData,
+    loading: key ? snap.loading : false,
+    error: key ? snap.error : null,
+    refresh: doRefresh,
+  };
 }
 
 const EMPTY = { data: undefined, loading: false, error: null };
@@ -198,4 +240,13 @@ export async function unwrap<T>(promise: PromiseLike<{ data: T | null; error: un
   const { data, error } = await promise;
   if (error) throw error;
   return (data ?? []) as T;
+}
+
+/** 저장 후 공유 화면을 갱신한다. */
+export function invalidate(key: string) {
+  const e = store.get(key);
+  if (e) {
+    e.fetchedAt = 0;
+    void refresh(key);
+  }
 }

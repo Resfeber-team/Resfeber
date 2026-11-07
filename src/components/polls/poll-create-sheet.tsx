@@ -9,15 +9,21 @@ import { Chip } from "@/components/ui/chip";
 import { Input, Label } from "@/components/ui/input";
 import { useTrip } from "@/components/trip/trip-provider";
 import { CATEGORY_META } from "@/lib/constants";
+import { invalidate } from "@/hooks/use-live-query";
 import { fromLocalInput } from "@/lib/datetime";
 import { createClient } from "@/lib/supabase/client";
 
-export type PollPreset = { markerIds?: string[]; question?: string; scheduleItemId?: string | null; category?: string };
+export type PollPreset = {
+  markerIds?: string[];
+  question?: string;
+  scheduleItemId?: string | null;
+  category?: string;
+};
 
 type Option = { label: string; markerId: string | null };
 
 export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean; onOpenChange: (o: boolean) => void; preset?: PollPreset | null }) {
-  const { trip, me, markers } = useTrip();
+  const { trip, markers } = useTrip();
   const [question, setQuestion] = useState("");
   const [type, setType] = useState<"single" | "multiple">("single");
   const [deadline, setDeadline] = useState("");
@@ -35,15 +41,12 @@ export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean;
       (preset?.markerIds ?? [])
         .map((id) => markers.find((m) => m.id === id))
         .filter(Boolean)
-        .map((m) => ({ label: m!.name, markerId: m!.id }))
+        .map((m) => ({ label: m!.name, markerId: m!.id })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, preset]);
 
-  const suggestions = useMemo(
-    () => (preset?.category ? markers.filter((m) => m.category === preset.category) : markers),
-    [markers, preset?.category]
-  );
+  const suggestions = useMemo(() => (preset?.category ? markers.filter((m) => m.category === preset.category) : markers), [markers, preset?.category]);
 
   const toggleMarker = (id: string, name: string) =>
     setOptions((prev) => (prev.some((o) => o.markerId === id) ? prev.filter((o) => o.markerId !== id) : [...prev, { label: name, markerId: id }]));
@@ -57,28 +60,24 @@ export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean;
 
   const save = async () => {
     if (!question.trim()) return toast.error("질문을 입력해 주세요.");
-    if (options.length < 2) return toast.error("후보를 2개 이상 추가해 주세요.");
+    if (options.length < 2 || options.length > 30) return toast.error("후보를 2~30개 추가해 주세요.");
     setSaving(true);
     const supabase = createClient();
-    const { data: poll, error } = await supabase
-      .from("polls")
-      .insert({
-        trip_id: trip.id,
-        created_by: me.id,
-        question: question.trim(),
-        type,
-        deadline: deadline ? fromLocalInput(deadline) : null,
-        schedule_item_id: preset?.scheduleItemId ?? null,
-      })
-      .select()
-      .single();
-    if (error || !poll) {
+    if (deadline && new Date(deadline).getTime() <= Date.now()) {
       setSaving(false);
-      return toast.error("투표를 만들지 못했어요.");
+      return toast.error("마감 시간은 지금 이후로 정해 주세요.");
     }
-    const { error: optError } = await supabase.from("poll_options").insert(options.map((o) => ({ poll_id: poll.id, label: o.label, marker_id: o.markerId })));
+    const { error } = await supabase.rpc("create_trip_poll", {
+      tid: trip.id,
+      question: question.trim(),
+      mode: type,
+      deadline: deadline ? fromLocalInput(deadline) : null,
+      schedule_id: preset?.scheduleItemId ?? null,
+      options: options.map((o) => ({ label: o.label, marker_id: o.markerId })),
+    });
     setSaving(false);
-    if (optError) return toast.error("후보를 저장하지 못했어요.");
+    if (error) return toast.error("투표를 만들지 못했어요. 다시 시도해 주세요.");
+    invalidate(`polls:${trip.id}`);
     toast.success("투표를 만들었어요!");
     onOpenChange(false);
   };
@@ -110,7 +109,12 @@ export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean;
                 <li key={`${o.label}-${i}`} className="flex min-h-touch items-center gap-2 rounded-xl bg-surface pl-4">
                   {o.markerId && <MapPin className="h-4 w-4 text-secondary" />}
                   <span className="flex-1 font-semibold">{o.label}</span>
-                  <button type="button" aria-label="후보 삭제" onClick={() => setOptions((prev) => prev.filter((_, j) => j !== i))} className="flex h-12 w-12 items-center justify-center text-ink-muted">
+                  <button
+                    type="button"
+                    aria-label="후보 삭제"
+                    onClick={() => setOptions((prev) => prev.filter((_, j) => j !== i))}
+                    className="flex h-12 w-12 items-center justify-center text-ink-muted"
+                  >
                     <X className="h-4 w-4" />
                   </button>
                 </li>
@@ -120,7 +124,12 @@ export function PollCreateSheet({ open, onOpenChange, preset }: { open: boolean;
           {suggestions.length > 0 && (
             <div className="no-scrollbar -mx-5 mb-3 flex gap-2 overflow-x-auto px-5">
               {suggestions.map((m) => (
-                <Chip key={m.id} selected={options.some((o) => o.markerId === m.id)} color={CATEGORY_META[m.category].color} onClick={() => toggleMarker(m.id, m.name)}>
+                <Chip
+                  key={m.id}
+                  selected={options.some((o) => o.markerId === m.id)}
+                  color={CATEGORY_META[m.category].color}
+                  onClick={() => toggleMarker(m.id, m.name)}
+                >
                   {m.name}
                 </Chip>
               ))}

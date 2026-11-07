@@ -17,19 +17,90 @@ export function Badge({ className, color, ...props }: React.HTMLAttributes<HTMLS
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("relative overflow-hidden rounded-xl bg-ink/[0.05]", className)} {...props}>
-      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    <div className={cn("relative overflow-hidden rounded-xl bg-ink/[0.05]", className)} aria-hidden="true" {...props}>
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent motion-reduce:hidden" />
     </div>
   );
 }
 
-export function EmptyState({ icon, title, description, action }: { icon?: React.ReactNode; title: string; description?: string; action?: React.ReactNode }) {
+/**
+ * 비어 있는 상태. 무엇을 하는 곳인지와 다음 행동을 함께 보여준다.
+ * align="start" 는 카드 안에서 왼쪽 정렬로 쓸 때.
+ */
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  className,
+  align = "center",
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+  align?: "center" | "start";
+}) {
+  const center = align === "center";
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-      {icon && <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-soft text-primary [&_svg]:h-8 [&_svg]:w-8">{icon}</div>}
-      <p className="text-base font-bold">{title}</p>
-      {description && <p className="max-w-[260px] text-sm leading-relaxed text-ink-muted">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className={cn("flex flex-col gap-1.5", center ? "items-center px-6 py-10 text-center" : "items-start px-5 py-6 text-left", className)}>
+      {icon && <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-fill text-ink-muted [&_svg]:h-6 [&_svg]:w-6">{icon}</div>}
+      <p className="text-[17px] font-bold tracking-tight">{title}</p>
+      {description && <p className={cn("text-sm leading-relaxed text-ink-muted", center && "max-w-[280px]")}>{description}</p>}
+      {action && <div className={cn("mt-4", center && "w-full max-w-[280px]")}>{action}</div>}
+    </div>
+  );
+}
+
+/** 불러오기 실패: 무엇이 안 됐는지와 다시 시도 버튼 */
+export function ErrorState({
+  title = "불러오지 못했어요",
+  description = "연결 상태를 확인하고 다시 시도해 주세요.",
+  onRetry,
+  retrying,
+  className,
+}: {
+  title?: string;
+  description?: React.ReactNode;
+  onRetry?: () => void;
+  retrying?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role="alert" className={cn("flex flex-col items-center gap-1.5 px-6 py-10 text-center", className)}>
+      <p className="text-[17px] font-bold tracking-tight">{title}</p>
+      <p className="max-w-[280px] text-sm leading-relaxed text-ink-muted">{description}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={retrying}
+          className="mt-3 h-11 rounded-xl bg-fill px-5 text-sm font-semibold text-ink transition-colors active:bg-ink/10 disabled:opacity-50"
+        >
+          {retrying ? "다시 불러오는 중…" : "다시 시도"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 섹션 제목: 목록 위 작은 회색 제목과 오른쪽 보조 정보 */
+export function SectionTitle({
+  children,
+  right,
+  className,
+  as: Tag = "h2",
+}: {
+  children: React.ReactNode;
+  right?: React.ReactNode;
+  className?: string;
+  as?: "h2" | "h3";
+}) {
+  return (
+    <div className={cn("mb-2 flex min-h-6 items-end justify-between gap-2 px-1", className)}>
+      <Tag className="text-[13px] font-semibold text-ink-muted">{children}</Tag>
+      {right && <div className="text-[13px] text-ink-subtle">{right}</div>}
     </div>
   );
 }
