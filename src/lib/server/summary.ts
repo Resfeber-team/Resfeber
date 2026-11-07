@@ -1,4 +1,5 @@
 import "server-only";
+import { isLlmConfigured, llm, models, textOf } from "@/lib/server/llm";
 import type { PassComparison, TransportLeg } from "@/types/db";
 
 const MODE_LABEL = { walk: "도보", transit: "대중교통", taxi: "택시" } as const;
@@ -27,12 +28,9 @@ export function templateSummary(legs: TransportLeg[], total: number, currency: s
   return lines.join(" ");
 }
 
-/** Chat Completions 호환 엔드포인트로 자연어 요약 생성 */
+/** LLM으로 자연어 요약 생성 (실패하면 규칙 기반 요약) */
 export async function llmSummary(legs: TransportLeg[], total: number, currency: string, passes: PassComparison[], fallback: string) {
-  const baseUrl = process.env.LLM_API_BASE_URL;
-  const apiKey = process.env.LLM_API_KEY;
-  const model = process.env.LLM_MODEL;
-  if (!baseUrl || !apiKey || !model || legs.length === 0) return fallback;
+  if (!isLlmConfigured() || legs.length === 0) return fallback;
 
   const facts = {
     currency,
@@ -50,30 +48,17 @@ export async function llmSummary(legs: TransportLeg[], total: number, currency: 
   };
 
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        max_tokens: 300,
-        temperature: 0.4,
-        messages: [
-          {
-            role: "system",
-            content:
-              "너는 여행 교통 도우미야. 주어진 JSON 사실만 사용해서 하루 이동 경로와 교통비를 한국어 2~3문장으로 친근하게 요약해. 금액은 통화 기호와 함께 쓰고, 교통 패스가 이득이면 꼭 언급해. 사실에 없는 정보는 지어내지 마.",
-          },
-          { role: "user", content: JSON.stringify(facts) },
-        ],
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return fallback;
-    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-    return data.choices?.[0]?.message?.content?.trim() || fallback;
+    const res = await llm().messages.create(
+      {
+        model: models.fast,
+        max_tokens: 400,
+        system:
+          "너는 여행 교통 도우미야. 주어진 JSON 사실만 사용해서 하루 이동 경로와 교통비를 한국어 2~3문장으로 친근하게 요약해. 금액은 통화 기호와 함께 쓰고, 교통 패스가 이득이면 꼭 언급해. 사실에 없는 정보는 지어내지 마. 마크다운과 이모지는 쓰지 마.",
+        messages: [{ role: "user", content: JSON.stringify(facts) }],
+      },
+      { timeout: 15_000 }
+    );
+    return textOf(res) || fallback;
   } catch {
     return fallback;
   }
