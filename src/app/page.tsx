@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, MapPinned, Users, Wallet } from "lucide-react";
 import { BrandMark } from "@/components/brand";
+import { LegalLinks } from "@/components/legal/legal-page";
 import { Button } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -47,6 +48,7 @@ export default async function Home() {
         <Button asChild size="lg" className="w-full">
           <Link href="/login">시작하기</Link>
         </Button>
+        <LegalLinks className="mt-4 text-center text-xs text-ink-muted" />
       </div>
     </main>
   );

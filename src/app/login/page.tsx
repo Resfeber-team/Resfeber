@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal/legal-page";
 import { redirect } from "next/navigation";
 import { GoogleLoginButton } from "@/components/auth/google-login-button";
 import { BrandMark } from "@/components/brand";
@@ -33,6 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: { next
         )}
         {isSupabaseConfigured ? <GoogleLoginButton next={next} /> : <SetupNotice />}
         <p className="text-center text-xs text-ink-muted">로그인하면 친구와 여행방을 만들고 함께 지도를 채울 수 있어요.</p>
+        <LegalLinks />
       </div>
     </main>
   );
