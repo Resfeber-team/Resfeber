@@ -17,16 +17,21 @@ export default async function TripLayout({ children, params }: { children: React
   const meta = (claims.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string; picture?: string };
   const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 
-  // 여행·멤버·프로필을 병렬로 조회
-  const [{ data: trip }, { data: memberRows }, { data: profiles }] = await Promise.all([
+  // 여행·멤버를 병렬로 조회한 뒤 멤버 프로필만 가져온다
+  const [{ data: trip }, { data: memberRows }] = await Promise.all([
     supabase.from("trips").select("*").eq("id", params.tripId).maybeSingle(),
     supabase.from("trip_members").select("*").eq("trip_id", params.tripId).order("joined_at"),
-    // RLS상 함께 여행하는 사람의 프로필만 보이므로 전체 조회 후 멤버로 거른다
-    supabase.from("profiles").select("*"),
   ]);
   if (!trip) notFound();
   const members = (memberRows ?? []) as TripMember[];
   if (!members.some((m) => m.user_id === user.id)) redirect(`/join/${trip.invite_code}`);
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("*")
+    .in(
+      "id",
+      members.map((m) => m.user_id)
+    );
 
   const withProfiles = members.map((m) => ({ ...m, profile: (profiles as Profile[] | null)?.find((p) => p.id === m.user_id) ?? null }));
   const me: Profile = withProfiles.find((m) => m.user_id === user.id)?.profile ?? {
