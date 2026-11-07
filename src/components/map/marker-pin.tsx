@@ -2,20 +2,75 @@ import { CATEGORY_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { MarkerCategory } from "@/types/db";
 
-export function MarkerPin({ category, selected, label }: { category: MarkerCategory; selected?: boolean; label?: string }) {
+/**
+ * 지도 마커: 평소엔 아이콘 + 이름 알약, 선택되면 색이 채워지며 살짝 튀어오른다.
+ * order가 있으면 일정 순번 배지를 보여준다.
+ */
+export function MarkerPin({
+  category,
+  selected,
+  label,
+  order,
+  dimmed,
+  compact,
+}: {
+  category: MarkerCategory;
+  selected?: boolean;
+  label?: string;
+  order?: number | null;
+  dimmed?: boolean;
+  compact?: boolean;
+}) {
   const meta = CATEGORY_META[category] ?? CATEGORY_META.other;
+  const Icon = meta.icon;
   return (
-    <div className={cn("flex flex-col items-center transition-transform", selected && "scale-125")}>
-      <div
-        className={cn("flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-white text-lg shadow-md", selected && "ring-4 ring-primary/40")}
-        style={{ backgroundColor: meta.color }}
-      >
-        <span aria-hidden="true">{meta.emoji}</span>
-      </div>
-      <div className="-mt-1 h-2.5 w-2.5 rotate-45 border-b-[3px] border-r-[3px] border-white" style={{ backgroundColor: meta.color }} />
-      {label && (
-        <span className="mt-0.5 max-w-[120px] truncate rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink shadow">{label}</span>
+    <div
+      className={cn(
+        "group relative flex animate-pop-in flex-col items-center transition-[transform,opacity] duration-300 ease-spring",
+        selected ? "z-10 -translate-y-1 scale-[1.12]" : "hover:-translate-y-0.5",
+        dimmed && !selected && "opacity-45 saturate-50"
       )}
+      style={{ transformOrigin: "50% 100%" }}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-1.5 rounded-full p-[3px] pr-2.5 shadow-[0_6px_16px_-6px_rgba(15,18,34,0.45),0_0_0_1px_rgba(15,18,34,0.06)] transition-colors duration-300",
+          compact && !selected && "pr-[3px]",
+          selected ? "text-white" : "bg-white text-ink"
+        )}
+        style={selected ? { backgroundColor: meta.color, boxShadow: `0 10px 24px -8px ${meta.color}AA, 0 0 0 3px #fff` } : undefined}
+      >
+        <span
+          className={cn("relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white", selected && "bg-white/25")}
+          style={selected ? undefined : { backgroundColor: meta.color }}
+        >
+          {order ? <span className="text-[12px] font-extrabold tabular">{order}</span> : <Icon weight="fill" className="h-[15px] w-[15px]" />}
+        </span>
+        {label && (!compact || selected) && <span className="max-w-[128px] truncate text-[12.5px] font-bold tracking-tight">{label}</span>}
+      </div>
+      <span
+        className="-mt-[5px] h-2.5 w-2.5 rotate-45 rounded-[2px] shadow-[2px_2px_3px_-1px_rgba(15,18,34,0.25)]"
+        style={{ backgroundColor: selected ? meta.color : "#fff" }}
+      />
+      {selected && <span className="absolute -bottom-1 h-1.5 w-6 rounded-full bg-black/20 blur-[2px]" />}
+    </div>
+  );
+}
+
+/** 검색 결과 등 임시 장소 마커 */
+export function ResultPin({ selected, label, index }: { selected?: boolean; label?: string; index?: number }) {
+  return (
+    <div className={cn("flex flex-col items-center transition-transform duration-300 ease-spring", selected && "-translate-y-1 scale-110")} style={{ transformOrigin: "50% 100%" }}>
+      <div
+        className={cn(
+          "flex items-center gap-1 rounded-full px-2 py-1 text-[12px] font-bold shadow-[0_6px_16px_-6px_rgba(15,18,34,0.5)]",
+          selected ? "bg-accent text-white ring-[3px] ring-white" : "bg-ink text-white"
+        )}
+      >
+        {index != null && <span className="tabular">{index + 1}</span>}
+        {label && selected && <span className="max-w-[140px] truncate">{label}</span>}
+      </div>
+      <span className={cn("-mt-1 h-2 w-2 rotate-45", selected ? "bg-accent" : "bg-ink")} />
     </div>
   );
 }
