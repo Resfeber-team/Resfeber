@@ -25,7 +25,9 @@ export default function TripTemplate({ children }: { children: React.ReactNode }
     lastIndex = index;
   }
 
-  if (reduce) return <>{children}</>;
+  // 지도·루트 재생은 무거운 지도 렌더링과 겹치지 않도록 전환 효과 없이 바로 보여준다
+  const heavy = /\/(map|story)(\/|$)/.test(pathname);
+  if (reduce || heavy) return <>{children}</>;
   return (
     <motion.div
       key={pathname}

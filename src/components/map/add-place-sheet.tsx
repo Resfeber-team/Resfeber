@@ -38,6 +38,14 @@ export function AddPlaceSheet({ open, onOpenChange, onCreated, preset }: Props) 
   const [memo, setMemo] = useState("");
   const [saving, setSaving] = useState(false);
   const tokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  // 시트가 다 올라온 뒤 포커스 (열리는 도중 키보드가 뜨며 화면이 밀리는 문제 방지)
+  useEffect(() => {
+    if (!open || preset?.lat != null) return;
+    const t = setTimeout(() => searchInput.current?.focus({ preventScroll: true }), 380);
+    return () => clearTimeout(t);
+  }, [open, preset]);
 
   useEffect(() => {
     if (!open) return;
@@ -157,7 +165,7 @@ export function AddPlaceSheet({ open, onOpenChange, onCreated, preset }: Props) 
         <div className="flex flex-col gap-3">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" />
-            <Input autoFocus className="pl-11" placeholder="장소, 식당, 역 이름 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input ref={searchInput} className="pl-11" placeholder="장소, 식당, 역 이름 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
             {searching && <Loader2 className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-ink-muted" />}
           </div>
           {!places && <p className="text-sm text-ink-muted">장소 검색을 불러오는 중이에요…</p>}

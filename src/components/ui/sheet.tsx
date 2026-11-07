@@ -47,6 +47,24 @@ function useKeyboardViewport(active: boolean) {
   return vp;
 }
 
+/**
+ * 시트가 닫힌 뒤 body 에 남는 pointer-events:none 정리.
+ * 시트가 연달아 열리고 닫히면(예: 장소 추가 → 마커 상세) 이전 값이 복원되며
+ * 지도 등 화면 전체가 터치를 받지 못하는 문제가 생긴다.
+ */
+function releaseBodyLock() {
+  if (typeof document === "undefined") return;
+  window.setTimeout(() => {
+    const anyOpen = document.querySelector('[role="dialog"][data-state="open"], [vaul-drawer][data-state="open"]');
+    if (!anyOpen) {
+      document.body.style.pointerEvents = "";
+      document.documentElement.style.pointerEvents = "";
+    }
+    // iOS 키보드로 밀린 스크롤 원위치
+    if (!anyOpen && window.scrollY !== 0 && document.documentElement.dataset.lockScroll === "true") window.scrollTo(0, 0);
+  }, 420);
+}
+
 export function BottomSheet({
   open,
   onOpenChange,
@@ -65,6 +83,12 @@ export function BottomSheet({
   dark,
 }: SheetProps) {
   const vp = useKeyboardViewport(open);
+  const wasOpen = React.useRef(open);
+  React.useEffect(() => {
+    if (wasOpen.current && !open) releaseBodyLock();
+    wasOpen.current = open;
+  }, [open]);
+  React.useEffect(() => () => releaseBodyLock(), []);
   const keyboard = vp?.inset ?? 0;
   const snapProps = snapPoints ? { snapPoints, activeSnapPoint, setActiveSnapPoint, fadeFromIndex: snapPoints.length - 1 } : {};
 

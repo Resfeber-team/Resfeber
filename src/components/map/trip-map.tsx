@@ -83,15 +83,18 @@ function MyLocationButton() {
   );
 }
 
-function useZoom() {
+/** 줌 임계값을 넘을 때만 리렌더 (줌 중 매 프레임 마커 전체 렌더 방지) */
+function useZoomedOut(threshold = 13) {
   const map = useMap();
-  const [zoom, setZoom] = useState(12);
+  const [out, setOut] = useState(true);
   useEffect(() => {
     if (!map) return;
-    const l = map.addListener("zoom_changed", () => setZoom(map.getZoom() ?? 12));
+    const update = () => setOut((map.getZoom() ?? 12) < threshold);
+    update();
+    const l = map.addListener("zoom_changed", update);
     return () => l.remove();
-  }, [map]);
-  return zoom;
+  }, [map, threshold]);
+  return out;
 }
 
 export type MapExtensions = {
@@ -107,7 +110,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   const { data: items } = useScheduleItems(trip.id);
   const map = useMap();
   const panAbove = usePanAbove();
-  const zoom = useZoom();
+  const zoomedOut = useZoomedOut();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [preset, setPreset] = useState<AddPlacePreset | null>(null);
@@ -153,8 +156,20 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   }, [activePlace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const center = trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : DEFAULT_CENTER;
-  const compact = zoom < 13 && visible.length > 6;
+  const compact = zoomedOut && visible.length > 6;
   const inDirections = Boolean(directions);
+
+  // 지도 화면에서는 문서 스크롤을 막는다 (키보드·시트로 화면이 밀려 지도가 어긋나는 문제)
+  useEffect(() => {
+    const html = document.documentElement;
+    html.dataset.lockScroll = "true";
+    const prev = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      delete html.dataset.lockScroll;
+      html.style.overflow = prev;
+    };
+  }, []);
 
   const centerNow = () => {
     const c = map?.getCenter();
@@ -173,8 +188,9 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   };
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#e9ecf2]">
+    <div className="fixed inset-0 overflow-hidden bg-[#e9ecf2]" data-map-root>
       <Map
+        reuseMaps
         mapId={GOOGLE_MAPS_MAP_ID}
         defaultCenter={center}
         defaultZoom={12}
