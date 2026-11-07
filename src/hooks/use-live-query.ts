@@ -1,12 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 export type LiveSubscription = { table: string; filter?: string };
 
-/** 탭을 다시 열 때 깜빡임 없이 바로 보여주기 위한 메모리 캐시 */
-const memory = new Map<string, unknown>();
+/**
+ * 키별로 하나의 저장소를 공유한다.
+ * - 같은 키를 쓰는 화면이 여러 개여도 조회·실시간 구독은 한 번
+ * - 탭을 다시 열면 메모리 값을 즉시 보여주고, 오래됐을 때만 다시 조회
+ * - 마지막 값은 localStorage에 저장해 오프라인에서도 볼 수 있게 한다
+ */
+type Entry = {
+  data: unknown;
+  hasData: boolean;
+  loading: boolean;
+  error: unknown;
+  fetchedAt: number;
+  listeners: Set<() => void>;
+  refs: number;
+  channel: RealtimeChannel | null;
+  timer: ReturnType<typeof setTimeout> | null;
+  releaseTimer: ReturnType<typeof setTimeout> | null;
+  inflight: Promise<void> | null;
+  fetcher: () => Promise<unknown>;
+  snapshot: { data: unknown; loading: boolean; error: unknown };
+};
+
+const store = new Map<string, Entry>();
+const FRESH_MS = 20_000;
 
 function readCache<T>(key: string): T | undefined {
   if (typeof window === "undefined") return undefined;
@@ -19,7 +42,8 @@ function readCache<T>(key: string): T | undefined {
 }
 
 export function writeCache<T>(key: string, value: T) {
-  memory.set(key, value);
+  const e = store.get(key);
+  if (e) setEntry(e, { data: value, hasData: true });
   try {
     window.localStorage.setItem(`rf:${key}`, JSON.stringify(value));
   } catch {
@@ -27,71 +51,148 @@ export function writeCache<T>(key: string, value: T) {
   }
 }
 
+function setEntry(e: Entry, patch: Partial<Pick<Entry, "data" | "hasData" | "loading" | "error" | "fetchedAt">>) {
+  Object.assign(e, patch);
+  e.snapshot = { data: e.data, loading: e.loading, error: e.error };
+  e.listeners.forEach((l) => l());
+}
+
+function getEntry(key: string, fetcher: () => Promise<unknown>, initial: unknown): Entry {
+  let e = store.get(key);
+  if (!e) {
+    const cached = readCache(key);
+    e = {
+      data: cached !== undefined ? cached : initial,
+      hasData: cached !== undefined,
+      loading: cached === undefined,
+      error: null,
+      fetchedAt: 0,
+      listeners: new Set(),
+      refs: 0,
+      channel: null,
+      timer: null,
+      releaseTimer: null,
+      inflight: null,
+      fetcher,
+      snapshot: { data: undefined, loading: true, error: null },
+    };
+    e.snapshot = { data: e.data, loading: e.loading, error: e.error };
+    store.set(key, e);
+  }
+  e.fetcher = fetcher;
+  return e;
+}
+
+function refresh(key: string) {
+  const e = store.get(key);
+  if (!e) return Promise.resolve();
+  if (e.inflight) return e.inflight;
+  e.inflight = e
+    .fetcher()
+    .then((result) => {
+      setEntry(e, { data: result, hasData: true, error: null, loading: false, fetchedAt: Date.now() });
+      try {
+        window.localStorage.setItem(`rf:${key}`, JSON.stringify(result));
+      } catch {
+        // 무시
+      }
+    })
+    .catch((err) => setEntry(e, { error: err, loading: false }))
+    .finally(() => {
+      e.inflight = null;
+    });
+  return e.inflight;
+}
+
+function attach(key: string, subs: LiveSubscription[]) {
+  const e = store.get(key)!;
+  if (e.releaseTimer) {
+    clearTimeout(e.releaseTimer);
+    e.releaseTimer = null;
+  }
+  e.refs += 1;
+  if (e.channel) return;
+  const supabase = createClient();
+  const channel = supabase.channel(`live:${key}:${Math.random().toString(36).slice(2)}`);
+  subs.forEach(({ table, filter }) => {
+    channel.on("postgres_changes", { event: "*", schema: "public", table, ...(filter ? { filter } : {}) }, () => {
+      if (e.timer) clearTimeout(e.timer);
+      e.timer = setTimeout(() => refresh(key), 150);
+    });
+  });
+  channel.subscribe();
+  e.channel = channel;
+}
+
+function detach(key: string) {
+  const e = store.get(key);
+  if (!e) return;
+  e.refs -= 1;
+  if (e.refs > 0) return;
+  // 탭 전환처럼 곧 다시 쓰일 수 있으니 잠시 유지한 뒤 구독 해제
+  e.releaseTimer = setTimeout(() => {
+    if (e.refs > 0 || !e.channel) return;
+    createClient().removeChannel(e.channel);
+    e.channel = null;
+    e.fetchedAt = 0; // 구독이 끊긴 동안의 변경은 다음 마운트 때 다시 조회
+  }, 30_000);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => store.forEach((e, key) => e.refs > 0 && refresh(key)));
+}
+
 /**
  * Supabase 쿼리 결과를 가져오고, 관련 테이블 변경 시 자동으로 다시 불러온다.
- * 마지막 결과는 localStorage에 캐시해 오프라인에서도 조회할 수 있게 한다.
  */
-export function useLiveQuery<T>(
-  key: string | null,
-  fetcher: () => Promise<T>,
-  subscriptions: LiveSubscription[],
-  initial: T
-) {
-  const [data, setData] = useState<T>(() => (key && memory.has(key) ? (memory.get(key) as T) : initial));
-  const [loading, setLoading] = useState(() => !(key && memory.has(key)));
-  const [error, setError] = useState<unknown>(null);
+export function useLiveQuery<T>(key: string | null, fetcher: () => Promise<T>, subscriptions: LiveSubscription[], initial: T) {
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialRef = useRef(initial);
   const subsKey = JSON.stringify(subscriptions);
 
-  const refresh = useCallback(async () => {
-    if (!key) return;
-    try {
-      const result = await fetcherRef.current();
-      setData(result);
-      setError(null);
-      writeCache(key, result);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setLoading(false);
-    }
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      if (!key) return () => {};
+      const e = getEntry(key, () => fetcherRef.current(), initialRef.current);
+      e.listeners.add(cb);
+      return () => e.listeners.delete(cb);
+    },
+    [key]
+  );
+  const getSnapshot = useCallback(() => {
+    if (!key) return EMPTY;
+    return getEntry(key, () => fetcherRef.current(), initialRef.current).snapshot;
   }, [key]);
+  const serverSnap = useRef({ data: initial as unknown, loading: true, error: null as unknown });
+  const getServerSnapshot = useCallback(() => serverSnap.current, []);
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) as { data: T; loading: boolean; error: unknown };
 
   useEffect(() => {
     if (!key) return;
-    // 다른 탭에서 갱신된 값이 있을 수 있으므로 저장소 값을 우선한다
-    const stored = readCache<T>(key);
-    const cached = stored !== undefined ? stored : (memory.get(key) as T | undefined);
-    if (cached !== undefined) {
-      setData(cached);
-      setLoading(false);
-    }
-    refresh();
+    const e = getEntry(key, () => fetcherRef.current(), initialRef.current);
+    attach(key, JSON.parse(subsKey) as LiveSubscription[]);
+    if (!e.fetchedAt || Date.now() - e.fetchedAt > FRESH_MS) refresh(key);
+    return () => detach(key);
+  }, [key, subsKey]);
 
-    const supabase = createClient();
-    const subs = JSON.parse(subsKey) as LiveSubscription[];
-    const channel = supabase.channel(`live:${key}:${Math.random().toString(36).slice(2)}`);
-    subs.forEach(({ table, filter }) => {
-      channel.on("postgres_changes", { event: "*", schema: "public", table, ...(filter ? { filter } : {}) }, () => {
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(refresh, 120);
-      });
-    });
-    channel.subscribe();
+  const setData = useCallback(
+    (next: T | ((prev: T) => T)) => {
+      if (!key) return;
+      const e = store.get(key);
+      if (!e) return;
+      const value = typeof next === "function" ? (next as (prev: T) => T)(e.data as T) : next;
+      setEntry(e, { data: value, hasData: true });
+    },
+    [key]
+  ) as React.Dispatch<React.SetStateAction<T>>;
 
-    const onOnline = () => refresh();
-    window.addEventListener("online", onOnline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      if (timer.current) clearTimeout(timer.current);
-      supabase.removeChannel(channel);
-    };
-  }, [key, subsKey, refresh]);
+  const doRefresh = useCallback(() => (key ? refresh(key) : Promise.resolve()), [key]);
 
-  return { data, setData, loading, error, refresh };
+  return { data: (key ? snap.data : initial) as T, setData, loading: key ? snap.loading : false, error: key ? snap.error : null, refresh: doRefresh };
 }
+
+const EMPTY = { data: undefined, loading: false, error: null };
 
 export async function unwrap<T>(promise: PromiseLike<{ data: T | null; error: unknown }>): Promise<T> {
   const { data, error } = await promise;
