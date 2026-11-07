@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { format } from "date-fns";
@@ -27,7 +27,7 @@ export type PhotoViewerProps = {
   index: number | null;
   onClose: () => void;
   onIndexChange?: (index: number) => void;
-  /** 바텀시트 안에서 열 때: 설명 편집·장소 이동을 숨긴다 */
+  /** 바텀시트 안에서 열 때: 장소 연결·이동을 숨긴다 */
   embedded?: boolean;
   onDeleted?: (ids: string[]) => void;
   onPatched?: (id: string, patch: Partial<MarkerPhoto>) => void;
@@ -35,13 +35,19 @@ export type PhotoViewerProps = {
 
 /** 전체 화면 사진 뷰어 (좌우 스와이프, 아래로 닫기, 두 번 탭 확대) */
 export function PhotoViewer(props: PhotoViewerProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
   const open = props.index !== null && props.photos.length > 0;
-  return createPortal(
-    <AnimatePresence>{open && <ViewerInner key="viewer" {...props} startIndex={props.index ?? 0} />}</AnimatePresence>,
-    document.body
+  // 포커스 가두기·복귀, 스크롤 잠금, 바깥 요소 aria-hidden은 Radix Dialog가 맡는다.
+  // 닫힘 애니메이션 동안 남아 있도록 Portal·Content는 forceMount 하고 AnimatePresence로 마운트를 관리한다.
+  return (
+    <Dialog.Root open={open} onOpenChange={(next) => !next && props.onClose()}>
+      <AnimatePresence>
+        {open && (
+          <Dialog.Portal key="viewer" forceMount>
+            <ViewerInner {...props} startIndex={props.index ?? 0} />
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
   );
 }
 
@@ -119,14 +125,6 @@ function ViewerInner({ photos, startIndex, onClose, onIndexChange, embedded, onD
     return () => clearTimeout(t);
   }, [photo]);
 
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
-
   const go = useCallback(
     (dir: 1 | -1, velocity = 0) => {
       const next = idx + dir;
@@ -152,7 +150,6 @@ function ViewerInner({ photos, startIndex, onClose, onIndexChange, embedded, onD
       if ((e.target as HTMLElement | null)?.closest("textarea,input")) return;
       if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
-      else if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -195,69 +192,82 @@ function ViewerInner({ photos, startIndex, onClose, onIndexChange, embedded, onD
   const range = [idx - 1, idx, idx + 1].filter((i) => i >= 0 && i < photos.length);
 
   return (
-    <motion.div
-      className="fixed inset-0 z-[80] select-none overflow-hidden text-white"
-      style={{ pointerEvents: "auto", touchAction: "none" }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="사진 보기"
-      data-vaul-no-drag=""
-      onPointerDown={(e) => e.stopPropagation()}
+    <Dialog.Content
+      asChild
+      forceMount
+      aria-describedby={undefined}
+      onEscapeKeyDown={(e) => {
+        e.preventDefault();
+        // 설명 입력 중이면 입력란에서만 빠져나온다
+        const active = document.activeElement;
+        if (active instanceof HTMLTextAreaElement) active.blur();
+        else close();
+      }}
+      // 화면 전체를 덮으므로 바깥 클릭(토스트 등)으로 닫지 않는다
+      onInteractOutside={(e) => e.preventDefault()}
     >
-      <motion.div className="absolute inset-0 bg-black" style={{ opacity: backdrop }} />
-
       <motion.div
-        className="absolute inset-0"
-        style={{ x, y }}
-        drag={!zoomed}
-        dragDirectionLock
-        onDirectionLock={(a) => (lockAxis.current = a)}
-        dragMomentum={false}
-        dragElastic={0.16}
-        dragConstraints={{
-          left: -(idx + (idx < photos.length - 1 ? 1 : 0)) * S,
-          right: -(idx - (idx > 0 ? 1 : 0)) * S,
-          top: 0,
-          bottom: H,
-        }}
-        onDragEnd={onDragEnd}
-        onTap={onTap}
+        className="fixed inset-0 z-[80] select-none overflow-hidden text-white"
+        style={{ pointerEvents: "auto", touchAction: "none" }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        data-vaul-no-drag=""
+        onPointerDown={(e) => e.stopPropagation()}
       >
-        {range.map((i) => (
-          <motion.div
-            key={photos[i].id}
-            className="absolute top-0 flex h-full items-center justify-center"
-            style={{ left: i * S, width: W, scale: i === idx ? shrink : 1 }}
-          >
-            <Slide
-              photo={photos[i]}
-              full={urls[photos[i].id]}
-              W={W}
-              H={H}
-              zoomed={i === idx && zoomed}
-              zoomPoint={zoomPoint.current}
-            />
-          </motion.div>
-        ))}
-      </motion.div>
+        <Dialog.Title className="sr-only">사진 보기</Dialog.Title>
+        <motion.div className="absolute inset-0 bg-black" style={{ opacity: backdrop }} />
 
-      <ViewerChrome
-        photo={photo}
-        index={idx}
-        total={photos.length}
-        visible={chrome && !zoomed}
-        embedded={embedded}
-        onClose={close}
-        onDeleted={(id) => {
-          onDeleted?.([id]);
-        }}
-        onPatched={onPatched}
-      />
-    </motion.div>
+        <motion.div
+          className="absolute inset-0"
+          style={{ x, y }}
+          drag={!zoomed}
+          dragDirectionLock
+          onDirectionLock={(a) => (lockAxis.current = a)}
+          dragMomentum={false}
+          dragElastic={0.16}
+          dragConstraints={{
+            left: -(idx + (idx < photos.length - 1 ? 1 : 0)) * S,
+            right: -(idx - (idx > 0 ? 1 : 0)) * S,
+            top: 0,
+            bottom: H,
+          }}
+          onDragEnd={onDragEnd}
+          onTap={onTap}
+        >
+          {range.map((i) => (
+            <motion.div
+              key={photos[i].id}
+              className="absolute top-0 flex h-full items-center justify-center"
+              style={{ left: i * S, width: W, scale: i === idx ? shrink : 1 }}
+            >
+              <Slide
+                photo={photos[i]}
+                full={urls[photos[i].id]}
+                W={W}
+                H={H}
+                zoomed={i === idx && zoomed}
+                zoomPoint={zoomPoint.current}
+              />
+            </motion.div>
+          ))}
+        </motion.div>
+
+        <ViewerChrome
+          photo={photo}
+          index={idx}
+          total={photos.length}
+          visible={chrome && !zoomed}
+          embedded={embedded}
+          onClose={close}
+          onDeleted={(id) => {
+            onDeleted?.([id]);
+          }}
+          onPatched={onPatched}
+        />
+      </motion.div>
+    </Dialog.Content>
   );
 }
 
@@ -539,14 +549,14 @@ function ViewerChrome({
           ) : photo.caption ? (
             <button
               type="button"
-              disabled={!mine || embedded}
+              disabled={!mine}
               onClick={() => setEditing(true)}
               className="text-left text-[15px] font-medium leading-relaxed text-white/95 disabled:cursor-default"
             >
               {photo.caption}
               {busy === "caption" && <Loader2 className="ml-2 inline h-4 w-4 animate-spin" />}
             </button>
-          ) : mine && !embedded ? (
+          ) : mine ? (
             <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-1.5 self-start text-sm font-medium text-white/60 active:text-white">
               <Pencil className="h-4 w-4" />
               설명 추가
