@@ -5,11 +5,13 @@ import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useMap } from "@vis.gl/react-google-maps";
 import { ImageSquare, Navigation, Plus, Star, X } from "@/components/icons";
-import { formatDistance } from "@/lib/geo";
+import { distanceM, formatDistance } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 import { distanceFrom, priceLabel, type FoundPlace } from "@/components/map/place-search";
 
 type Props = {
+  /** 거리 기준점 (검색한 시점의 지도 중심) */
+  origin?: { lat: number; lng: number } | null;
   places: FoundPlace[];
   label: string;
   active: number;
@@ -20,7 +22,7 @@ type Props = {
 };
 
 /** 검색 결과 가로 카드 (스와이프하면 지도도 함께 이동) */
-export function PlaceResults({ places, label, active, onActive, onClose, onSave, onDirections }: Props) {
+export function PlaceResults({ origin, places, label, active, onActive, onClose, onSave, onDirections }: Props) {
   const map = useMap();
   const scroller = useRef<HTMLDivElement>(null);
   const programmatic = useRef(false);
@@ -74,7 +76,7 @@ export function PlaceResults({ places, label, active, onActive, onClose, onSave,
       ) : (
         <div ref={scroller} onScroll={onScroll} className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
           {places.map((p, i) => {
-            const d = distanceFrom(center, p);
+            const d = origin ? distanceM(origin, p) : distanceFrom(center, p);
             const price = priceLabel(p.priceLevel);
             return (
               <article

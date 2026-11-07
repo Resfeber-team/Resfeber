@@ -91,7 +91,24 @@ const sec = (d?: string) => (d ? Number(d.replace("s", "")) || 0 : 0);
 
 /** 서버 인스턴스 메모리 캐시 (같은 구간 반복 요청 절약) */
 const cache = new Map<string, { at: number; value: DirectionsRoute | null }>();
+const inflight = new Map<string, Promise<DirectionsRoute | null>>();
 const TTL = 1000 * 60 * 20;
+
+export class UpstreamError extends Error {}
+
+/** 사용자별 호출 예산 (인스턴스 단위, 10분에 구간 150개) */
+const budgets = new Map<string, { start: number; used: number }>();
+export function takeBudget(userId: string, cost: number) {
+  const now = Date.now();
+  const b = budgets.get(userId);
+  if (!b || now - b.start > 10 * 60e3) {
+    budgets.set(userId, { start: now, used: cost });
+    return true;
+  }
+  if (b.used + cost > 150) return false;
+  b.used += cost;
+  return true;
+}
 
 function cacheKey(from: LatLng, to: LatLng, mode: DirectionsMode, departure?: string) {
   const r = (n: number) => n.toFixed(5);
@@ -100,10 +117,18 @@ function cacheKey(from: LatLng, to: LatLng, mode: DirectionsMode, departure?: st
 }
 
 export async function computeDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure?: string): Promise<DirectionsRoute | null> {
-  const ck = cacheKey(from, to, mode, departure);
+  const ck = cacheKey(from, to, mode, departure ?? (mode === "TRANSIT" ? new Date().toISOString() : undefined));
   const hit = cache.get(ck);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
+  // 같은 구간의 동시 요청은 하나의 외부 호출을 공유
+  const pending = inflight.get(ck);
+  if (pending) return pending;
+  const p = requestDirections(from, to, mode, key, departure, ck).finally(() => inflight.delete(ck));
+  inflight.set(ck, p);
+  return p;
+}
 
+async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure: string | undefined, ck: string): Promise<DirectionsRoute | null> {
   const body: Record<string, unknown> = {
     origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
     destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
@@ -120,7 +145,8 @@ export async function computeDirections(from: LatLng, to: LatLng, mode: Directio
     body: JSON.stringify(body),
     cache: "no-store",
   });
-  if (!res.ok) return null;
+  // 외부 API 오류는 '경로 없음'과 구분해 캐시하지 않는다
+  if (!res.ok) throw new UpstreamError(`routes ${res.status}`);
   const data = (await res.json()) as { routes?: RawRoute[] };
   const raw = data.routes?.[0];
   if (!raw) {
@@ -170,6 +196,11 @@ export async function computeDirections(from: LatLng, to: LatLng, mode: Directio
 
   const fare = raw.travelAdvisory?.transitFare;
   const transitSteps = steps.filter((s) => s.transit);
+  // 목적지 도착 = 마지막 하차 시각 + 이후 도보 시간
+  const lastTransitIdx = steps.map((s) => Boolean(s.transit)).lastIndexOf(true);
+  const lastAlight = transitSteps[transitSteps.length - 1]?.transit?.arrivalTime ?? null;
+  const afterSec = lastTransitIdx >= 0 ? steps.slice(lastTransitIdx + 1).reduce((x, s) => x + s.durationSec, 0) : 0;
+  const arrival = lastAlight ? new Date(new Date(lastAlight).getTime() + afterSec * 1000).toISOString() : null;
   const value: DirectionsRoute = {
     mode,
     durationSec: sec(raw.duration),
@@ -177,7 +208,7 @@ export async function computeDirections(from: LatLng, to: LatLng, mode: Directio
     polyline: raw.polyline?.encodedPolyline ?? null,
     fare: fare ? { currency: fare.currencyCode, amount: Number(fare.units ?? 0) + (fare.nanos ?? 0) / 1e9 } : null,
     departureTime: transitSteps[0]?.transit?.departureTime ?? null,
-    arrivalTime: transitSteps[transitSteps.length - 1]?.transit?.arrivalTime ?? null,
+    arrivalTime: arrival,
     steps,
   };
   // 대중교통 요청인데 실제 대중교통 구간이 없으면 의미 없는 결과

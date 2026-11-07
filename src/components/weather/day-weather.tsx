@@ -49,7 +49,7 @@ export function DayWeatherCard({ date }: { date: string }) {
             {cur && c && (
               <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-ink-muted">
                 지금 {place}
-                <c.Icon weight="duotone" className="h-4 w-4" style={{ color: c.tint }} />
+                <c.Icon aria-hidden weight="duotone" className="h-4 w-4" style={{ color: c.tint }} />
                 <b className="font-bold text-ink tabular">{cur.temp}°</b> {c.label}
               </p>
             )}
@@ -77,7 +77,7 @@ export function DayWeatherCard({ date }: { date: string }) {
       >
         <WeatherBackdrop cond={cond} />
         <div className="relative flex items-center gap-3 px-4 pt-3.5">
-          <cond.Icon weight="duotone" className="h-11 w-11 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.15)]" style={{ color: cond.accent }} />
+          <cond.Icon aria-hidden weight="duotone" className="h-11 w-11 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.15)]" style={{ color: cond.accent }} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-white/75">
               {label.full} · {place}
@@ -101,12 +101,12 @@ export function DayWeatherCard({ date }: { date: string }) {
         </div>
         {hours.length > 0 && (
           <div className="relative mt-2 px-3">
-            <HourlyStrip dark slots={hours.map((h) => ({ key: h.time, label: hourLabel(h.hour), temp: h.temp, id: h.id, night: h.night, pop: h.pop, bad: outdoorUnfriendly(h) ? "rain" : undefined }))} />
+            <HourlyStrip dark slots={hours.map((h) => ({ key: h.time, label: hourLabel(h), temp: h.temp, id: h.id, night: h.night, pop: h.pop, bad: outdoorUnfriendly(h) ? "rain" : undefined }))} />
           </div>
         )}
         {tip && (
           <div className="relative mx-3 mb-3 mt-2 flex items-center gap-2 rounded-2xl bg-white/[0.14] px-3 py-2 ring-1 ring-inset ring-white/15 backdrop-blur-md">
-            <tip.Icon weight="duotone" className="h-[18px] w-[18px] shrink-0" />
+            <tip.Icon aria-hidden weight="duotone" className="h-[18px] w-[18px] shrink-0" />
             <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{tip.text}</span>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/60" />
           </div>
@@ -125,8 +125,11 @@ export function DayWeatherMini({ date }: { date: string }) {
   const c = conditionFor(day.id);
   return (
     <span className="inline-flex items-center gap-0.5 text-[11px] font-bold tabular" title={`${c.label} ${day.max}° / ${day.min}° · 강수 ${day.pop}%`}>
-      <c.Icon weight="fill" className="h-3.5 w-3.5" style={{ color: c.tint }} />
-      {day.max}°
+      <c.Icon aria-hidden weight="fill" className="h-3.5 w-3.5" style={{ color: c.tint }} />
+      <span aria-hidden>{day.max}°</span>
+      <span className="sr-only">
+        {c.label}, 최고 {day.max}도 최저 {day.min}도, 강수확률 {day.pop}%
+      </span>
     </span>
   );
 }
@@ -141,25 +144,32 @@ export function ItemWeatherHint({ item, date }: { item: ScheduleItem; date: stri
   let tone: string;
   let Icon = c.Icon;
   let text: string;
+  let spoken: string;
   if (h.pop >= 40) {
     tone = "bg-sky-soft text-secondary";
     text = `${h.pop}%`;
+    spoken = `${c.label}, 강수확률 ${h.pop}%`;
   } else if (h.temp >= 32) {
     tone = "bg-accent-soft text-accent";
     Icon = ThermometerHot;
     text = `${h.temp}°`;
+    spoken = `더위 주의, 기온 ${h.temp}도`;
   } else if (h.feels <= -5) {
     tone = "bg-primary/10 text-primary";
     Icon = ThermometerCold;
     text = `${h.feels}°`;
+    spoken = `추위 주의, 체감 ${h.feels}도`;
   } else return null;
   return (
     <span
       className={cn("flex max-w-[44px] items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular", tone)}
-      title={`${hourLabel(h.hour)} ${c.label} · ${h.temp}° · 강수 ${h.pop}%`}
+      title={`${hourLabel(h)} ${c.label} · ${h.temp}° · 강수 ${h.pop}%`}
     >
-      <Icon weight="fill" className="h-3 w-3 shrink-0" />
-      {text}
+      <Icon aria-hidden weight="fill" className="h-3 w-3 shrink-0" />
+      <span aria-hidden>{text}</span>
+      <span className="sr-only">
+        {hourLabel(h)} 날씨: {spoken}
+      </span>
     </span>
   );
 }

@@ -66,7 +66,43 @@ export interface Flight {
   departure_time: string;
   arrival_time: string;
   created_at: string;
+  passenger_name?: string | null;
+  booking_ref?: string | null;
+  seat?: string | null;
+  cabin?: string | null;
+  barcode_text?: string | null;
+  barcode_format?: BarcodeFormat | null;
+  /** 원본 JSON. 반드시 statusOf()/parseFlightStatus() 로 읽는다 */
+  status_json?: unknown;
+  status_checked_at?: string | null;
 }
+
+export type BarcodeFormat = "pdf417" | "aztec" | "qrcode" | "datamatrix";
+
+export type FlightStatusEndpoint = {
+  iata?: string | null;
+  airport?: string | null;
+  timezone?: string | null;
+  terminal: string | null;
+  gate: string | null;
+  delay: number | null;
+  /** UTC ISO */
+  scheduled?: string | null;
+  estimated: string | null;
+  actual: string | null;
+};
+
+/** /api/flight-status 응답의 운항 상태 */
+export type FlightStatus = {
+  status: string;
+  flight_date?: string | null;
+  airline?: string | null;
+  departure: FlightStatusEndpoint;
+  arrival: FlightStatusEndpoint & { baggage: string | null };
+};
+
+/** flights.status_json 에 저장되는 형태 (게이트 변경 이력 포함) */
+export type StoredFlightStatus = FlightStatus & { prev_gate?: string | null; gate_changed_at?: string | null };
 
 export type ScheduleType = "spot" | "flight" | "checkin" | "breakfast" | "lunch" | "dinner";
 
@@ -209,11 +245,19 @@ export interface MeetingPoint {
   created_at: string;
 }
 
+/** 여행방 사진 (앨범 + 마커 사진) */
 export interface MarkerPhoto {
   id: string;
-  marker_id: string;
+  marker_id: string | null;
   trip_id: string;
   user_id: string;
   path: string;
   created_at: string;
+  taken_at: string | null;
+  lat: number | null;
+  lng: number | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
+  thumb_path: string | null;
 }

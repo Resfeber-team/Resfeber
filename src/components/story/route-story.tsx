@@ -9,6 +9,7 @@ import { Bus, Car, Check, ChevronLeft, Clock, Footprints, Loader2, Pause, Play, 
 import { MapPolyline } from "@/components/map/polyline";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useScheduleItems } from "@/hooks/use-trip-data";
+import { useTripPhotos } from "@/hooks/use-trip-photos";
 import { dayStops, fetchLegs, type Stop } from "@/hooks/use-route";
 import type { DirectionsRoute } from "@/lib/server/directions";
 import { formatDate, tripDays } from "@/lib/date";
@@ -56,7 +57,9 @@ function lerpAngle(a: number, b: number, t: number) {
 /** 구간 경로 데이터 */
 function useTrack(dayIdxs: number[], stopsByDay: Stop[][]) {
   const [track, setTrack] = useState<TrackLeg[] | null>(null);
-  const signature = dayIdxs.map((i) => stopsByDay[i]?.map((s) => s.marker.id).join(",")).join("|");
+  const signature = dayIdxs
+    .map((i) => `${i}:` + (stopsByDay[i] ?? []).map((s) => `${s.item.id}@${s.marker.lat},${s.marker.lng}@${s.item.time ?? ""}@${s.marker.name}`).join(","))
+    .join("|");
 
   useEffect(() => {
     let alive = true;
@@ -158,6 +161,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
   const router = useRouter();
   const { trip, markers } = useTrip();
   const { data: items } = useScheduleItems(trip.id);
+  const { photos } = useTripPhotos(trip.id);
   const days = useMemo(() => tripDays(trip.start_date, trip.end_date), [trip.start_date, trip.end_date]);
   const stopsByDay = useMemo(() => days.map((d) => dayStops(items, markers, d)), [days, items, markers]);
   const playable = days.map((_, i) => i).filter((i) => stopsByDay[i].length > 1);
@@ -179,6 +183,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
   const knobRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
   const totalRef = useRef<HTMLSpanElement>(null);
+  const percentRef = useRef<HTMLSpanElement>(null);
 
   const state = useRef({
     leg: 0,
@@ -280,6 +285,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
           if (totalRef.current) {
             const done = track.slice(0, s.leg).reduce((x, l) => x + l.dist, 0) + along;
             totalRef.current.textContent = (done / 1000).toFixed(1);
+            if (percentRef.current) percentRef.current.textContent = `${Math.round((done / Math.max(1, track.reduce((x, l) => x + l.dist, 0))) * 100)}%`;
           }
 
           if (raw >= 1) {
@@ -492,9 +498,30 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
                   </p>
                 </>
               ) : (
-                <p className="mt-1.5 text-sm font-semibold text-white/60">
-                  {leg.to.item.time ? `${leg.to.item.time.slice(0, 5)} 일정` : "일정"} · {Math.min(currentStopSeq, allStops.length)} / {allStops.length}번째 장소
-                </p>
+                <>
+                  <p className="mt-1.5 text-sm font-semibold text-white/60">
+                    {leg.to.item.time ? `${leg.to.item.time.slice(0, 5)} 일정` : "일정"} · {Math.min(currentStopSeq, allStops.length)} / {allStops.length}번째 장소
+                  </p>
+                  {(() => {
+                    const here = photos.filter((p) => p.marker_id === leg.to.marker.id && p.thumbUrl).slice(0, 4);
+                    if (!here.length) return null;
+                    return (
+                      <div className="mt-3 flex gap-2">
+                        {here.map((p, i) => (
+                          <motion.img
+                            key={p.id}
+                            src={p.thumbUrl!}
+                            alt=""
+                            initial={{ opacity: 0, y: 10, rotate: i % 2 ? 4 : -4, scale: 0.8 }}
+                            animate={{ opacity: 1, y: 0, rotate: i % 2 ? 2 : -2, scale: 1 }}
+                            transition={{ delay: 0.08 * i, type: "spring", stiffness: 400, damping: 22 }}
+                            className="h-16 w-16 rounded-xl object-cover ring-2 ring-white/80"
+                          />
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </>
               )}
             </motion.div>
           )}
@@ -529,7 +556,8 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
         {(phase === "moving" || phase === "dwell" || phase === "intro") && (
           <div className="mt-3 flex items-center justify-between">
             <p className="text-[12px] font-semibold text-white/45 tabular">
-              {track ? `${((doneDist / Math.max(1, totalDist)) * 100).toFixed(0)}% · ${legIndex + 1}/${track.length} 구간` : ""}
+              <span ref={percentRef}>{track ? `${Math.round((doneDist / Math.max(1, totalDist)) * 100)}%` : ""}</span>
+              {track ? ` · ${legIndex + 1}/${track.length} 구간` : ""}
             </p>
             <div className="flex items-center gap-2">
               <button

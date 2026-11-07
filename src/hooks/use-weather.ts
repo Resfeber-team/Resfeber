@@ -5,6 +5,7 @@ import type { WeatherResponse } from "@/app/api/weather/route";
 
 /** 30분이 지나면 다시 불러온다 */
 const STALE_MS = 30 * 60 * 1000;
+const RETRY_MS = 60 * 1000;
 
 type Entry = { data: WeatherResponse | null; at: number; pending: Promise<void> | null; listeners: Set<() => void> };
 const store = new Map<string, Entry>();
@@ -24,15 +25,28 @@ function ensure(lat: number, lng: number) {
   const e = entry(keyOf(lat, lng));
   if (e.pending || (e.data && Date.now() - e.at < STALE_MS)) return;
   e.pending = fetch(`/api/weather?lat=${lat}&lng=${lng}`)
-    .then((r) => (r.ok ? (r.json() as Promise<WeatherResponse>) : Promise.reject()))
+    .then((r) => (r.ok ? (r.json() as Promise<WeatherResponse>) : Promise.reject(new Error(String(r.status)))))
     .then((d) => {
-      e.data = d;
-      e.at = Date.now();
+      const prev = e.data;
+      if (d.partial && prev?.configured) {
+        // 일부만 받아왔으면 빠진 쪽은 이전 데이터를 유지
+        const hasForecast = (d.hourly?.length ?? 0) > 0;
+        e.data = {
+          ...prev,
+          ...d,
+          current: d.current ?? prev.current,
+          daily: hasForecast ? d.daily : prev.daily,
+          hourly: hasForecast ? d.hourly : prev.hourly,
+          timezoneOffset: d.timezoneOffset ?? prev.timezoneOffset,
+        };
+      } else e.data = d;
+      // 일부 실패면 1분 뒤 다시 시도
+      e.at = d.partial ? Date.now() - STALE_MS + RETRY_MS : Date.now();
     })
     .catch(() => {
-      // 실패하면 기존 데이터를 유지하고 다음 기회에 다시 시도
+      // 실패하면 기존 데이터를 유지하고 1분 뒤 다시 시도
       if (!e.data) e.data = { configured: false, current: null, daily: [], hourly: [] };
-      e.at = Date.now() - STALE_MS + 60 * 1000;
+      e.at = Date.now() - STALE_MS + RETRY_MS;
     })
     .finally(() => {
       e.pending = null;

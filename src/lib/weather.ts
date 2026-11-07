@@ -122,16 +122,23 @@ export function outdoorUnfriendly(h: HourlyWeather) {
   return h.pop >= 50 || (h.id >= 200 && h.id < 300) || h.temp >= 33 || h.feels <= -5;
 }
 
-export const hourLabel = (h: number) => `${h}시`;
+type SlotTime = { hour: number; minute?: number };
+
+/** 예보 구간 시작 시각 (분) */
+const slotMinutes = (h: SlotTime) => h.hour * 60 + (h.minute ?? 0);
+
+/** "15시", 30·45분 시차 지역은 "11:30" */
+export const hourLabel = (h: SlotTime) => (h.minute ? `${h.hour}:${String(h.minute).padStart(2, "0")}` : `${h.hour}시`);
 
 /** 일정 시각("HH:mm[:ss]")에 해당하는 3시간 예보 */
 export function hourAt(hourly: HourlyWeather[], date: string, time: string) {
-  const target = Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60;
+  const target = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
   const same = hourly.filter((h) => h.date === date);
-  const slot = same.find((h) => h.hour <= target && target < h.hour + 3);
+  const slot = same.find((h) => slotMinutes(h) <= target && target < slotMinutes(h) + 180);
   if (slot) return slot;
-  const nearest = [...same].sort((a, b) => Math.abs(a.hour - target) - Math.abs(b.hour - target))[0];
-  return nearest && Math.abs(nearest.hour - target) <= 3 ? nearest : null;
+  const gap = (h: HourlyWeather) => Math.abs(slotMinutes(h) - target);
+  const nearest = [...same].sort((a, b) => gap(a) - gap(b))[0];
+  return nearest && gap(nearest) <= 180 ? nearest : null;
 }
 
 export type WeatherTip = { key: string; Icon: AppIcon; text: string; tone: "rain" | "hot" | "cold" | "info" | "good" };
@@ -153,7 +160,7 @@ export function weatherTips(day: DailyWeather, hours: HourlyWeather[] = [], curr
   if (cond.kind === "thunder") tips.push({ key: "thunder", Icon: CloudLightning, text: "천둥번개 예보가 있어요 · 야외 활동은 줄여 주세요", tone: "rain" });
   if (cond.kind === "snow" && day.precip) tips.push({ key: "snow", Icon: CloudSnow, text: "눈 소식이 있어요 · 미끄럼에 주의하세요", tone: "cold" });
   else if (day.pop >= 50)
-    tips.push({ key: "umbrella", Icon: Umbrella, text: `우산 챙기세요 · ${firstWet ? `${hourLabel(firstWet.hour)}쯤 ` : ""}강수확률 ${day.pop}%`, tone: "rain" });
+    tips.push({ key: "umbrella", Icon: Umbrella, text: `우산 챙기세요 · ${firstWet ? `${hourLabel(firstWet)}쯤 ` : ""}강수확률 ${day.pop}%`, tone: "rain" });
   else if (day.pop >= 30) tips.push({ key: "umbrella-maybe", Icon: Umbrella, text: `작은 우산이 있으면 좋아요 · 강수확률 ${day.pop}%`, tone: "rain" });
 
   if (day.max >= 30) tips.push({ key: "hot", Icon: ThermometerHot, text: "더위 주의 · 물을 자주 마시고 그늘에서 쉬어 가요", tone: "hot" });
