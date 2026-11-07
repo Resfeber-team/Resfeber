@@ -112,3 +112,73 @@
     background: #fff;
   }
 }
+
+/* 루트 재생: 이동 중인 빛나는 점 */
+.rf-comet {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  transform: translateY(50%);
+}
+.rf-comet-glow {
+  position: absolute;
+  inset: -14px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, var(--c) 0%, transparent 70%);
+  opacity: 0.55;
+  animation: rf-breathe 1.4s ease-in-out infinite;
+}
+.rf-comet-core {
+  position: absolute;
+  inset: 3px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--c), 0 0 18px 4px var(--c);
+}
+@keyframes rf-breathe {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.75;
+  }
+}
+
+/* 루트 재생: 정류장 */
+.rf-stop {
+  display: flex;
+  height: 24px;
+  min-width: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(7, 11, 24, 0.85);
+  border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
+  transform: translateY(50%);
+  transition: all 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.rf-stop--visited {
+  color: #070b18;
+  background: var(--c);
+  border-color: #fff;
+  box-shadow: 0 0 14px var(--c);
+}
+.rf-stop--next {
+  color: #fff;
+  border-color: var(--c);
+  transform: translateY(50%) scale(1.2);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 30%, transparent), 0 0 22px var(--c);
+  animation: rf-breathe-stop 1.6s ease-in-out infinite;
+}
+@keyframes rf-breathe-stop {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--c) 18%, transparent), 0 0 28px var(--c);
+  }
+}
