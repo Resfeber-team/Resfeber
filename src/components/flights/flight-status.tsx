@@ -1,71 +1,291 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, Radar } from "@/components/icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { format, formatDistanceToNowStrict } from "date-fns";
+import { ko } from "date-fns/locale";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import type { FlightStatus } from "@/app/api/flight-status/route";
+import { ArrowRight, Door, Loader2, Radar, RefreshCw, Suitcase } from "@/components/icons";
+import { boardingTimeline, currentPhaseIndex, effectiveDeparture, mergeGateHistory, STATUS_META } from "@/lib/flight";
 import { localDate } from "@/lib/datetime";
+import { notifyOnce } from "@/lib/notify";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import type { Flight } from "@/types/db";
+import type { Flight, FlightStatus, StoredFlightStatus } from "@/types/db";
 
-const STATUS_META: Record<string, { label: string; className: string }> = {
-  scheduled: { label: "예정", className: "bg-secondary/15 text-secondary" },
-  active: { label: "운항 중", className: "bg-success/15 text-success" },
-  landed: { label: "도착", className: "bg-success/15 text-success" },
-  cancelled: { label: "결항", className: "bg-danger/15 text-danger" },
-  incident: { label: "이상 발생", className: "bg-danger/15 text-danger" },
-  diverted: { label: "회항", className: "bg-accent/15 text-accent" },
-};
+export function useNow(interval = 30000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), interval);
+    return () => clearInterval(t);
+  }, [interval]);
+  return now;
+}
 
-export function FlightStatusPanel({ flight }: { flight: Flight }) {
+const AUTO_WINDOW_MS = 24 * 60 * 60 * 1000;
+const STALE_MS = 15 * 60 * 1000;
+
+/** 같은 항공편을 동시에 두 번 조회하지 않도록 */
+const inflight = new Set<string>();
+
+export async function fetchFlightStatus(flightNumber: string, date: string) {
+  const res = await fetch(`/api/flight-status?flight=${encodeURIComponent(flightNumber)}&date=${date}`);
+  const data = (await res.json()) as { status?: FlightStatus | null; exact?: boolean; error?: string };
+  if (!res.ok) throw new Error(data.error || "조회하지 못했어요.");
+  return { status: data.status ?? null, exact: data.exact !== false };
+}
+
+export type FlightPatch = Pick<Flight, "status_json" | "status_checked_at">;
+
+/** 출발 24시간 이내 + 마지막 확인 15분 경과일 때만 자동 조회 */
+function shouldAutoRefresh(flight: Flight, now = Date.now()) {
+  const dep = new Date(flight.departure_time).getTime();
+  const untilDep = dep - now;
+  if (untilDep > AUTO_WINDOW_MS || untilDep < -3 * 60 * 60 * 1000) return false;
+  const checked = flight.status_checked_at ? new Date(flight.status_checked_at).getTime() : 0;
+  return now - checked > STALE_MS;
+}
+
+/**
+ * 운항 상태 조회·저장. 조회 결과는 flights.status_json 에 저장해서
+ * 다른 멤버는 API 호출 없이 실시간 구독으로 받아 본다.
+ */
+export function useFlightStatus(flight: Flight, onPatch?: (patch: FlightPatch) => void, auto = true) {
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<FlightStatus | null | undefined>(undefined);
+  const flightRef = useRef(flight);
+  flightRef.current = flight;
+  const patchRef = useRef(onPatch);
+  patchRef.current = onPatch;
 
-  const check = async () => {
+  const refresh = useCallback(async (silent = false) => {
+    const f = flightRef.current;
+    if (inflight.has(f.id)) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (!silent) toast.error("오프라인이에요. 마지막으로 확인한 정보를 보여드릴게요.");
+      return;
+    }
+    inflight.add(f.id);
     setLoading(true);
     try {
-      const res = await fetch(`/api/flight-status?flight=${flight.flight_number}&date=${localDate(flight.departure_time)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setStatus(data.status ?? null);
+      const { status, exact } = await fetchFlightStatus(f.flight_number, localDate(f.departure_time));
+      // 다른 날짜의 같은 편 정보는 게이트가 다르므로 저장하지 않는다
+      const next: StoredFlightStatus | null = status && exact ? mergeGateHistory(f.status_json, status) : null;
+      const checkedAt = new Date().toISOString();
+      patchRef.current?.({ status_json: next ?? f.status_json ?? null, status_checked_at: checkedAt });
+
+      const supabase = createClient();
+      const { error } = await supabase.rpc("save_flight_status", { fid: f.id, s: next });
+      if (error) {
+        // 마이그레이션 전이라면 본인 항공편만 직접 저장
+        await supabase
+          .from("flights")
+          .update({ ...(next ? { status_json: next } : {}), status_checked_at: checkedAt })
+          .eq("id", f.id);
+      }
+      if (!silent && !next) toast("아직 운항 정보가 없어요. 출발 하루 전부터 다시 확인해 주세요.");
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : "조회하지 못했어요.");
+      if (!silent) toast.error(e instanceof Error && e.message ? e.message : "조회하지 못했어요.");
     } finally {
+      inflight.delete(f.id);
       setLoading(false);
     }
-  };
+  }, []);
 
-  if (status === undefined) {
-    return (
-      <button type="button" onClick={check} disabled={loading} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-surface text-sm font-semibold text-primary">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radar className="h-4 w-4" />}
-        실시간 운항 상태 조회
-      </button>
-    );
-  }
-  if (status === null) return <p className="rounded-xl bg-surface px-3 py-2 text-xs text-ink-muted">아직 운항 정보가 없어요. 출발일 가까이 다시 확인해 주세요.</p>;
+  // 화면을 열었을 때 한 번만 자동 확인 (캐시 → 최신 데이터로 바뀔 시간을 잠깐 기다린다)
+  useEffect(() => {
+    if (!auto) return;
+    const t = setTimeout(() => {
+      if (shouldAutoRefresh(flightRef.current)) refresh(true);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [auto, refresh, flight.id]);
 
-  const meta = STATUS_META[status.status] ?? { label: status.status, className: "bg-surface text-ink" };
-  const delay = status.departure.delay ?? 0;
+  return { loading, refresh };
+}
+
+/** 저장된 게이트가 바뀌면 (내가 조회했든 친구가 조회했든) 알려준다 */
+export function useGateChangeAlert(flight: Flight, tripId: string) {
+  const gate = flight.status_json?.departure.gate ?? null;
+  useEffect(() => {
+    if (!gate) return;
+    const key = `rf:gate-seen:${flight.id}`;
+    let seen: string | null = null;
+    try {
+      seen = localStorage.getItem(key);
+      localStorage.setItem(key, gate);
+    } catch {
+      return;
+    }
+    if (seen && seen !== gate) {
+      toast.warning(`${flight.flight_number} 게이트가 ${seen} → ${gate}(으)로 바뀌었어요`, { duration: 8000 });
+      notifyOnce(`gate:${flight.id}:${gate}`, "게이트가 변경됐어요", `${flight.flight_number} 게이트 ${seen} → ${gate}`, `/trips/${tripId}/more/flights`).catch(
+        () => undefined
+      );
+    }
+  }, [gate, flight.id, flight.flight_number, tripId]);
+}
+
+const TONE: Record<string, string> = {
+  info: "bg-secondary/10 text-secondary",
+  good: "bg-success/10 text-success",
+  bad: "bg-danger/10 text-danger",
+  warn: "bg-warning/15 text-warning",
+};
+
+export function StatusPill({ status, delay }: { status: string; delay?: number | null }) {
+  const meta = STATUS_META[status] ?? { label: status, tone: "info" };
+  const late = (delay ?? 0) > 0 && status === "scheduled";
   return (
-    <div className="rounded-xl bg-surface p-3 text-sm">
-      <div className="flex items-center gap-2">
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", meta.className)}>{meta.label}</span>
-        {delay > 0 && <span className="text-xs font-bold text-accent">{delay}분 지연</span>}
-        <button type="button" onClick={check} className="ml-auto text-xs font-semibold text-secondary">
-          {loading ? "조회 중…" : "새로고침"}
+    <span className={cn("inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold", late ? TONE.warn : TONE[meta.tone])}>
+      <span className="relative flex h-2 w-2">
+        {(status === "active" || late) && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />}
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-current" />
+      </span>
+      {late ? "지연" : meta.label}
+    </span>
+  );
+}
+
+function TimeCompare({ label, scheduled, estimated }: { label: string; scheduled: Date; estimated: Date | null }) {
+  const changed = estimated && Math.abs(estimated.getTime() - scheduled.getTime()) >= 60000;
+  return (
+    <div className="flex-1 rounded-2xl bg-fill px-3.5 py-3">
+      <p className="text-2xs font-semibold text-ink-muted">{label}</p>
+      <div className="mt-0.5 flex items-baseline gap-1.5">
+        <span className={cn("tabular text-lg font-extrabold tracking-tight", changed && "text-warning")}>{format(changed ? estimated : scheduled, "HH:mm")}</span>
+        {changed && <span className="tabular text-xs font-semibold text-ink-subtle line-through">{format(scheduled, "HH:mm")}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function BoardingTimeline({ departure, now }: { departure: Date; now: Date }) {
+  const phases = boardingTimeline(departure);
+  const idx = currentPhaseIndex(phases, now);
+  const next = phases[idx + 1];
+  const pct = idx < 0 ? 0 : (idx / (phases.length - 1)) * 100;
+  return (
+    <div className="rounded-2xl bg-fill px-3.5 pb-3 pt-3.5">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-bold">탑승 타임라인</span>
+        {next ? (
+          <span className="font-semibold text-primary">
+            {next.label}까지 {formatDistanceToNowStrict(next.at, { locale: ko })}
+          </span>
+        ) : (
+          <span className="font-semibold text-ink-muted">출발했어요</span>
+        )}
+      </div>
+      <div className="relative mt-4 px-7">
+        <div className="absolute inset-x-7 top-[7px] h-0.5 overflow-hidden rounded-full bg-ink/10">
+          <motion.div
+            className="h-full rounded-full bg-primary"
+            initial={false}
+            animate={{ width: `${pct}%` }}
+            transition={{ type: "spring", stiffness: 120, damping: 20 }}
+          />
+        </div>
+        <ol className="relative flex justify-between">
+          {phases.map((p, i) => {
+            const done = i < idx;
+            const current = i === idx;
+            return (
+              <li key={p.key} className="flex w-0 flex-col items-center">
+                <span
+                  className={cn(
+                    "relative flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-fill",
+                    done ? "bg-primary" : current ? "bg-primary" : "bg-white shadow-[inset_0_0_0_2px_rgba(15,18,34,0.15)]"
+                  )}
+                >
+                  {current && <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary" />}
+                </span>
+                <span className={cn("mt-2 whitespace-nowrap text-2xs font-bold", current ? "text-primary" : done ? "text-ink" : "text-ink-muted")}>{p.label}</span>
+                <span className="tabular whitespace-nowrap text-2xs text-ink-subtle">{format(p.at, "HH:mm")}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+/** 게이트 변경 강조 배너 */
+export function GateChangeBanner({ from, to }: { from: string; to: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-warning to-accent px-4 py-3 text-white shadow-[0_10px_24px_-12px_rgba(247,144,9,0.8)]"
+    >
+      <Door className="h-6 w-6 shrink-0" weight="fill" />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-white/85">게이트가 변경됐어요</p>
+        <p className="tabular flex items-center gap-2 text-xl font-extrabold tracking-tight">
+          <span className="text-white/70 line-through decoration-2">{from}</span>
+          <ArrowRight className="h-5 w-5" weight="bold" />
+          <span>{to}</span>
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+export function FlightStatusPanel({ flight, tripId, onPatch }: { flight: Flight; tripId: string; onPatch?: (patch: FlightPatch) => void }) {
+  const now = useNow();
+  const { loading, refresh } = useFlightStatus(flight, onPatch);
+  useGateChangeAlert(flight, tripId);
+  const s = flight.status_json;
+  const scheduledDep = new Date(flight.departure_time);
+  const dep = effectiveDeparture(flight);
+  const untilDep = scheduledDep.getTime() - now.getTime();
+  const showTimeline = untilDep < AUTO_WINDOW_MS && untilDep > -2 * 60 * 60 * 1000;
+  const delay = s?.departure.delay ?? 0;
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex min-h-[44px] items-center gap-2">
+        {s ? <StatusPill status={s.status} delay={delay} /> : <span className="text-sm font-bold">운항 상태</span>}
+        {delay > 0 && <span className="text-xs font-bold text-warning">{delay}분 지연</span>}
+        <span className="ml-auto text-2xs text-ink-subtle">
+          {flight.status_checked_at ? `${formatDistanceToNowStrict(new Date(flight.status_checked_at), { locale: ko })} 전 확인` : "출발 24시간 전부터 자동 확인"}
+        </span>
+        <button
+          type="button"
+          onClick={() => refresh(false)}
+          disabled={loading}
+          aria-label="운항 상태 새로고침"
+          className="press -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-primary/10 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : s ? <RefreshCw className="h-5 w-5" weight="bold" /> : <Radar className="h-5 w-5" weight="bold" />}
         </button>
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-        <dt className="text-ink-muted">출발 터미널 · 게이트</dt>
-        <dd className="text-right font-semibold">
-          {status.departure.terminal ?? "-"} · {status.departure.gate ?? "-"}
-        </dd>
-        <dt className="text-ink-muted">도착 터미널 · 수하물</dt>
-        <dd className="text-right font-semibold">
-          {status.arrival.terminal ?? "-"} · {status.arrival.baggage ?? "-"}
-        </dd>
-      </dl>
+
+      <AnimatePresence initial={false}>
+        {s?.prev_gate && s.departure.gate && s.prev_gate !== s.departure.gate && <GateChangeBanner from={s.prev_gate} to={s.departure.gate} />}
+      </AnimatePresence>
+
+      {s && (
+        <div className="flex gap-2">
+          <TimeCompare label="출발" scheduled={scheduledDep} estimated={s.departure.actual || s.departure.estimated ? dep : null} />
+          <TimeCompare
+            label="도착"
+            scheduled={new Date(flight.arrival_time)}
+            estimated={s.arrival.actual || s.arrival.estimated ? new Date((s.arrival.actual || s.arrival.estimated) as string) : null}
+          />
+          {s.arrival.baggage && (
+            <div className="rounded-2xl bg-fill px-3.5 py-3">
+              <p className="flex items-center gap-1 text-2xs font-semibold text-ink-muted">
+                <Suitcase className="h-3 w-3" />
+                수하물
+              </p>
+              <p className="tabular mt-0.5 text-lg font-extrabold">{s.arrival.baggage}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showTimeline && <BoardingTimeline departure={dep} now={now} />}
     </div>
   );
 }
