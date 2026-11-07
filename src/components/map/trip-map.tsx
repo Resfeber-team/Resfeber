@@ -112,7 +112,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   const [adding, setAdding] = useState(false);
   const [preset, setPreset] = useState<AddPlacePreset | null>(null);
   const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<{ places: FoundPlace[]; label: string } | null>(null);
+  const [results, setResults] = useState<{ places: FoundPlace[]; label: string; origin: { lat: number; lng: number } | null } | null>(null);
   const [activeResult, setActiveResult] = useState(0);
   const [directions, setDirections] = useState<DirectionsTarget | null>(null);
 
@@ -155,6 +155,11 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
   const center = trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : DEFAULT_CENTER;
   const compact = zoom < 13 && visible.length > 6;
   const inDirections = Boolean(directions);
+
+  const centerNow = () => {
+    const c = map?.getCenter();
+    return c ? { lat: c.lat(), lng: c.lng() } : null;
+  };
 
   const savePlace = (p: FoundPlace) => {
     const existing = markers.find((m) => m.place_id === p.id);
@@ -289,6 +294,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
         {results && !inDirections && (
           <PlaceResults
             key="results"
+            origin={results.origin}
             places={results.places}
             label={results.label}
             active={activeResult}
@@ -306,12 +312,12 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed }: { extens
         onPick={(p) => {
           setSelectedId(null);
           setActiveResult(0);
-          setResults({ places: [p], label: p.name });
+          setResults({ places: [p], label: p.name, origin: centerNow() });
         }}
         onResults={(places, label) => {
           setSelectedId(null);
           setActiveResult(0);
-          setResults({ places, label });
+          setResults({ places, label, origin: centerNow() });
           if (places.length > 1 && map) {
             const b = new google.maps.LatLngBounds();
             places.forEach((p) => b.extend(p));

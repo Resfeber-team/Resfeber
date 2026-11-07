@@ -15,10 +15,12 @@ export default function TripTemplate({ children }: { children: React.ReactNode }
   const depth = pathname.split("/").length;
   const lastDepth = lastPath.split("/").length;
 
+  // 서버에서는 모듈 상태를 쓰지 않는다 (요청 간 공유 + 하이드레이션 불일치 방지)
+  const isClient = typeof window !== "undefined";
   let x = 0;
-  if (lastPath && index >= 0 && lastIndex >= 0 && index !== lastIndex) x = index > lastIndex ? 24 : -24;
-  else if (lastPath && depth !== lastDepth) x = depth > lastDepth ? 32 : -32;
-  if (pathname !== lastPath) {
+  if (isClient && lastPath && index >= 0 && lastIndex >= 0 && index !== lastIndex) x = index > lastIndex ? 24 : -24;
+  else if (isClient && lastPath && depth !== lastDepth) x = depth > lastDepth ? 32 : -32;
+  if (isClient && pathname !== lastPath) {
     lastPath = pathname;
     lastIndex = index;
   }

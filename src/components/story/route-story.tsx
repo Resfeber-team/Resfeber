@@ -181,6 +181,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
   const knobRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLSpanElement>(null);
   const totalRef = useRef<HTMLSpanElement>(null);
+  const percentRef = useRef<HTMLSpanElement>(null);
 
   const state = useRef({
     leg: 0,
@@ -282,6 +283,7 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
           if (totalRef.current) {
             const done = track.slice(0, s.leg).reduce((x, l) => x + l.dist, 0) + along;
             totalRef.current.textContent = (done / 1000).toFixed(1);
+            if (percentRef.current) percentRef.current.textContent = `${Math.round((done / Math.max(1, track.reduce((x, l) => x + l.dist, 0))) * 100)}%`;
           }
 
           if (raw >= 1) {
@@ -531,7 +533,8 @@ export function RouteStory({ initialScope }: { initialScope: string | null }) {
         {(phase === "moving" || phase === "dwell" || phase === "intro") && (
           <div className="mt-3 flex items-center justify-between">
             <p className="text-[12px] font-semibold text-white/45 tabular">
-              {track ? `${((doneDist / Math.max(1, totalDist)) * 100).toFixed(0)}% · ${legIndex + 1}/${track.length} 구간` : ""}
+              <span ref={percentRef}>{track ? `${Math.round((doneDist / Math.max(1, totalDist)) * 100)}%` : ""}</span>
+              {track ? ` · ${legIndex + 1}/${track.length} 구간` : ""}
             </p>
             <div className="flex items-center gap-2">
               <button
