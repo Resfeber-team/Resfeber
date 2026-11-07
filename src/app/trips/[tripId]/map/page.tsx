@@ -15,7 +15,7 @@ import { pollForMarkerUrl } from "@/components/polls/poll-links";
 import { useTrip } from "@/components/trip/trip-provider";
 import { LegToMarkerButton } from "@/components/transport/leg-to-marker";
 import { useOnline } from "@/hooks/use-online";
-import { WeatherBadge } from "@/components/weather/weather-widget";
+import { WeatherChip } from "@/components/weather/weather-chip";
 
 type NearbyTarget = { center: { lat: number; lng: number }; name?: string } | null;
 
@@ -28,7 +28,7 @@ function MapScreen() {
     <>
       <TripMap
         extensions={{
-          topRight: <WeatherBadge />,
+          topRight: <WeatherChip />,
           overlay: <LocationOverlay />,
           floating: (
             <>
