@@ -1,3 +1,4 @@
+export const FARE_MODEL_VERSION="2026-11-08-floors";
 export type Fare={amount:number|null;currency:string;source:"api"|"estimate"|"unknown"|"free";min?:number;max?:number;basis?:string;sourceURL?:string};
 export type FareContext={lat?:number;lng?:number;line?:string|null};
 export function currencyAt(point:{lat:number;lng:number},fallback="USD") {
@@ -32,7 +33,8 @@ export function estimateStepFare(mode:string,meters:number,currency:string,vehic
  }
  if(amount==null||!Number.isFinite(amount)||amount<=0)return unknown;
  const unit=currency==="KRW"?100:currency==="JPY"?10:1;amount=Math.ceil(amount/unit)*unit;
- return {amount,currency,source:"estimate",min:Math.max(unit,Math.floor(amount*.8/unit)*unit),max:Math.ceil(amount*1.3/unit)*unit,basis,sourceURL};
+ const minimum=currency==="JPY"?(mode==="DRIVE"?500:bus?(tokyo&&km<=15?210:230):180):currency==="KRW"?(mode==="DRIVE"?4800:bus?1500:1550):currency==="TWD"?(mode==="DRIVE"?85:bus?15:20):mode==="DRIVE"?35:bus?15:20;
+ return {amount,currency,source:"estimate",min:Math.max(minimum,Math.floor(amount*.8/unit)*unit),max:Math.ceil(amount*1.3/unit)*unit,basis,sourceURL};
 }
 export function sumFares(fares:Fare[],currency:string):Fare{
  if(!fares.length||fares.some(f=>f.amount==null||f.currency!==currency))return {amount:null,currency,source:"unknown"};

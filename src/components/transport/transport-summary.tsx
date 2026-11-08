@@ -1,4 +1,5 @@
 "use client";
+import {FARE_MODEL_VERSION} from "@/lib/transport-fares";
 import {templateSummary} from "@/lib/transport-summary";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useCallback,useEffect,useRef,useState } from "react";
@@ -28,7 +29,7 @@ export function TransportSummaryCard({ date, items }: {
     const stored = summaries.find((s) => s.date === date) ?? null;
     const [modeOverride,setModeOverride]=useState<TravelMode|null>(null);
     const mode=modeOverride??stored?.route_json?.preferredMode??"transit";
-    const summary = (stored?.route_json?.pricingVersion??0)>=3 && stored?.route_json?.preferredMode===mode ? stored : null;
+    const summary = (stored?.route_json?.pricingVersion??0)>=3 && stored?.route_json?.fareModel===FARE_MODEL_VERSION && stored?.route_json?.preferredMode===mode ? stored : null;
     const linked = items.filter((i) => i.marker_id).length;
     const tagged = markers.filter((m) => m.date_tag === date).length;
     const canCompute = linked >= 2 || tagged >= 2;
@@ -55,7 +56,7 @@ export function TransportSummaryCard({ date, items }: {
             setLoading(false);
         }
     },[trip.id,date,mode,setData,translateUI]);
-    useEffect(()=>{if(!stored||((stored.route_json?.pricingVersion??0)>=3&&stored?.route_json?.preferredMode===mode)||!canCompute)return;const key=`${stored.id}:${mode}`;if(autoAttempt.current===key)return;autoAttempt.current=key;void compute(false);},[stored,canCompute,mode,compute]);
+    useEffect(()=>{if(!stored||((stored.route_json?.pricingVersion??0)>=3&&stored.route_json?.fareModel===FARE_MODEL_VERSION&&stored?.route_json?.preferredMode===mode)||!canCompute)return;const key=`${stored.id}:${mode}`;if(autoAttempt.current===key)return;autoAttempt.current=key;void compute(false);},[stored,canCompute,mode,compute]);
     return (<>
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border/60">
         <div className="flex items-center gap-3">

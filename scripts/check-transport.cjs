@@ -7,7 +7,7 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  assert.equal(estimateStepFare('TRANSIT',6000,'JPY','SUBWAY',{lat:35.68,lng:139.76}).amount,180);
  assert.equal(estimateStepFare('TRANSIT',10000,'JPY','SUBWAY',{lat:35.68,lng:139.76}).amount,210);
  assert.equal(estimateStepFare('TRANSIT',4000,'JPY','BUS',{lat:35.68,lng:139.76}).amount,210);
- assert.equal(estimateStepFare('DRIVE',1000,'JPY').amount,500);
+ assert.equal(estimateStepFare('DRIVE',1000,'JPY').amount,500);assert.equal(estimateStepFare('DRIVE',1000,'JPY').min,500);assert.equal(estimateStepFare('TRANSIT',4000,'JPY','BUS',{lat:35.68,lng:139.76}).min,210);
  assert.equal(estimateStepFare('DRIVE',1211,'JPY').amount,600);
  const {mapConcurrent}=load('src/lib/concurrency.ts');let active=0,peak=0;
  const values=await mapConcurrent([1,2,3,4,5,6,7],3,async n=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,3));active--;return n*2;});

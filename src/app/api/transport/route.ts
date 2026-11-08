@@ -1,6 +1,6 @@
 import {mapConcurrent} from "@/lib/concurrency";
 import {takeBudget} from "@/lib/server/directions";
-import {currencyAt} from "@/lib/transport-fares";
+import {currencyAt,FARE_MODEL_VERSION} from "@/lib/transport-fares";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { computeLeg } from "@/lib/server/routes";
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   if(stops.length<2)return NextResponse.json({error:"장소를 2곳 이상 연결해 주세요."},{status:400});
   if(stops.length>25)return NextResponse.json({error:"하루에 최대 25개 장소까지 계산할 수 있어요."},{status:400});
   const currency=currencyAt({lat:trip.dest_lat??stops[0].marker.lat,lng:trip.dest_lng??stops[0].marker.lng},trip.currency);
-  const signature=JSON.stringify(["fare-v3",mode,currency,stops.map(s=>[s.marker.id,s.marker.name,s.marker.lat,s.marker.lng,s.time])]);
+  const signature=JSON.stringify([FARE_MODEL_VERSION,mode,currency,stops.map(s=>[s.marker.id,s.marker.name,s.marker.lat,s.marker.lng,s.time])]);
   const previous=cached?.route_json as TransportRoute|null;
   // Repeated automatic refreshes must not create a new version of an unchanged calculation.
   if(!force&&cached&&previous?.signature===signature&&previous.preferredMode===mode&&(previous.pricingVersion??0)>=3&&Date.now()-new Date(cached.created_at).getTime()<15*60_000)return NextResponse.json({summary:cached});
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
   const fallback = templateSummary(legs, total, currency, passes);
   const summary = unknownFares ? "일부 구간의 요금을 확인하지 못했어요. 구간별 요금을 확인해 주세요." : fallback;
 
-  const route: TransportRoute = { pricingVersion:3,signature,preferredMode:mode,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
+  const route: TransportRoute = { pricingVersion:3,fareModel:FARE_MODEL_VERSION,signature,preferredMode:mode,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
 
   const { data: saved, error } = await supabase
     .from("transport_summaries")

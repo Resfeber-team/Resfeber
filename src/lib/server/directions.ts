@@ -1,6 +1,6 @@
 import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
-import { currencyAt, estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
+import { FARE_MODEL_VERSION, currencyAt, estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
 
 export type DirectionsMode = "TRANSIT" | "WALK" | "DRIVE";
 type LatLng = { lat: number; lng: number };
@@ -118,7 +118,7 @@ export function takeBudget(userId: string, cost: number) {
 function cacheKey(from: LatLng, to: LatLng, mode: DirectionsMode, departure?: string) {
   const r = (n: number) => n.toFixed(5);
   const slot = mode === "TRANSIT" && departure ? Math.floor(new Date(departure).getTime() / (15 * 60e3)) : 0;
-  return `${getServerLanguage()}:${r(from.lat)},${r(from.lng)}>${r(to.lat)},${r(to.lng)}:${mode}:${slot}`;
+  return `${FARE_MODEL_VERSION}:${getServerLanguage()}:${r(from.lat)},${r(from.lng)}>${r(to.lat)},${r(to.lng)}:${mode}:${slot}`;
 }
 
 export async function computeDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure?: string): Promise<DirectionsRoute | null> {
