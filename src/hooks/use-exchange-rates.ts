@@ -53,7 +53,7 @@ export function useExchangeRates() {
   }, []);
 
   const convert = useCallback(
-    (amount: number, from: string, to = "KRW") => (data ? convertWith(data.rates, amount, from, to) : NaN),
+    (amount: number, from: string, to = "KRW") => (from === to ? amount : data ? convertWith(data.rates, amount, from, to) : NaN),
     [data]
   );
 

@@ -1,24 +1,26 @@
+import { LanguageProvider } from "@/components/i18n/language-provider";
+import { getServerLanguage, translateServer } from "@/lib/i18n/server";
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
+  weight: "400 800",
   variable: "--font-jakarta",
   display: "swap",
 });
 
-export const metadata: Metadata = {
+export function generateMetadata():Metadata { return {
   title: { default: "Resfeber", template: "%s · Resfeber" },
-  description: "친구와 함께 만드는 여행 지도",
+  description: translateServer("친구와 함께 만드는 여행 지도"),
   applicationName: "Resfeber",
   appleWebApp: { capable: true, title: "Resfeber", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { apple: "/icons/apple-touch-icon.png" },
-};
+}; }
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -30,10 +32,11 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const language = getServerLanguage();
   return (
-    <html lang="ko" className={jakarta.variable}>
+    <html lang={language} className={jakarta.variable}>
       <body className="min-h-dvh font-sans">
-        {children}
+        <LanguageProvider initialLanguage={language}>{children}</LanguageProvider>
         <Toaster position="top-center" offset="calc(env(safe-area-inset-top) + 12px)" toastOptions={{ className: "!rounded-2xl !shadow-float !font-sans" }} />
       </body>
     </html>

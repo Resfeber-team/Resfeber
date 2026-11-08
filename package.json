@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "check:locales": "node scripts/check-locales.cjs",
+    "test:travel-tools": "node scripts/check-travel-tools.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

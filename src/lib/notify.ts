@@ -1,3 +1,4 @@
+import { translateClient } from "@/lib/i18n/client";
 export type NotifyPrefs = { departure: boolean; checkin: boolean; weather: boolean };
 export const DEFAULT_NOTIFY_PREFS: NotifyPrefs = { departure: true, checkin: true, weather: true };
 
@@ -32,7 +33,8 @@ export async function notifyOnce(id: string, title: string, body: string, url?: 
   } catch {
     return;
   }
-  const options: NotificationOptions = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: id, data: { url } };
+  title = translateClient(title);
+  const options: NotificationOptions = { body: translateClient(body), icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: id, data: { url } };
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) await reg.showNotification(title, options);
   else new Notification(title, options);

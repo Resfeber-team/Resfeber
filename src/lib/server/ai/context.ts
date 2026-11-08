@@ -14,6 +14,8 @@ export type TripData = {
   schedule: ScheduleItem[];
   flights: Flight[];
   expenses: Expense[];
+  budget?: { amount:number; currency:string } | null;
+  contributions?: { payer_name:string; amount:number; currency:string; paid_at:string }[];
   checklists: Checklist[];
   photos: Pick<MarkerPhoto, "marker_id" | "caption" | "taken_at" | "created_at">[];
 };
@@ -24,7 +26,7 @@ type Part = "markers" | "schedule" | "flights" | "expenses" | "checklists" | "ph
 export async function loadTripData(supabase: Supabase, tripId: string, parts: Part[]): Promise<TripData | null> {
   const want = new Set(parts);
   const empty = Promise.resolve({ data: [] as never[], error: null });
-  const [trip, markers, schedule, flights, expenses, checklists, photos] = await Promise.all([
+  const [trip, markers, schedule, flights, expenses, checklists, photos, budget, contributions] = await Promise.all([
     supabase.from("trips").select("*").eq("id", tripId).maybeSingle(),
     want.has("markers") ? supabase.from("markers").select("*").eq("trip_id", tripId).order("order_index").order("created_at") : empty,
     want.has("schedule") ? supabase.from("schedule_items").select("*").eq("trip_id", tripId).order("date").order("order_index") : empty,
@@ -34,11 +36,15 @@ export async function loadTripData(supabase: Supabase, tripId: string, parts: Pa
     want.has("photos")
       ? supabase.from("marker_photos").select("marker_id, caption, taken_at, created_at").eq("trip_id", tripId).order("created_at").limit(300)
       : empty,
+    want.has("expenses") ? supabase.from("trip_budgets").select("amount,currency").eq("trip_id",tripId).maybeSingle() : Promise.resolve({data:null,error:null}),
+    want.has("expenses") ? supabase.from("budget_contributions").select("payer_name,amount,currency,paid_at").eq("trip_id",tripId).order("paid_at",{ascending:false}).limit(100) : empty,
   ]);
-  if ([trip, markers, schedule, flights, expenses, checklists, photos].some((r) => r.error)) throw new Error("여행 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+  if ([trip, markers, schedule, flights, expenses, checklists, photos, budget, contributions].some((r) => r.error)) throw new Error("여행 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
   if (!trip.data) return null;
   return {
     trip: trip.data as Trip,
+    budget: budget.data as TripData["budget"],
+    contributions: (contributions.data ?? []) as TripData["contributions"],
     markers: (markers.data ?? []) as Marker[],
     schedule: (schedule.data ?? []) as ScheduleItem[],
     flights: (flights.data ?? []) as Flight[],
@@ -140,7 +146,7 @@ export function expenseSummary(expenses: Expense[]) {
         .join(", ")}`,
     );
   }
-  lines.push("여행 예산은 앱에 따로 저장돼 있지 않아요.");
+
   return lines.join("\n");
 }
 
@@ -192,6 +198,8 @@ export function tripContext(data: TripData, forecast: DailyWeather[], today: str
 
   lines.push(`\n# 경비`);
   lines.push(expenseSummary(data.expenses));
+  lines.push(data.budget ? `공동 예산 목표: ${formatMoney(Number(data.budget.amount),data.budget.currency)}` : "공동 예산 목표 미등록");
+  lines.push("공동 예산 납입 내역 (지출과 별도, 최근 100건): " + (data.contributions ?? []).map(c=>`${c.payer_name}: ${formatMoney(Number(c.amount),c.currency)} (${c.paid_at})`).join(", "));
 
   if (checklists.length) {
     lines.push(`\n# 체크리스트`);

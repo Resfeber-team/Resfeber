@@ -1,4 +1,5 @@
 import { CircleDollarSign, ForkKnife, ShoppingBag, Ticket, TrainFront } from "@/components/icons";
+import { parsePaymentLink } from "@/lib/payment-links";
 import type { Expense, Settlement } from "@/types/db";
 
 export type Transfer = { from: string; to: string; amount: number };
@@ -126,6 +127,5 @@ export function tossLink(tossId: string | null | undefined, amount: number) {
 
 export function kakaoPayLink(code: string | null | undefined) {
   if (!code) return null;
-  const trimmed = code.trim();
-  return trimmed.startsWith("http") ? trimmed : `https://qr.kakaopay.com/${encodeURIComponent(trimmed)}`;
+  try { const parsed = parsePaymentLink("kakao", code); return parsed?.startsWith("https://") ? parsed : parsed ? `https://qr.kakaopay.com/${encodeURIComponent(parsed)}` : null; } catch { return null; }
 }

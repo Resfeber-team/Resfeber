@@ -1,4 +1,5 @@
 import "server-only";
+import { responseLanguage } from "@/lib/i18n/server";
 import Anthropic from "@anthropic-ai/sdk";
 
 /**
@@ -63,7 +64,7 @@ export async function generateJson<T>(opts: {
     {
       model: opts.fast ? models.fast : models.smart,
       max_tokens: opts.maxTokens ?? 4000,
-      system: opts.system,
+      system: `${opts.system}\n\n${responseLanguage()}`,
       messages: [{ role: "user", content: opts.content }],
       output_config: { format: { type: "json_schema", schema: opts.schema } },
     },

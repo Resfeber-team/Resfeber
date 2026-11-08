@@ -1,4 +1,6 @@
+import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
+import { estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
 
 export type DirectionsMode = "TRANSIT" | "WALK" | "DRIVE";
 type LatLng = { lat: number; lng: number };
@@ -20,6 +22,7 @@ export type TransitInfo = {
 };
 
 export type DirectionsStep = {
+  fare?: Fare;
   mode: "WALK" | "TRANSIT" | "DRIVE";
   durationSec: number;
   distanceM: number;
@@ -29,6 +32,7 @@ export type DirectionsStep = {
 };
 
 export type DirectionsRoute = {
+  fareEstimate?: Fare;
   mode: DirectionsMode;
   durationSec: number;
   distanceM: number;
@@ -113,7 +117,7 @@ export function takeBudget(userId: string, cost: number) {
 function cacheKey(from: LatLng, to: LatLng, mode: DirectionsMode, departure?: string) {
   const r = (n: number) => n.toFixed(5);
   const slot = mode === "TRANSIT" && departure ? Math.floor(new Date(departure).getTime() / (15 * 60e3)) : 0;
-  return `${r(from.lat)},${r(from.lng)}>${r(to.lat)},${r(to.lng)}:${mode}:${slot}`;
+  return `${getServerLanguage()}:${r(from.lat)},${r(from.lng)}>${r(to.lat)},${r(to.lng)}:${mode}:${slot}`;
 }
 
 export async function computeDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure?: string): Promise<DirectionsRoute | null> {
@@ -133,7 +137,7 @@ async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode,
     origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
     destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
     travelMode: mode,
-    languageCode: "ko",
+    languageCode: getServerLanguage(),
     units: "METRIC",
     polylineQuality: "HIGH_QUALITY",
   };
@@ -201,7 +205,11 @@ async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode,
   const lastAlight = transitSteps[transitSteps.length - 1]?.transit?.arrivalTime ?? null;
   const afterSec = lastTransitIdx >= 0 ? steps.slice(lastTransitIdx + 1).reduce((x, s) => x + s.durationSec, 0) : 0;
   const arrival = lastAlight ? new Date(new Date(lastAlight).getTime() + afterSec * 1000).toISOString() : null;
+  const currency = fare?.currencyCode ?? (to.lat >= 33 && to.lat <= 39 && to.lng >= 124 && to.lng <= 132 ? "KRW" : to.lat >= 21 && to.lat <= 26 && to.lng >= 119 && to.lng <= 123 ? "TWD" : to.lat >= 24 && to.lat <= 46 && to.lng >= 122 && to.lng <= 146 ? "JPY" : "USD");
+  for (const step of steps) step.fare = estimateStepFare(step.mode, step.distanceM, currency, step.transit?.vehicle);
+  const estimate = mode === "DRIVE" ? estimateStepFare("DRIVE",raw.distanceMeters??0,currency) : sumFares(steps.map(s=>s.fare!),currency);
   const value: DirectionsRoute = {
+    fareEstimate: fare ? {amount:Number(fare.units??0)+(fare.nanos??0)/1e9,currency:fare.currencyCode,source:"api"} : estimate,
     mode,
     durationSec: sec(raw.duration),
     distanceM: raw.distanceMeters ?? 0,

@@ -1,5 +1,5 @@
 "use client";
-
+import { useTranslation } from "@/components/i18n/language-provider";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,73 +15,54 @@ import { OpenStatusBadge } from "@/components/schedule/open-status-badge";
 import { TransportSummaryCard } from "@/components/transport/transport-summary";
 import { DayWeatherMini, ItemWeatherHint, ScheduleWeather } from "@/components/weather/day-weather";
 import type { Marker } from "@/types/db";
-
 function useBaseSlots(): ScheduleSlots {
-  const router = useRouter();
-  const { trip } = useTrip();
-  return {
-    header: (date) => <ScheduleWeather date={date} />,
-    dayExtra: (date) => <DayWeatherMini date={date} />,
-    itemAside: (item, date) => <ItemWeatherHint item={item} date={date} />,
-    footer: (date, items) => <TransportSummaryCard date={date} items={items} />,
-    timelineActions: (date, items) => (
-      <div className="flex flex-wrap gap-2">
-        <AutoPlanButton date={date} />
-        {items.filter((i) => i.marker_id).length > 1 ? (
-          <Link
-            href={`/trips/${trip.id}/story?date=${date}`}
-            className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-night pl-1 pr-3 text-[13px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(7,11,24,0.6)]"
-          >
+    const translateUI=useTranslation();
+    const router = useRouter();
+    const { trip } = useTrip();
+    return {
+        header: (date) => <ScheduleWeather date={date}/>,
+        dayExtra: (date) => <DayWeatherMini date={date}/>,
+        itemAside: (item, date) => <ItemWeatherHint item={item} date={date}/>,
+        footer: (date, items) => <TransportSummaryCard date={date} items={items}/>,
+        timelineActions: (date, items) => (<div className="flex flex-wrap gap-2">
+        <AutoPlanButton date={date}/>
+        {items.filter((i) => i.marker_id).length > 1 ? (<Link href={`/trips/${trip.id}/story?date=${date}`} className="press inline-flex h-9 items-center gap-1.5 rounded-full bg-night pl-1 pr-3 text-[13px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(7,11,24,0.6)]">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand">
-              <Play className="h-3 w-3" />
+              <Play className="h-3 w-3"/>
             </span>
-            루트 재생
-          </Link>
-        ) : null}
-      </div>
-    ),
-    createPoll: (item) => router.push(pollForMealUrl(trip.id, item)),
-  };
+            {translateUI("루트 재생")}
+          </Link>) : null}
+      </div>),
+        createPoll: (item) => router.push(pollForMealUrl(trip.id, item)),
+    };
 }
-
 function ScheduleWithMaps() {
-  const baseSlots = useBaseSlots();
-  const [preset, setPreset] = useState<AddPlacePreset | null>(null);
-  const [open, setOpen] = useState(false);
-  const callback = useRef<((m: Marker) => void) | null>(null);
-
-  const slots: ScheduleSlots = {
-    ...baseSlots,
-    itemBadge: (item, marker, date) => <OpenStatusBadge item={item} marker={marker} date={date} />,
-    addPlace: ({ category, date, onCreated }) => {
-      callback.current = onCreated;
-      setPreset({ category, dateTag: date });
-      setOpen(true);
-    },
-  };
-
-  return (
-    <>
-      <ScheduleView slots={slots} />
-      <AddPlaceSheet open={open} onOpenChange={setOpen} preset={preset} onCreated={(m) => callback.current?.(m)} />
-    </>
-  );
+    const baseSlots = useBaseSlots();
+    const [preset, setPreset] = useState<AddPlacePreset | null>(null);
+    const [open, setOpen] = useState(false);
+    const callback = useRef<((m: Marker) => void) | null>(null);
+    const slots: ScheduleSlots = {
+        ...baseSlots,
+        itemBadge: (item, marker, date) => <OpenStatusBadge item={item} marker={marker} date={date}/>,
+        addPlace: ({ category, date, onCreated }) => {
+            callback.current = onCreated;
+            setPreset({ category, dateTag: date });
+            setOpen(true);
+        },
+    };
+    return (<>
+      <ScheduleView slots={slots}/>
+      <AddPlaceSheet open={open} onOpenChange={setOpen} preset={preset} onCreated={(m) => callback.current?.(m)}/>
+    </>);
 }
-
 function ScheduleWithoutMaps() {
-  return <ScheduleView slots={useBaseSlots()} />;
+    return <ScheduleView slots={useBaseSlots()}/>;
 }
-
 export default function SchedulePage() {
-  return (
-    <TabPage>
-      {hasMapsKey ? (
-        <MapsProvider>
+    const translateUI = useTranslation();
+    return (<TabPage>
+      {translateUI(hasMapsKey ? (<MapsProvider>
           <ScheduleWithMaps />
-        </MapsProvider>
-      ) : (
-        <ScheduleWithoutMaps />
-      )}
-    </TabPage>
-  );
+        </MapsProvider>) : (<ScheduleWithoutMaps />))}
+    </TabPage>);
 }

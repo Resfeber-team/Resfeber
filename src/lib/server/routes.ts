@@ -1,3 +1,4 @@
+import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
 import type { TransportLeg, TravelMode } from "@/types/db";
 
@@ -20,7 +21,7 @@ async function computeRoute(from: LatLng, to: LatLng, mode: "TRANSIT" | "WALK" |
     origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
     destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
     travelMode: mode,
-    languageCode: "ko",
+    languageCode: getServerLanguage(),
     units: "METRIC",
   };
   if (mode === "TRANSIT") body.departureTime = departure.toISOString();

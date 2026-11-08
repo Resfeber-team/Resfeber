@@ -1,3 +1,4 @@
+import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
 import { guessCategory } from "@/lib/place-category";
 import type { MarkerCategory } from "@/types/db";
@@ -41,10 +42,11 @@ const FIELDS = [
 
 export const placesConfigured = () => Boolean(process.env.GOOGLE_MAPS_SERVER_KEY);
 
-/** Google Places Text Search (New). 키가 없거나 실패하면 빈 배열 */
+/** 검색 결과 없음과 서비스 실패를 구분한다. */
 export async function searchPlaces(query: string, near?: { lat: number; lng: number } | null, limit = 5, signal?: AbortSignal): Promise<FoundPlace[]> {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
-  if (!key || !query.trim()) return [];
+  if (!key) throw new Error("장소 검색 설정을 확인해야 해요. 잠시 후 다시 시도해 주세요.");
+  if (!query.trim()) return [];
   try {
     const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
@@ -55,8 +57,8 @@ export async function searchPlaces(query: string, near?: { lat: number; lng: num
       },
       body: JSON.stringify({
         textQuery: query.slice(0, 120),
-        languageCode: "ko",
-        maxResultCount: Math.min(Math.max(limit, 1), 10),
+        languageCode: getServerLanguage(),
+        pageSize: Math.min(Math.max(limit, 1), 10),
         ...(near
           ? {
               locationBias: {
@@ -71,7 +73,7 @@ export async function searchPlaces(query: string, near?: { lat: number; lng: num
       signal,
       cache: "no-store",
     });
-    if (!res.ok) return [];
+    if (!res.ok) { console.warn("Place search unavailable", {status:res.status}); throw new Error("장소 검색 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."); }
     const body = (await res.json()) as { places?: RawPlace[] };
     return (body.places ?? [])
       .filter((p) => p.location && p.displayName?.text)
@@ -87,7 +89,8 @@ export async function searchPlaces(query: string, near?: { lat: number; lng: num
         kind: p.primaryTypeDisplayName?.text ?? null,
         openNow: p.currentOpeningHours?.openNow ?? null,
       }));
-  } catch {
-    return [];
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error("장소 검색 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
   }
 }

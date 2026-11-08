@@ -58,14 +58,14 @@ export function useWeather(lat: number | null, lng: number | null) {
   const [data, setData] = useState<WeatherResponse | null>(() => (lat != null && lng != null ? store.get(keyOf(lat, lng))?.data ?? null : null));
 
   useEffect(() => {
-    if (lat == null || lng == null) return;
+    if (lat == null || lng == null) { setData(null); return; }
     const e = entry(keyOf(lat, lng));
     const sync = () => setData(e.data);
     sync();
     e.listeners.add(sync);
     ensure(lat, lng);
     const refresh = () => document.visibilityState === "visible" && ensure(lat, lng);
-    const timer = window.setInterval(refresh, 5 * 60 * 1000);
+    const timer = window.setInterval(refresh, RETRY_MS);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       e.listeners.delete(sync);
@@ -75,4 +75,9 @@ export function useWeather(lat: number | null, lng: number | null) {
   }, [lat, lng]);
 
   return data;
+}
+
+export function refreshWeather(lat: number | null, lng: number | null) {
+  if (lat == null || lng == null) return;
+  const e = entry(keyOf(lat,lng)); e.at=0; ensure(lat,lng);
 }
