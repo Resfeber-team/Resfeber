@@ -5,6 +5,7 @@ import { useCallback,useEffect,useRef,useState } from "react";
 import { format } from "date-fns";
 import { Loader2, RefreshCw, Sparkles, Ticket, TrainFront } from "@/components/icons";
 import { toast } from "sonner";
+import {Select} from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Money } from "@/components/money";
@@ -13,7 +14,7 @@ import { LegRow } from "@/components/transport/leg-row";
 import { useTransportSummaries } from "@/hooks/use-trip-data";
 import { formatMoney } from "@/lib/constants";
 import { formatDate } from "@/lib/date";
-import type { ScheduleItem, TransportSummary } from "@/types/db";
+import type { ScheduleItem, TransportSummary, TravelMode } from "@/types/db";
 function narrative(summary:TransportSummary,t:(value:string)=>string){const route=summary.route_json;return !route?"":route.unknownFares?t("일부 구간의 요금을 확인하지 못했어요. 구간별 요금을 확인해 주세요."):templateSummary(route.legs,summary.total_cost??0,summary.currency,route.passes,t);}
 export function TransportSummaryCard({ date, items }: {
     date: string;
@@ -25,7 +26,9 @@ export function TransportSummaryCard({ date, items }: {
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
     const stored = summaries.find((s) => s.date === date) ?? null;
-    const summary = stored?.route_json?.pricingVersion===3 ? stored : null;
+    const [modeOverride,setModeOverride]=useState<TravelMode|null>(null);
+    const mode=modeOverride??stored?.route_json?.preferredMode??"transit";
+    const summary = stored?.route_json?.pricingVersion===4 && stored.route_json.preferredMode===mode ? stored : null;
     const linked = items.filter((i) => i.marker_id).length;
     const tagged = markers.filter((m) => m.date_tag === date).length;
     const canCompute = linked >= 2 || tagged >= 2;
@@ -36,7 +39,7 @@ export function TransportSummaryCard({ date, items }: {
             const res = await fetch("/api/transport", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ tripId: trip.id, date }),
+                body: JSON.stringify({ tripId: trip.id, date,mode }),
             });
             const data = await res.json();
             if (!res.ok)
@@ -51,8 +54,8 @@ export function TransportSummaryCard({ date, items }: {
         finally {
             setLoading(false);
         }
-    },[trip.id,date,setData,translateUI]);
-    useEffect(()=>{if(!stored||stored.route_json?.pricingVersion===3||!canCompute)return;const key=`${stored.id}:${stored.created_at}`;if(autoAttempt.current===key)return;autoAttempt.current=key;void compute(false);},[stored,canCompute,compute]);
+    },[trip.id,date,mode,setData,translateUI]);
+    useEffect(()=>{if(!stored||(stored.route_json?.pricingVersion===4&&stored.route_json.preferredMode===mode)||!canCompute)return;const key=`${stored.id}:${stored.created_at}:${mode}`;if(autoAttempt.current===key)return;autoAttempt.current=key;void compute(false);},[stored,canCompute,mode,compute]);
     return (<>
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border/60">
         <div className="flex items-center gap-3">
@@ -66,6 +69,7 @@ export function TransportSummaryCard({ date, items }: {
           {translateUI(summary && (<Button variant="soft" size="sm" onClick={() => setOpen(true)}>{translateUI("상세 보기")}</Button>))}
         </div>
         {translateUI(summary?.route_json?.summary && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{narrative(summary,translateUI)}</p>)}
+        <label className="mt-3 flex items-center justify-between gap-3 text-xs font-medium text-ink-muted">{translateUI("계산할 이동 수단")}<Select aria-label={translateUI("교통비 계산 수단")} className="h-10 w-40 text-sm" value={mode} onChange={e=>setModeOverride(e.target.value as TravelMode)} disabled={loading}><option value="transit">{translateUI("대중교통 위주")}</option><option value="taxi">{translateUI("택시")}</option><option value="walk">{translateUI("도보")}</option></Select></label>
         <Button variant={summary ? "ghost" : "secondary"} size="sm" className="mt-3 w-full" onClick={()=>compute()} disabled={!canCompute || loading}>
           {translateUI(loading ? <Loader2 className="animate-spin"/> : summary ? <RefreshCw /> : <Sparkles />)}
           {translateUI(loading ? "경로 계산 중…" : summary ? "다시 계산" : "교통비 계산하기")}

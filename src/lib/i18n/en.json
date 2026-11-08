@@ -1443,5 +1443,9 @@
   "승차 구간별 요금": "Fare by Boarding Section",
   "요금 기준": "Fare Basis",
   "일부 요금 확인 필요": "Some fares require confirmation",
-  "날씨": "Weather"
+  "날씨": "Weather",
+  "지출을 기록하면 분석을 보여드려요.": "Add expenses to see your spending analysis.",
+  "계산할 이동 수단": "Transportation to calculate",
+  "교통비 계산 수단": "Transportation cost calculation method",
+  "대중교통 위주": "Public transportation priority"
 }

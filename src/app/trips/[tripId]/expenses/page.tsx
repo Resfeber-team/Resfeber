@@ -161,11 +161,12 @@ export default function ExpensesPage() {
           <Card className="p-5">
             <p className="text-xs font-medium text-ink-muted">{translateUI("여행 총지출")}</p>
             <p className="mt-1 text-[32px] font-bold tracking-tight tabular">{money(stats.totalKrw)}</p>
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4"><div><p className="text-xs text-ink-muted">{translateUI(balance>0?"내가 받을 돈":balance<0?"내가 보낼 돈":"남은 정산")}</p><p className="mt-1 text-lg font-semibold tabular">{money(Math.abs(balance))}</p></div><Button onClick={()=>setSettleOpen(true)}>{translateUI(balance<0?"송금하기":balance>0?"정산 확인":"정산 내역")}</Button></div>
+            {(expenses.length>0||settlements.length>0)&&<div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4"><div><p className="text-xs text-ink-muted">{translateUI(balance>0?"내가 받을 돈":balance<0?"내가 보낼 돈":"남은 정산")}</p><p className="mt-1 text-lg font-semibold tabular">{money(Math.abs(balance))}</p></div><Button onClick={()=>setSettleOpen(true)}>{translateUI(balance<0?"송금하기":balance>0?"정산 확인":"정산 내역")}</Button></div>}
           </Card>
           <Segmented className="mt-4" value={view} onChange={setView} options={[{value:"expenses",label:translateUI("지출 내역")},{value:"fund",label:translateUI("공동 예산")},{value:"insights",label:translateUI("지출 분석")}]} />
           {view==="fund"&&<div className="mt-4"><SharedBudget/></div>}
           {view==="insights"&&<>
+          {!expenses.length&&<p className="py-10 text-center text-sm text-ink-muted">{translateUI("지출을 기록하면 분석을 보여드려요.")}</p>}
           {translateUI(dayTotals.length > 0 && (<section className="mt-5">
               <div className="mb-2 flex justify-between">
                 <h2 className="text-sm font-semibold">{translateUI("날짜별 지출")}</h2>
@@ -197,6 +198,7 @@ export default function ExpensesPage() {
             </details>))}
           </>}
           {view==="expenses"&&<section className="mt-5 space-y-3">
+            {expenses.length>0&&<>
             <Segmented value={owner} onChange={setOwner} options={[
                 { value: "all", label: "전체" },
                 { value: "paid", label: "내가 낸 것" },
@@ -214,8 +216,9 @@ export default function ExpensesPage() {
                   </option>)))}
               </Select>
             </div>
+            </>}
             {!expenses.length ? (<Card>
-                <EmptyState icon={<Receipt />} title={translateUI("함께 쓴 돈, 바로 나눠요")} description={translateUI("금액만 입력하면 모두에게 1/N로 나눠요. 영수증으로도 기록할 수 있어요.")} action={<Button className="w-full" onClick={add} disabled={!online}>{translateUI("첫 지출 기록하기")}</Button>}/>
+                <EmptyState icon={<Receipt />} title={translateUI("함께 쓴 돈, 바로 나눠요")} description={translateUI("금액만 입력하면 모두에게 1/N로 나눠요. 영수증으로도 기록할 수 있어요.")}/>
               </Card>) : !groups.length ? (<EmptyState title={translateUI("조건에 맞는 지출이 없어요")} action={<Button variant="soft" onClick={() => {
                         setOwner("all");
                         setCategory(null);

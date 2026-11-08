@@ -6,11 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { computeLeg } from "@/lib/server/routes";
 import { templateSummary } from "@/lib/server/summary";
 import { comparePasses } from "@/lib/transport-passes";
-import type { Marker, ScheduleItem, TransportLeg, TransportRoute } from "@/types/db";
+import type { Marker, ScheduleItem, TransportLeg, TransportRoute, TravelMode } from "@/types/db";
 
 export const maxDuration = 30;
 
-type Body = { tripId: string; date: string };
+type Body = { tripId: string; date: string; mode?:TravelMode };
 
 const CURRENCY_UTC_OFFSET: Record<string, number> = { JPY: 540, KRW: 540, TWD: 480, CNY: 480, HKD: 480, SGD: 480, THB: 420, VND: 420, EUR: 60, GBP: 0 };
 
@@ -29,9 +29,10 @@ export async function POST(request: Request) {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   if (!key) return NextResponse.json({ error: "GOOGLE_MAPS_SERVER_KEY가 설정되지 않았어요." }, { status: 503 });
 
-  const { tripId, date } = (await request.json().catch(()=>({}))) as Body;
+  const { tripId, date, mode="transit" } = (await request.json().catch(()=>({}))) as Body;
   if (typeof tripId!=="string" || !/^[0-9a-f-]{36}$/i.test(tripId) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
 
+  if(!["walk","transit","taxi"].includes(mode))return NextResponse.json({error:"잘못된 이동 수단이에요."},{status:400});
   const supabase = createClient();
   // 외부 유료 API를 호출하므로 철회된 세션까지 걸러내는 getUser로 확인
   const {
@@ -65,16 +66,18 @@ export async function POST(request: Request) {
   const legs:TransportLeg[]=await mapConcurrent(stops.slice(0,-1),3,(a,i)=>computeLeg(
     {name:a.marker.name,lat:a.marker.lat,lng:a.marker.lng},
     {name:stops[i+1].marker.name,lat:stops[i+1].marker.lat,lng:stops[i+1].marker.lng},
-    departureFor(date,a.time,offset),currency,key));
+    departureFor(date,a.time,offset),currency,key,mode));
   const unknownFares=legs.some(l=>l.fare?.amount==null||l.fare?.currency!==currency);
   const total = legs.reduce((s, l) => s + (l.cost??0), 0);
   const transitTotal = legs.filter((l) => l.mode === "transit").reduce((s, l) => s + (l.cost??0), 0);
   const point = trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : stops[0] ? { lat: stops[0].marker.lat, lng: stops[0].marker.lng } : null;
-  const passes = unknownFares?[]:comparePasses(trip.destination, point, transitTotal, currency);
+  const transitLegs=legs.filter(l=>l.mode==="transit");
+  const passEligible=transitLegs.length>0&&transitLegs.every(l=>l.routeAvailable&&l.steps?.some(s=>s.mode==="TRANSIT")&&l.steps.filter(s=>s.mode==="TRANSIT").every(s=>s.fare.sourceURL?.includes("tokyometro.jp")));
+  const passes = unknownFares||!passEligible?[]:comparePasses(trip.destination, point, transitTotal, currency);
   const fallback = templateSummary(legs, total, currency, passes);
   const summary = unknownFares ? "일부 구간의 요금을 확인하지 못했어요. 구간별 요금을 확인해 주세요." : fallback;
 
-  const route: TransportRoute = { pricingVersion:3,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
+  const route: TransportRoute = { pricingVersion:4,preferredMode:mode,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
 
   const { data: saved, error } = await supabase
     .from("transport_summaries")

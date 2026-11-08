@@ -21,6 +21,10 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  global.fetch=async()=>({ok:false,status:502});
  const fallback=await computeLeg({...a,lat:35.5},{...b,lat:35.7},date,'JPY','test');
  assert.equal(fallback.routeAvailable,false);assert.notEqual(fallback.mode,'walk');assert.ok(fallback.fare.amount>0);assert.ok(fallback.alternatives.find(a=>a.mode==='taxi').fare.amount>0);
+ global.fetch=async(_url,opts)=>({ok:true,json:async()=>({routes:JSON.parse(opts.body).travelMode==='DRIVE'?[{duration:'1200s',distanceMeters:30000,legs:[{steps:[{travelMode:'DRIVE',distanceMeters:30000}]}]}]:[]})});
+ const publicTransport=await computeLeg({...a,lat:35.4},{...b,lat:35.7},date,'JPY','test','transit');assert.equal(publicTransport.mode,'transit');assert.equal(publicTransport.routeAvailable,false);assert.ok(publicTransport.fare.amount>0);
+ global.fetch=async()=>({ok:false,status:502});
  const unknown=await computeLeg({name:'NY1',lat:40.7,lng:-74},{name:'NY2',lat:40.8,lng:-74},date,'USD','test');assert.equal(unknown.cost,null);assert.equal(unknown.fare.source,'unknown');
+ const taxi=await computeLeg(a,b,date,'KRW','test','taxi');assert.equal(taxi.mode,'taxi');assert.ok(taxi.cost>legs[0].cost);
  console.log('PASS operator-based fare estimates, zero-fare fallback, destination currency, shared route requests and bounded concurrency');
 })().catch(e=>{console.error(e);process.exitCode=1;});

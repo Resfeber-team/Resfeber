@@ -22,6 +22,6 @@ export async function POST(request: Request) {
 
   if(typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency))return NextResponse.json({error:"잘못된 요청이에요."},{status:400});
   if(!takeBudget(user.id,3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
-  const leg = await computeLeg(from, to, new Date(Date.now() + 5 * 60000), currency || "JPY", key);
+  const leg = await computeLeg(from, to, new Date(Date.now() + 5 * 60000), currency || "JPY", key,"transit");
   return NextResponse.json({ leg });
 }

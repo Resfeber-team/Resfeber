@@ -5,7 +5,7 @@ import { distanceM } from "@/lib/geo";
 import type { TransportLeg,TravelMode } from "@/types/db";
 type Place={name:string;lat:number;lng:number};
 export function estimateTaxi(currency:string,meters:number){return estimateStepFare("DRIVE",meters,currency).amount;}
-export async function computeLeg(from:Place,to:Place,departure:Date,displayCurrency:string,key:string):Promise<TransportLeg>{
+export async function computeLeg(from:Place,to:Place,departure:Date,displayCurrency:string,key:string,preferred:TravelMode|"auto"="auto"):Promise<TransportLeg>{
  const currency=currencyAt(to,displayCurrency);
  const [transit,walk,drive]=await Promise.all([computeDirections(from,to,"TRANSIT",key,departure.toISOString()),computeDirections(from,to,"WALK",key),computeDirections(from,to,"DRIVE",key)].map(p=>p.catch(()=>null)));
  const fallbackDistance=Math.round(distanceM(from,to)*1.3);
@@ -19,9 +19,9 @@ export async function computeLeg(from:Place,to:Place,departure:Date,displayCurre
   transit:{mode:"transit" as TravelMode,durationMin:Math.max(1,Math.ceil((transit?.durationSec??distance/7+300)/60)),distanceM:distance,fare:transitFare},
   taxi:{mode:"taxi" as TravelMode,durationMin:Math.max(1,Math.ceil((drive?.durationSec??distance/8)/60)),distanceM:drive?.distanceM??distance,fare:taxiFare},
  };
- const mode:TravelMode=walk&&walk.durationSec<=15*60?"walk":transit?"transit":drive?"taxi":fallbackDistance<1200?"walk":"transit";
+ const mode:TravelMode=preferred==="walk"||preferred==="taxi"?preferred:walk&&walk.durationSec<=15*60?"walk":preferred==="transit"?"transit":transit?"transit":drive?"taxi":fallbackDistance<1200?"walk":"transit";
  const pick=options[mode];
- return {from,to,mode,durationMin:pick.durationMin,distanceM:pick.distanceM,cost:pick.fare.amount,fare:pick.fare,pricingVersion:3,routeAvailable:mode==="walk"?!!walk:mode==="taxi"?!!drive:!!transit,
+ return {from,to,mode,durationMin:pick.durationMin,distanceM:pick.distanceM,cost:pick.fare.amount,fare:pick.fare,pricingVersion:4,routeAvailable:mode==="walk"?!!walk:mode==="taxi"?!!drive:!!transit,
   transfers:mode==="transit"?Math.max(0,(transit?.steps.filter(s=>s.transit).length??1)-1):0,
   lines:mode==="transit"?Array.from(new Set((transit?.steps??[]).flatMap(s=>s.transit?[s.transit.line]:[]))):[],
   steps:(mode==="transit"?transit?.steps:mode==="taxi"?drive?.steps:walk?.steps)?.map(s=>({mode:s.mode,line:s.transit?.line??null,distanceM:s.distanceM,fare:s.fare??{amount:null,currency,source:"unknown"}})),
