@@ -10,7 +10,7 @@ import type { Marker, ScheduleItem, TransportLeg, TransportRoute, TravelMode } f
 
 export const maxDuration = 30;
 
-type Body = { tripId: string; date: string; mode?:TravelMode };
+type Body = { tripId: string; date: string; mode?:TravelMode; force?:boolean };
 
 const CURRENCY_UTC_OFFSET: Record<string, number> = { JPY: 540, KRW: 540, TWD: 480, CNY: 480, HKD: 480, SGD: 480, THB: 420, VND: 420, EUR: 60, GBP: 0 };
 
@@ -29,7 +29,10 @@ export async function POST(request: Request) {
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
   if (!key) return NextResponse.json({ error: "GOOGLE_MAPS_SERVER_KEY가 설정되지 않았어요." }, { status: 503 });
 
-  const { tripId, date, mode="transit" } = (await request.json().catch(()=>({}))) as Body;
+  const body=await request.json().catch(()=>null);
+  if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({error:"잘못된 요청이에요."},{status:400});
+  const {tripId,date,mode="transit",force=false}=body as Body;
+  if(typeof force!=="boolean")return NextResponse.json({error:"잘못된 요청이에요."},{status:400});
   if (typeof tripId!=="string" || !/^[0-9a-f-]{36}$/i.test(tripId) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
 
   if(!["walk","transit","taxi"].includes(mode))return NextResponse.json({error:"잘못된 이동 수단이에요."},{status:400});
@@ -43,9 +46,10 @@ export async function POST(request: Request) {
   const { data: trip } = await supabase.from("trips").select("id, currency, destination, dest_lat, dest_lng").eq("id", tripId).maybeSingle();
   if (!trip) return NextResponse.json({ error: "여행방을 찾을 수 없어요." }, { status: 404 });
 
-  const [{ data: items }, { data: markers }] = await Promise.all([
+  const [{ data: items }, { data: markers }, {data:cached}] = await Promise.all([
     supabase.from("schedule_items").select("*").eq("trip_id", tripId).eq("date", date).order("order_index"),
     supabase.from("markers").select("*").eq("trip_id", tripId),
+    supabase.from("transport_summaries").select("*").eq("trip_id",tripId).eq("date",date).maybeSingle(),
   ]);
   const markerMap = new Map(((markers ?? []) as Marker[]).map((m) => [m.id, m]));
 
@@ -61,8 +65,12 @@ export async function POST(request: Request) {
   const offset = CURRENCY_UTC_OFFSET[trip.currency] ?? Math.round((trip.dest_lng ?? 135) / 15) * 60;
   if(stops.length<2)return NextResponse.json({error:"장소를 2곳 이상 연결해 주세요."},{status:400});
   if(stops.length>25)return NextResponse.json({error:"하루에 최대 25개 장소까지 계산할 수 있어요."},{status:400});
-  if(!takeBudget(user.id,(stops.length-1)*3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
   const currency=currencyAt({lat:trip.dest_lat??stops[0].marker.lat,lng:trip.dest_lng??stops[0].marker.lng},trip.currency);
+  const signature=JSON.stringify(["fare-v3",mode,currency,stops.map(s=>[s.marker.id,s.marker.name,s.marker.lat,s.marker.lng,s.time])]);
+  const previous=cached?.route_json as TransportRoute|null;
+  // Repeated automatic refreshes must not create a new version of an unchanged calculation.
+  if(!force&&cached&&previous?.signature===signature&&previous.preferredMode===mode&&(previous.pricingVersion??0)>=3&&Date.now()-new Date(cached.created_at).getTime()<15*60_000)return NextResponse.json({summary:cached});
+  if(!takeBudget(user.id,(stops.length-1)*3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
   const legs:TransportLeg[]=await mapConcurrent(stops.slice(0,-1),3,(a,i)=>computeLeg(
     {name:a.marker.name,lat:a.marker.lat,lng:a.marker.lng},
     {name:stops[i+1].marker.name,lat:stops[i+1].marker.lat,lng:stops[i+1].marker.lng},
@@ -77,7 +85,7 @@ export async function POST(request: Request) {
   const fallback = templateSummary(legs, total, currency, passes);
   const summary = unknownFares ? "일부 구간의 요금을 확인하지 못했어요. 구간별 요금을 확인해 주세요." : fallback;
 
-  const route: TransportRoute = { pricingVersion:4,preferredMode:mode,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
+  const route: TransportRoute = { pricingVersion:3,signature,preferredMode:mode,unknownFares, legs, totalDurationMin: legs.reduce((s, l) => s + l.durationMin, 0), summary, passes };
 
   const { data: saved, error } = await supabase
     .from("transport_summaries")

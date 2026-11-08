@@ -248,6 +248,7 @@ export interface PassComparison {
 }
 
 export interface TransportRoute {
+  signature?: string;
   preferredMode?: TravelMode;
   pricingVersion?: number;
   unknownFares?: boolean;
