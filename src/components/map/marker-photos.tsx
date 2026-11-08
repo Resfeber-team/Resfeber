@@ -4,7 +4,8 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import { useMemo, useRef, useState } from "react";
 import { Camera, ImageSquare, Replay } from "@/components/icons";
 import { toast } from "sonner";
-import { PhotoViewer } from "@/components/album/photo-viewer";
+import dynamic from "next/dynamic";
+const PhotoViewer=dynamic(()=>import("@/components/album/photo-viewer").then(m=>m.PhotoViewer),{ssr:false});
 import { ProgressRing } from "@/components/album/progress-ring";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useTripPhotos } from "@/hooks/use-trip-photos";
@@ -49,6 +50,6 @@ export function MarkerPhotos({ markerId }: {
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => upload(e.target.files)}/>
 
-      <PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} embedded onDeleted={removeLocal} onPatched={patchLocal}/>
+      {viewing!==null&&<PhotoViewer photos={photos} index={viewing} onClose={() => setViewing(null)} embedded onDeleted={removeLocal} onPatched={patchLocal}/>}
     </section>);
 }

@@ -13,7 +13,9 @@ import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { DateFilter } from "@/components/map/date-filter";
 import { DayRouteLayer } from "@/components/map/day-route-layer";
-import { DirectionsPanel, type DirectionsTarget } from "@/components/map/directions-panel";
+import dynamic from "next/dynamic";
+import type {DirectionsTarget} from "@/components/map/directions-panel";
+const DirectionsPanel=dynamic(()=>import("@/components/map/directions-panel").then(m=>m.DirectionsPanel),{ssr:false});
 import { MarkerPin, ResultPin } from "@/components/map/marker-pin";
 import { MarkerSheet } from "@/components/map/marker-sheet";
 import { PlaceResults } from "@/components/map/place-results";
@@ -25,6 +27,12 @@ import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID } from "@/lib/env";
 import { dayColor } from "@/lib/geo";
 import { guessCategory } from "@/lib/place-category";
 import type { Marker } from "@/types/db";
+import { MAP_STYLES, CUSTOM_MAP_STYLES, mapTypeForStyle } from "@/lib/map-styles";
+function MapAppearance({style}:{style:string}) {
+ const map=useMap();
+ useEffect(()=>{if(!map)return;Object.entries(CUSTOM_MAP_STYLES).forEach(([key,styles])=>{if(!map.mapTypes.get(`rf-${key}`))map.mapTypes.set(`rf-${key}`,new google.maps.StyledMapType(styles,{name:key}));});map.setMapTypeId(mapTypeForStyle(style));},[map,style]);
+ return null;
+}
 const DEFAULT_CENTER = { lat: 35.681236, lng: 139.767125 };
 function FitToMarkers({ markers, trigger }: {
     markers: Marker[];
@@ -139,7 +147,8 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const camera = useRef<{center: google.maps.LatLngLiteral; zoom: number} | null>(null);
     const [mapStyle, setMapStyle] = useState("standard");
     useEffect(() => { try {
-        setMapStyle(localStorage.getItem("rf:map-style") || "standard");
+        const saved=localStorage.getItem("rf:map-style");
+        setMapStyle(MAP_STYLES.some(s=>s.value===saved)?saved!:"standard");
     }
     catch { } }, []);
     const chooseStyle = (value: string) => { setMapStyle(value); try {
@@ -224,9 +233,10 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         setAdding(true);
     };
     return (<div className="fixed inset-0 overflow-hidden bg-[#e9ecf2]" data-map-root>
-      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapStyle === "satellite" ? "hybrid" : mapStyle === "terrain" ? "terrain" : "roadmap"} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom}; }} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
+      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom}; }} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
+        <MapAppearance style={mapStyle}/>
         {translateUI(!inDirections &&
             visible.map((m) => (<AdvancedMarker key={m.id} position={{ lat: m.lat, lng: m.lng }} title={translateUI(m.name)} zIndex={m.id === selectedId ? 1000 : stopOrder.has(m.id) ? 500 : undefined} onClick={() => setSelectedId(m.id)}>
               <MarkerPin category={m.category} selected={m.id === selectedId} label={translateUI(m.name)} order={stopOrder.get(m.id) ?? null} compact={compact} dimmed={Boolean(results)}/>
@@ -258,10 +268,9 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
                     {trip.name}{translateUI(" · 저장 ")}{translateUI(visible.length)}{translateUI("곳")}</span>
                 </span>
               </button>
-
+              {extensions?.topRight}
             </div>
             <div className="pointer-events-auto mt-2.5"><DateFilter /></div>
-            {translateUI(extensions?.topRight && <div className="pointer-events-auto mt-2 max-w-full">{translateUI(extensions.topRight)}</div>)}
             <AnimatePresence>
               {translateUI(stops.length > 1 && !results && (<motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="pointer-events-auto mt-0.5 flex">
                   <Link href={`/trips/${trip.id}/story?date=${dateFilter}`} className="press flex h-10 items-center gap-2 rounded-full bg-night px-1.5 pr-4 text-[13px] font-bold text-white shadow-float">
@@ -335,7 +344,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       </BottomSheet>
       <BottomSheet open={layersOpen} onOpenChange={setLayersOpen} title={translateUI("지도 스타일 · 레이어")}>
         <p className="mb-2 text-sm font-semibold">{translateUI("지도 스타일")}</p>
-        <div className="mb-5 grid grid-cols-2 gap-2">{translateUI([{ value: "standard", label: "기본 지도", bg: "bg-[#e6eedf]" }, { value: "dark", label: "야간 지도", bg: "bg-[#263447]" }, { value: "satellite", label: "위성 지도", bg: "bg-[#52704c]" }, { value: "terrain", label: "지형 지도", bg: "bg-[#c9d6b6]" }].map((v) => <button key={v.value} type="button" aria-pressed={mapStyle === v.value} onClick={() => chooseStyle(v.value)} className={`overflow-hidden rounded-xl border-2 text-left ${mapStyle === v.value ? "border-primary" : "border-border"}`}><span className={`relative block h-12 overflow-hidden ${v.bg}`} aria-hidden><span className="absolute left-1/3 top-0 h-full w-2 rotate-12 bg-white/40"/><span className="absolute inset-x-0 top-1/2 h-1.5 -rotate-12 bg-white/50"/></span><span className="block p-3 text-sm font-semibold">{translateUI(v.label)}{translateUI(mapStyle === v.value ? " ✓" : "")}</span></button>))}</div>
+        <div className="mb-5 grid grid-cols-2 gap-2">{MAP_STYLES.map(v=><button key={v.value} type="button" aria-pressed={mapStyle===v.value} onClick={()=>chooseStyle(v.value)} className={`overflow-hidden rounded-xl border text-left ${mapStyle===v.value?"border-primary bg-primary/5":"border-border"}`}><span className="relative block h-14 overflow-hidden" style={{backgroundColor:v.color}} aria-hidden><span className="absolute left-1/3 top-0 h-full w-2 rotate-12 bg-white/50"/><span className="absolute inset-x-0 top-1/2 h-1.5 -rotate-12 bg-white/60"/></span><span className="block p-3 text-sm font-medium">{translateUI(v.label)}{mapStyle===v.value?" ✓":""}</span></button>)}</div>
         <div className="divide-y divide-border">
           <label className="flex min-h-14 items-center justify-between gap-4">
             <span>{translateUI("일정 동선")}</span>

@@ -1,6 +1,7 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useEffect, useState } from "react";
+import {useVisualViewport} from "@/hooks/use-visual-viewport";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 /**
@@ -15,24 +16,9 @@ export function ActionBar({ children, className, aboveNav = true }: {
 }) {
     const translateUI = useTranslation();
     const [mounted, setMounted] = useState(false);
-    const [keyboardInset, setKeyboardInset] = useState(0);
-    useEffect(() => setMounted(true), []);
-    useEffect(() => {
-        const viewport = window.visualViewport;
-        if (!viewport)
-            return;
-        const update = () => {
-            const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-            setKeyboardInset(inset > 100 ? inset : 0);
-        };
-        update();
-        viewport.addEventListener("resize", update);
-        viewport.addEventListener("scroll", update);
-        return () => {
-            viewport.removeEventListener("resize", update);
-            viewport.removeEventListener("scroll", update);
-        };
-    }, []);
+    const viewport=useVisualViewport();
+    const keyboardInset=viewport&&viewport.inset>100?viewport.inset:0;
+    useEffect(()=>setMounted(true),[]);
     if (!mounted)
         return null;
     return createPortal(<div style={keyboardInset ? { bottom: keyboardInset + 8 } : undefined} className={cn("pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-lg gap-2 px-4 print:hidden [&>*]:pointer-events-auto", aboveNav ? "bottom-nav-offset" : "bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}>

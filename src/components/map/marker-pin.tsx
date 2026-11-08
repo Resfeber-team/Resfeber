@@ -1,4 +1,5 @@
 "use client";
+import {memo} from "react";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { CATEGORY_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -7,7 +8,7 @@ import type { MarkerCategory } from "@/types/db";
  * 지도 마커: 평소엔 아이콘 + 이름 알약, 선택되면 색이 채워지며 살짝 튀어오른다.
  * order가 있으면 일정 순번 배지를 보여준다.
  */
-export function MarkerPin({ category, selected, label, order, dimmed, compact, }: {
+export const MarkerPin = memo(function MarkerPin({ category, selected, label, order, dimmed, compact, }: {
     category: MarkerCategory;
     selected?: boolean;
     label?: string;
@@ -28,9 +29,9 @@ export function MarkerPin({ category, selected, label, order, dimmed, compact, }
       <span className="-mt-[5px] h-2.5 w-2.5 rotate-45 rounded-[2px] shadow-[2px_2px_3px_-1px_rgba(15,18,34,0.25)]" style={{ backgroundColor: selected ? meta.color : "#fff" }}/>
       {translateUI(selected && <span className="absolute -bottom-1 h-1.5 w-6 rounded-full bg-black/20 blur-[2px]"/>)}
     </div>);
-}
+});
 /** 검색 결과 등 임시 장소 마커 */
-export function ResultPin({ selected, label, index }: {
+export const ResultPin = memo(function ResultPin({ selected, label, index }: {
     selected?: boolean;
     label?: string;
     index?: number;
@@ -43,4 +44,4 @@ export function ResultPin({ selected, label, index }: {
       </div>
       <span className={cn("-mt-1 h-2 w-2 rotate-45", selected ? "bg-accent" : "bg-ink")}/>
     </div>);
-}
+});

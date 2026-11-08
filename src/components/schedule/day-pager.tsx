@@ -17,7 +17,7 @@ export function DayPager({ days, index, onChange, renderExtra, }: {
     const today = todayISO();
     useEffect(() => {
         const el = scroller.current?.querySelector<HTMLElement>(`[data-day="${index}"]`);
-        el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        if(el&&scroller.current)scroller.current.scrollTo({left:el.offsetLeft-(scroller.current.clientWidth-el.clientWidth)/2,behavior:"smooth"});
     }, [index]);
     return (<div ref={scroller} onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} className="no-scrollbar -mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-1">
       {translateUI(days.map((d, i) => {
@@ -42,6 +42,7 @@ export function useSwipe(onLeft: () => void, onRight: () => void) {
     } | null>(null);
     return {
         onTouchStart: (e: React.TouchEvent) => {
+            if((e.target as HTMLElement).closest('[role="dialog"], [data-vaul-no-drag]')){start.current=null;return;}
             start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         },
         onTouchEnd: (e: React.TouchEvent) => {

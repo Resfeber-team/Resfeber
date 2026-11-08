@@ -4,7 +4,8 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import { useEffect, useMemo, useState } from "react";
 import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps";
 import { ImageSquare } from "@/components/icons";
-import { PhotoViewer } from "@/components/album/photo-viewer";
+import dynamic from "next/dynamic";
+const PhotoViewer=dynamic(()=>import("@/components/album/photo-viewer").then(m=>m.PhotoViewer),{ssr:false});
 import { useTrip } from "@/components/trip/trip-provider";
 import { useTripPhotos, type TripPhoto } from "@/hooks/use-trip-photos";
 import { distanceMeters } from "@/lib/photo-upload";
@@ -94,6 +95,6 @@ export function PhotoMarkersLayer({ photos: given, onOpen, minZoom, clusterMeter
             </div>
           </AdvancedMarker>);
         }))}
-      {translateUI(!onOpen && (<PhotoViewer photos={openGroup?.photos ?? []} index={openGroup ? 0 : null} onClose={() => setOpen(null)} onDeleted={removeLocal} onPatched={patchLocal}/>))}
+      {translateUI(!onOpen && openGroup && (<PhotoViewer photos={openGroup?.photos ?? []} index={openGroup ? 0 : null} onClose={() => setOpen(null)} onDeleted={removeLocal} onPatched={patchLocal}/>))}
     </>);
 }

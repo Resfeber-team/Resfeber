@@ -7,7 +7,7 @@ import type { WeatherResponse } from "@/app/api/weather/route";
 const STALE_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
 
-type Entry = { data: WeatherResponse | null; at: number; pending: Promise<void> | null; listeners: Set<() => void> };
+type Entry = { data: WeatherResponse | null; at: number; pending: Promise<void> | null; listeners: Set<() => void>; timer:ReturnType<typeof setInterval>|null };
 const store = new Map<string, Entry>();
 
 const keyOf = (lat: number, lng: number) => `${lat.toFixed(2)},${lng.toFixed(2)}`;
@@ -15,7 +15,7 @@ const keyOf = (lat: number, lng: number) => `${lat.toFixed(2)},${lng.toFixed(2)}
 function entry(key: string) {
   let e = store.get(key);
   if (!e) {
-    e = { data: null, at: 0, pending: null, listeners: new Set() };
+    e = { data: null, at: 0, pending: null, listeners: new Set(),timer:null };
     store.set(key, e);
   }
   return e;
@@ -64,13 +64,10 @@ export function useWeather(lat: number | null, lng: number | null) {
     sync();
     e.listeners.add(sync);
     ensure(lat, lng);
-    const refresh = () => document.visibilityState === "visible" && ensure(lat, lng);
-    const timer = window.setInterval(refresh, RETRY_MS);
-    document.addEventListener("visibilitychange", refresh);
+    if(!e.timer)e.timer=setInterval(()=>{if(document.visibilityState==="visible")ensure(lat,lng);},RETRY_MS);
     return () => {
       e.listeners.delete(sync);
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      if(e.listeners.size===0&&e.timer){clearInterval(e.timer);e.timer=null;}
     };
   }, [lat, lng]);
 
@@ -81,3 +78,5 @@ export function refreshWeather(lat: number | null, lng: number | null) {
   if (lat == null || lng == null) return;
   const e = entry(keyOf(lat,lng)); e.at=0; ensure(lat,lng);
 }
+
+if(typeof document!=="undefined")document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;store.forEach((e,key)=>{if(e.listeners.size){const [lat,lng]=key.split(",").map(Number);ensure(lat,lng);}});});

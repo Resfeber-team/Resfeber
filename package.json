@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "check:locales": "node scripts/check-locales.cjs",
-    "test:travel-tools": "node scripts/check-travel-tools.cjs"
+    "test:travel-tools": "node scripts/check-travel-tools.cjs",
+    "test:transport": "node scripts/check-transport.cjs",
+    "test:live-query": "node scripts/check-live-query.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

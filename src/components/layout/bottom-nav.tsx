@@ -1,6 +1,5 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
-import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -14,7 +13,7 @@ export const TABS = [
     { href: "more", label: "더보기", icon: NavIcons.more },
 ] as const;
 /** 탭바를 숨기는 전체 화면 경로 */
-const HIDDEN = ["/story"];
+const HIDDEN = ["/story", "/assistant"];
 export function tabIndexOf(pathname: string) {
     return TABS.findIndex((t) => pathname.split("/")[3] === t.href);
 }
@@ -24,9 +23,6 @@ export function BottomNav({ tripId }: {
     const translateUI = useTranslation();
     const pathname = usePathname();
     const router = useRouter();
-    useEffect(() => {
-        TABS.forEach((t) => router.prefetch(`/trips/${tripId}/${t.href}`));
-    }, [router, tripId]);
     if (HIDDEN.some((h) => pathname.includes(h)))
         return null;
     return (<nav aria-label={translateUI("여행방 메뉴")} className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4" style={{ bottom: "max(var(--nav-gap), env(safe-area-inset-bottom))" }}>
@@ -35,7 +31,7 @@ export function BottomNav({ tripId }: {
             const full = `/trips/${tripId}/${href}`;
             const active = pathname === full || pathname.startsWith(`${full}/`);
             return (<li key={href} className="relative flex-1">
-              <Link href={full} aria-current={active ? "page" : undefined} className={cn("relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold tracking-tight transition-colors duration-200 active:scale-95", active ? "text-primary" : "text-ink-muted")}>
+              <Link href={full} prefetch={false} onPointerEnter={()=>router.prefetch(full)} onFocus={()=>router.prefetch(full)} aria-current={active ? "page" : undefined} className={cn("relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[11px] font-semibold tracking-tight transition-colors duration-200 active:scale-95", active ? "text-primary" : "text-ink-muted")}>
                 {translateUI(active && (<motion.span layoutId="nav-pill" className="absolute inset-0 rounded-[20px] bg-primary/[0.09]" transition={{ type: "spring", stiffness: 520, damping: 38 }}/>))}
                 <motion.span className="relative" animate={{ scale: active ? 1.08 : 1, y: active ? -1 : 0 }} transition={{ type: "spring", stiffness: 600, damping: 30 }}>
                   <Icon size={24} weight={active ? "fill" : "regular"}/>

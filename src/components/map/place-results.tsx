@@ -29,7 +29,11 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
     const map = useMap();
     const scroller = useRef<HTMLDivElement>(null);
     const programmatic = useRef(false);
+    const userScroll=useRef(false);
+    const scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+    useEffect(()=>()=>{if(scrollTimer.current)clearTimeout(scrollTimer.current);},[]);
     useEffect(() => {
+        if(userScroll.current){userScroll.current=false;return;}
         const el = scroller.current?.children[active] as HTMLElement | undefined;
         if (!el || !scroller.current)
             return;
@@ -39,22 +43,15 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
         return () => clearTimeout(t);
     }, [active]);
     const onScroll = () => {
-        const el = scroller.current;
-        if (!el || programmatic.current)
-            return;
-        const cards = Array.from(el.children) as HTMLElement[];
-        const mid = el.scrollLeft + el.clientWidth / 2;
-        let best = 0;
-        let bestD = Infinity;
-        cards.forEach((c, i) => {
-            const d = Math.abs(c.offsetLeft + c.clientWidth / 2 - mid);
-            if (d < bestD) {
-                bestD = d;
-                best = i;
-            }
-        });
-        if (best !== active)
-            onActive(best);
+      if(programmatic.current)return;
+      if(scrollTimer.current)clearTimeout(scrollTimer.current);
+      scrollTimer.current=setTimeout(()=>{
+        const el=scroller.current;if(!el)return;
+        const mid=el.scrollLeft+el.clientWidth/2;
+        let best=0,distance=Infinity;
+        Array.from(el.children).forEach((child,index)=>{const card=child as HTMLElement;const d=Math.abs(card.offsetLeft+card.clientWidth/2-mid);if(d<distance){distance=d;best=index;}});
+        if(best!==active){userScroll.current=true;onActive(best);}
+      },100);
     };
     const center = map?.getCenter();
     return (<motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 36 }} className="pointer-events-none fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg">
@@ -70,8 +67,8 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
           {translateUI(places.map((p, i) => {
                 const d = origin ? distanceM(origin, p) : distanceFrom(center, p);
                 const price = priceLabel(p.priceLevel);
-                return (<article key={p.id} className={cn("flex w-[86%] shrink-0 snap-center gap-3 rounded-3xl bg-white p-3 shadow-float transition-[transform,box-shadow] duration-300", places.length === 1 && "w-full", i === active ? "ring-2 ring-accent/70" : "scale-[0.97] opacity-90")}>
-                <div className="relative h-[104px] w-[96px] shrink-0 overflow-hidden rounded-2xl bg-fill">
+                return (<article key={p.id} className={cn("flex w-[86%] shrink-0 snap-center gap-3 rounded-2xl border border-border/60 bg-white p-3 shadow-[0_4px_20px_rgba(15,23,42,0.10)]", places.length === 1 && "w-full", i === active ? "" : "opacity-90")}>
+                <div onClick={() => onDetails(p)} role="button" tabIndex={0} onKeyDown={e => {if(e.key === "Enter" || e.key === " "){e.preventDefault();onDetails(p);}}} aria-label={translateUI("장소 사진과 상세 보기")} className="relative h-[104px] w-[96px] shrink-0 cursor-pointer overflow-hidden rounded-xl bg-fill">
                   {translateUI(p.photoUrl ? (<img src={p.photoUrl} alt="" className="h-full w-full object-cover" loading="lazy"/>) : (<div className="flex h-full w-full items-center justify-center text-ink-subtle">
                       <ImageSquare className="h-7 w-7"/>
                     </div>))}

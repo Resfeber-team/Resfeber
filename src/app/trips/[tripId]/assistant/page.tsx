@@ -1,12 +1,13 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
-import { ActionBar } from "@/components/layout/action-bar";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { PageHeader, TabPage } from "@/components/layout/page-header";
+
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Send, Sparkles, Check, Loader2 } from "@/components/icons";
+
+import { Send, Sparkles, Check, Loader2, ChevronLeft, X } from "@/components/icons";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useAssistantAvailable } from "@/hooks/use-assistant";
 import { applyAssistantAction } from "@/lib/assistant-actions";
@@ -40,9 +41,9 @@ function ActionCard({ item, apply, busy }: {
 }
 export default function AssistantPage() {
     const translateUI = useTranslation();
-    const { trip, me } = useTrip();
+    const { trip } = useTrip();
     const available = useAssistantAvailable();
-    const key = `rf:assistant:${me.id}:${trip.id}`;
+    const viewport=useVisualViewport();
     const [turns, setTurns] = useState<Turn[]>([]);
     const [input, setInput] = useState("");
     const [busy, setBusy] = useState(false);
@@ -50,29 +51,19 @@ export default function AssistantPage() {
     const [error, setError] = useState<string | null>(null);
     const [applying, setApplying] = useState<string | null>(null);
     const controller = useRef<AbortController | null>(null);
-    const tail = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        try {
-            const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
-            if (Array.isArray(saved))
-                setTurns(saved
-                    .filter((t) => t && typeof t.id === "string" && ["user", "assistant"].includes(t.role) && typeof t.text === "string" && Array.isArray(t.actions))
-                    .slice(-40));
-        }
-        catch { }
-        return () => controller.current?.abort();
-    }, [key]);
-    useEffect(() => {
-        if (!busy && turns.length) {
-            try {
-                localStorage.setItem(key, JSON.stringify(turns.slice(-40)));
-            }
-            catch { }
-        }
-    }, [key, turns, busy]);
-    useEffect(() => {
-        tail.current?.scrollIntoView({ block: "end" });
-    }, [turns, status]);
+    const scroller=useRef<HTMLDivElement>(null);
+    const composer=useRef<HTMLTextAreaElement>(null);
+    useEffect(()=>{if(!input&&composer.current)composer.current.style.height="40px";},[input]);
+    const follow=useRef(true);
+    const textFrame=useRef(0);
+    useEffect(()=>{
+      const clear=()=>{controller.current?.abort();cancelAnimationFrame(textFrame.current);setTurns([]);setInput("");setBusy(false);setError(null);setStatus("");};
+      try{Object.keys(localStorage).filter(k=>k.startsWith("rf:assistant:")).forEach(k=>localStorage.removeItem(k));}catch{}
+      const previous=document.documentElement.style.overflow;document.documentElement.style.overflow="hidden";
+      window.addEventListener("pagehide",clear);
+      return()=>{controller.current?.abort();cancelAnimationFrame(textFrame.current);window.removeEventListener("pagehide",clear);document.documentElement.style.overflow=previous;};
+    },[]);
+    useLayoutEffect(()=>{if(follow.current&&scroller.current)scroller.current.scrollTop=scroller.current.scrollHeight;},[turns,status,viewport?.height]);
     const send = async (text: string) => {
         if (!text.trim() || busy || !available)
             return;
@@ -87,20 +78,25 @@ export default function AssistantPage() {
                 actions: [],
             },
         ];
+        follow.current=true;
         const answerId = crypto.randomUUID();
+        let buffered="";
+        const flush=()=>{cancelAnimationFrame(textFrame.current);textFrame.current=0;if(!buffered||abort.signal.aborted)return;const text=buffered;buffered="";setTurns(p=>p.map(t=>t.id===answerId?{...t,text:t.text+text}:t));};
         setTurns([...history, { id: answerId, role: "assistant", text: "", actions: [] }]);
         setInput("");
         setBusy(true);
         setError(null);
         setStatus("여행 정보를 확인하고 있어요");
         const event = (e: ChatEvent) => {
+            if(abort.signal.aborted)return;
             if (e.t === "status")
                 setStatus(e.v);
             if (e.t === "error")
                 setError(e.v);
             if (e.t === "text") {
                 setStatus("");
-                setTurns((p) => p.map((t) => (t.id === answerId ? { ...t, text: t.text + e.v } : t)));
+                buffered+=e.v;
+                if(!textFrame.current)textFrame.current=requestAnimationFrame(flush);
             }
             if (e.t === "action")
                 setTurns((p) => p.map((t) => t.id === answerId
@@ -158,6 +154,7 @@ export default function AssistantPage() {
                 setError(e instanceof Error ? e.message : "연결을 확인해 주세요.");
         }
         finally {
+            flush();
             if (controller.current === abort) {
                 controller.current = null;
                 setBusy(false);
@@ -186,46 +183,30 @@ export default function AssistantPage() {
             setApplying(null);
         }
     };
-    return (<TabPage withAction>
-      <PageHeader title={translateUI("여행 비서")} back={`/trips/${trip.id}/more`}/>
-      <p className="mb-4 text-sm text-ink-muted">{translateUI("저장한 여행 정보로 함께 계획해요. 변경 사항은 확인한 뒤 적용해요.")}</p>
-      {translateUI(!available && (<p role="status" className="rounded-xl bg-fill p-3 text-sm">{translateUI("온라인 연결과 비서 설정을 확인하고 있어요. 사용할 수 없으면 잠시 후 다시 열어 주세요.")}</p>))}
-      {translateUI(!turns.length && (<div className="space-y-2 py-6">
-          <Sparkles className="mb-3 h-7 w-7 text-primary"/>
-          {translateUI(STARTERS.map((s) => (<button type="button" key={s} className="block min-h-12 w-full rounded-xl border border-border bg-white px-4 text-left text-sm font-semibold disabled:opacity-50" disabled={!available} onClick={() => send(s)}>
-              {translateUI(s)}
-            </button>)))}
-        </div>))}
-      <div className="space-y-5" aria-live="polite">
-        {translateUI(turns.map((t) => (<article key={t.id} className={t.role === "user" ? "ml-8 rounded-2xl bg-primary/10 p-4" : "mr-3 py-1"}>
-            <p className="mb-1 text-xs font-semibold text-ink-muted">{translateUI(t.role === "user" ? "나" : "여행 비서")}</p>
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{translateUI(t.text)}</p>
-            {translateUI(t.actions.map((a) => (<ActionCard key={a.action.id} item={a} apply={() => apply(t.id, a)} busy={applying === a.action.id}/>)))}
-          </article>)))}
-        {translateUI(busy && (<p className="flex items-center gap-2 text-sm text-ink-muted">
-            <Loader2 className="h-4 w-4 animate-spin"/>
-            {translateUI(status || "답변 중이에요")}
-          </p>))}
-        {translateUI(error && (<div role="alert" className="space-y-2 rounded-xl bg-danger/10 p-3 text-sm text-danger">
-            <p>{translateUI(error)}</p>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => {
-                const last = [...turns].reverse().find((t) => t.role === "user");
-                if (last)
-                    send(last.text);
-            }}>{translateUI("다시 시도")}</Button>
-          </div>))}
-        <div ref={tail}/>
+    return <main className="fixed inset-x-0 top-0 z-30 mx-auto flex h-dvh max-w-lg flex-col overflow-hidden bg-background" style={viewport?{top:viewport.top,height:viewport.height}:undefined}>
+      <header className="flex shrink-0 items-center gap-2 border-b border-border bg-white px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <Link href={`/trips/${trip.id}/more`} aria-label={translateUI("뒤로")} className="flex h-11 w-11 items-center justify-center rounded-full"><ChevronLeft className="h-5 w-5"/></Link>
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Sparkles className="h-5 w-5"/></span>
+        <div className="min-w-0 flex-1"><h1 className="font-bold">{translateUI("여행 비서")}</h1><p className="truncate text-xs text-ink-muted">{trip.name}</p></div>
+        {turns.length>0&&<button aria-label={translateUI("새 대화")} className="min-h-11 px-3 text-xs font-semibold text-ink-muted" onClick={()=>{controller.current?.abort();setTurns([]);setError(null);setInput("");follow.current=true;}}>{translateUI("새 대화")}</button>}
+      </header>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 [overflow-anchor:none]" onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}}>
+        {!turns.length&&<div className="mx-auto flex max-w-sm flex-col gap-5 py-8"><div><p className="text-2xl font-bold leading-snug">{translateUI("어떤 여행을 계획할까요?")}</p><p className="mt-2 text-sm leading-relaxed text-ink-muted">{translateUI("저장한 장소와 일정으로 함께 계획해요. 변경은 확인한 뒤 적용해요.")}</p></div><div className="grid grid-cols-2 gap-2">{STARTERS.map(text=><button type="button" key={text} disabled={!available} onClick={()=>send(text)} className="min-h-20 rounded-2xl border border-border/80 bg-white p-3 text-left text-sm font-medium leading-relaxed disabled:opacity-50">{translateUI(text)}</button>)}</div></div>}
+        <div className="space-y-6">{turns.map(turn=><article key={turn.id} className={turn.role==="user"?"ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md bg-primary px-4 py-3 text-white":"mr-2 min-w-0"}>
+          {turn.role==="assistant"&&<p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted"><Sparkles className="h-3.5 w-3.5 text-primary"/>{translateUI("여행 비서")}</p>}
+          {turn.text&&<p className="whitespace-pre-wrap break-words text-[15px] leading-7">{turn.text}</p>}
+          {turn.actions.map(item=><ActionCard key={item.action.id} item={item} apply={()=>apply(turn.id,item)} busy={applying===item.action.id}/>)}</article>)}
+          {busy&&<p role="status" className="flex items-center gap-2 text-xs text-ink-muted"><Loader2 className="h-3.5 w-3.5 animate-spin"/>{translateUI(status||"답변 중이에요")}</p>}
+          {error&&<div role="alert" className="rounded-2xl bg-danger/5 p-4 text-sm text-danger"><p>{translateUI(error)}</p><button className="mt-2 min-h-11 font-semibold underline" disabled={busy} onClick={()=>{const last=[...turns].reverse().find(t=>t.role==="user");if(last)send(last.text);}}>{translateUI("다시 시도")}</button></div>}
+        </div>
       </div>
-      <ActionBar className="bg-background py-2">
-        <form className="flex w-full gap-2" onSubmit={(e) => {
-            e.preventDefault();
-            send(input);
-        }}>
-          <Input aria-label={translateUI("여행 질문")} value={input} maxLength={4000} onChange={(e) => setInput(e.target.value)} placeholder={translateUI("여행에 대해 물어보세요")}/>
-          {translateUI(busy ? (<Button type="button" variant="outline" onClick={() => controller.current?.abort()}>{translateUI("중단")}</Button>) : (<Button aria-label={translateUI("질문 보내기")} disabled={!input.trim() || !available}>
-              <Send />
-            </Button>))}
+      <footer className="shrink-0 border-t border-border bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(15,23,42,0.03)]">
+        {!available&&<p role="status" className="mb-2 text-xs text-ink-muted">{translateUI("온라인 연결과 비서 설정을 확인하고 있어요.")}</p>}
+        <form className="flex items-end gap-2 rounded-2xl border border-border bg-fill/60 p-2" onSubmit={e=>{e.preventDefault();send(input);}}>
+          <textarea ref={composer} rows={1} aria-label={translateUI("여행 질문")} value={input} maxLength={4000} onChange={e=>{setInput(e.target.value);e.target.style.height="auto";e.target.style.height=Math.min(128,e.target.scrollHeight)+"px";}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send(input);}}} placeholder={translateUI("여행에 대해 물어보세요")} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-6 outline-none"/>
+          {busy?<button type="button" aria-label={translateUI("중단")} onClick={()=>controller.current?.abort()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-white"><X className="h-4 w-4"/></button>:<button aria-label={translateUI("질문 보내기")} disabled={!input.trim()||!available} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white disabled:bg-border disabled:text-ink-subtle"><Send className="h-4 w-4"/></button>}
         </form>
-      </ActionBar>
-    </TabPage>);
+        <p className="mt-2 text-center text-[10px] text-ink-subtle">{translateUI("화면을 나가면 대화가 사라져요.")}</p>
+      </footer>
+    </main>;
 }

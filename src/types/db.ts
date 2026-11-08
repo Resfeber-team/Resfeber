@@ -223,15 +223,19 @@ export interface ChecklistItem {
 export type TravelMode = "walk" | "transit" | "taxi";
 
 export interface TransportLeg {
+  fare?: import("@/lib/transport-fares").Fare;
+  pricingVersion?: number;
+  routeAvailable?: boolean;
+  steps?: {mode:string;line:string|null;distanceM:number;fare:import("@/lib/transport-fares").Fare}[];
   from: { name: string; lat: number; lng: number };
   to: { name: string; lat: number; lng: number };
   mode: TravelMode;
   durationMin: number;
   distanceM: number;
-  cost: number;
+  cost: number | null;
   transfers: number;
   lines: string[];
-  alternatives: { mode: TravelMode; durationMin: number; cost: number }[];
+  alternatives: { mode: TravelMode; durationMin: number; cost: number | null; fare?:import("@/lib/transport-fares").Fare }[];
   estimated: boolean;
 }
 
@@ -244,6 +248,8 @@ export interface PassComparison {
 }
 
 export interface TransportRoute {
+  pricingVersion?: number;
+  unknownFares?: boolean;
   legs: TransportLeg[];
   totalDurationMin: number;
   summary: string;

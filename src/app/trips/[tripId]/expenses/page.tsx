@@ -3,15 +3,17 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import { ActionBar } from "@/components/layout/action-bar";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { HandCoins, Plus, Receipt, Search, Trash2 } from "@/components/icons";
+import { Plus, Receipt, Search } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Segmented } from "@/components/ui/input";
 import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/card";
-import { ExpenseSheet, type ExpensePreset } from "@/components/expenses/expense-sheet";
+import dynamic from "next/dynamic";
+import type { ExpensePreset } from "@/components/expenses/expense-sheet";
+const ExpenseSheet=dynamic(()=>import("@/components/expenses/expense-sheet").then(m=>m.ExpenseSheet),{ssr:false});
 import { SharedBudget } from "@/components/expenses/shared-budget";
 import { ReceiptScanner } from "@/components/expenses/receipt-scanner";
-import { SettleSheet } from "@/components/expenses/settle-sheet";
+const SettleSheet=dynamic(()=>import("@/components/expenses/settle-sheet").then(m=>m.SettleSheet),{ssr:false});
 import { useTrip } from "@/components/trip/trip-provider";
 import { useExchangeRates } from "@/hooks/use-exchange-rates";
 import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
@@ -33,6 +35,7 @@ export default function ExpensesPage() {
     const [preset, setPreset] = useState<ExpensePreset | null>(null);
     const [open, setOpen] = useState(false);
     const [settleOpen, setSettleOpen] = useState(false);
+    const [view,setView]=useState<"expenses"|"fund"|"insights">("expenses");
     const [owner, setOwner] = useState<OwnerFilter>("all");
     const [category, setCategory] = useState<ExpenseCategory | null>(null);
     const [day, setDay] = useState<string | null>(null);
@@ -49,7 +52,6 @@ export default function ExpensesPage() {
     }), [expenses, settlements, members, me.id, trip.currency, convert]);
     const groups = useMemo(() => groupByDay(filterExpenses(expenses, { owner, category, day, query: search }, me.id, memberName), stats.krwOf), [expenses, owner, category, day, search, me.id, memberName, stats.krwOf]);
     const balance = Math.round(stats.balances.get(me.id) ?? 0);
-    const myTransfers = stats.transfers.filter((t) => t.from === me.id || t.to === me.id);
     const dayTotals = Array.from(stats.byDay).sort(([a], [b]) => a.localeCompare(b));
     const maxDay = Math.max(1, ...dayTotals.map(([, n]) => n));
     const replace = (e: Expense) => query.setData((p) => {
@@ -156,26 +158,14 @@ export default function ExpensesPage() {
           <Skeleton className="h-20"/>
           <Skeleton className="h-48"/>
         </div>) : (<>
-          <Card>
-            <p className="text-sm text-ink-muted">{translateUI(balance > 0 ? "내가 받을 돈" : balance < 0 ? "내가 보낼 돈" : "남은 정산")}</p>
-            <p className="mt-1 break-all text-4xl font-bold tabular">{translateUI(money(Math.abs(balance)))}</p>
-            {translateUI(myTransfers.map((t) => (<p key={`${t.from}-${t.to}`} className="mt-1 text-sm text-ink-muted">
-                {translateUI(memberName(t.from))} → {translateUI(memberName(t.to))} · {translateUI(money(t.amount))}
-              </p>)))}
-            <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-              <div>
-                <p className="text-xs text-ink-muted">{translateUI("여행 총지출")}</p>
-                <p className="font-semibold">{translateUI(money(stats.totalKrw))}</p>
-                <p className="text-xs text-ink-muted">
-                  {translateUI(formatMoney(stats.totalLocal, trip.currency))}
-                  {translateUI(stats.hasOtherCurrency ? " + 기타 통화" : "")}
-                </p>
-              </div>
-              <Button variant="soft" onClick={() => setSettleOpen(true)}>
-                <HandCoins />{translateUI("정산하기")}</Button>
-            </div>
+          <Card className="p-5">
+            <p className="text-xs font-medium text-ink-muted">{translateUI("여행 총지출")}</p>
+            <p className="mt-1 text-[32px] font-bold tracking-tight tabular">{money(stats.totalKrw)}</p>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4"><div><p className="text-xs text-ink-muted">{translateUI(balance>0?"내가 받을 돈":balance<0?"내가 보낼 돈":"남은 정산")}</p><p className="mt-1 text-lg font-semibold tabular">{money(Math.abs(balance))}</p></div><Button onClick={()=>setSettleOpen(true)}>{translateUI(balance<0?"송금하기":balance>0?"정산 확인":"정산 내역")}</Button></div>
           </Card>
-          <SharedBudget />
+          <Segmented className="mt-4" value={view} onChange={setView} options={[{value:"expenses",label:translateUI("지출 내역")},{value:"fund",label:translateUI("공동 예산")},{value:"insights",label:translateUI("지출 분석")}]} />
+          {view==="fund"&&<div className="mt-4"><SharedBudget/></div>}
+          {view==="insights"&&<>
           {translateUI(dayTotals.length > 0 && (<section className="mt-5">
               <div className="mb-2 flex justify-between">
                 <h2 className="text-sm font-semibold">{translateUI("날짜별 지출")}</h2>
@@ -189,7 +179,7 @@ export default function ExpensesPage() {
                   </button>)))}
               </div>
             </section>))}
-          {translateUI(expenses.length > 0 && (<details className="mt-4 rounded-2xl bg-white p-4">
+          {translateUI(expenses.length > 0 && (<details open className="mt-4 rounded-2xl bg-white p-4">
               <summary className="min-h-11 cursor-pointer text-sm font-semibold">{translateUI("카테고리 · 멤버별 지출")}</summary>
               <div className="mt-2 space-y-2">
                 {translateUI(stats.byCategory.map(({ category: c, krw }) => (<p key={c} className="flex justify-between text-sm">
@@ -205,7 +195,8 @@ export default function ExpensesPage() {
                 </div>
               </div>
             </details>))}
-          <section className="mt-5 space-y-3">
+          </>}
+          {view==="expenses"&&<section className="mt-5 space-y-3">
             <Segmented value={owner} onChange={setOwner} options={[
                 { value: "all", label: "전체" },
                 { value: "paid", label: "내가 낸 것" },
@@ -256,15 +247,12 @@ export default function ExpensesPage() {
                             <span className="text-xs text-ink-muted">{translateUI(money(stats.krwOf.get(e.id) ?? 0))}</span>
                           </span>
                         </button>
-                        <button type="button" aria-label={`${e.description || "지출"} 삭제`} disabled={!online} className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-muted" onClick={() => remove(e)}>
-                          <Trash2 className="h-4 w-4"/>
-                        </button>
                       </li>))}
                   </ul>
                 </div>)))}
-          </section>
+          </section>}
         </>)}
-      <ActionBar className="bg-background py-2">
+      {view==="expenses"&&<ActionBar className="border-t border-border bg-white py-3">
         <ReceiptScanner onResult={(p) => {
             setEditing(null);
             setPreset(p);
@@ -272,8 +260,8 @@ export default function ExpensesPage() {
         }}/>
         <Button className="flex-1" onClick={add} disabled={!online}>
           <Plus />{translateUI("지출 기록")}</Button>
-      </ActionBar>
-      <ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} preset={preset} defaultDay={day} onSubmit={save} onDelete={remove}/>
-      <SettleSheet open={settleOpen} onOpenChange={setSettleOpen} transfers={stats.transfers}/>
+      </ActionBar>}
+      {open&&<ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} preset={preset} defaultDay={day} onSubmit={save} onDelete={remove}/>}
+      {settleOpen&&<SettleSheet open={settleOpen} onOpenChange={setSettleOpen} transfers={stats.transfers}/>}
     </TabPage>);
 }

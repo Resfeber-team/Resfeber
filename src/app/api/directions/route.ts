@@ -53,6 +53,8 @@ export async function POST(request: Request) {
   if (!valid(body.from) || !valid(body.to)) return NextResponse.json({ error: "출발지와 도착지가 필요해요." }, { status: 400 });
   if (!takeBudget(user.id, 1)) return tooMany();
   const mode = body.mode ?? "AUTO";
+  if(!["AUTO","WALK","TRANSIT","DRIVE"].includes(mode))return NextResponse.json({error:"잘못된 이동 수단이에요."},{status:400});
+  if(body.departureTime && (typeof body.departureTime!=="string" || !Number.isFinite(Date.parse(body.departureTime))))return NextResponse.json({error:"출발 시간을 확인해 주세요."},{status:400});
   try {
     const route =
       mode === "AUTO"

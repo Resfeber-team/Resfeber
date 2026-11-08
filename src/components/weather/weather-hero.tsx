@@ -53,7 +53,7 @@ export function WeatherHero({ place, current, today }: {
     const translateUI = useTranslation();
     const cond = conditionFor(current.id, current.night);
     const reduce = useReducedMotion();
-    return (<div className="relative isolate overflow-hidden rounded-[28px] p-5 text-white shadow-float">
+    return (<div className="relative isolate min-h-[245px] shrink-0 overflow-hidden rounded-[28px] p-5 text-white shadow-float">
       <WeatherBackdrop cond={cond}/>
       <div className="relative flex items-start justify-between">
         <div className="min-w-0">

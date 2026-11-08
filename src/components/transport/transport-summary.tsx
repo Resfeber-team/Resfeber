@@ -1,6 +1,7 @@
 "use client";
+import {templateSummary} from "@/lib/transport-summary";
 import { useTranslation } from "@/components/i18n/language-provider";
-import { useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { format } from "date-fns";
 import { Loader2, RefreshCw, Sparkles, Ticket, TrainFront } from "@/components/icons";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import { useTransportSummaries } from "@/hooks/use-trip-data";
 import { formatMoney } from "@/lib/constants";
 import { formatDate } from "@/lib/date";
 import type { ScheduleItem, TransportSummary } from "@/types/db";
+function narrative(summary:TransportSummary,t:(value:string)=>string){const route=summary.route_json;return !route?"":route.unknownFares?t("일부 구간의 요금을 확인하지 못했어요. 구간별 요금을 확인해 주세요."):templateSummary(route.legs,summary.total_cost??0,summary.currency,route.passes,t);}
 export function TransportSummaryCard({ date, items }: {
     date: string;
     items: ScheduleItem[];
@@ -22,11 +24,13 @@ export function TransportSummaryCard({ date, items }: {
     const { data: summaries, setData } = useTransportSummaries(trip.id);
     const [loading, setLoading] = useState(false);
     const [open, setOpen] = useState(false);
-    const summary = summaries.find((s) => s.date === date) ?? null;
+    const stored = summaries.find((s) => s.date === date) ?? null;
+    const summary = stored?.route_json?.pricingVersion===3 ? stored : null;
     const linked = items.filter((i) => i.marker_id).length;
     const tagged = markers.filter((m) => m.date_tag === date).length;
     const canCompute = linked >= 2 || tagged >= 2;
-    const compute = async () => {
+    const autoAttempt=useRef("");
+    const compute = useCallback(async (showDetails=true) => {
         setLoading(true);
         try {
             const res = await fetch("/api/transport", {
@@ -39,7 +43,7 @@ export function TransportSummaryCard({ date, items }: {
                 throw new Error(data.error ?? "계산하지 못했어요.");
             const saved = data.summary as TransportSummary;
             setData((prev) => [...prev.filter((s) => s.date !== date), saved]);
-            setOpen(true);
+            if(showDetails)setOpen(true);
         }
         catch (e) {
             toast.error(translateUI(e instanceof Error ? e.message : "계산하지 못했어요."));
@@ -47,7 +51,8 @@ export function TransportSummaryCard({ date, items }: {
         finally {
             setLoading(false);
         }
-    };
+    },[trip.id,date,setData,translateUI]);
+    useEffect(()=>{if(!stored||stored.route_json?.pricingVersion===3||!canCompute)return;const key=`${stored.id}:${stored.created_at}`;if(autoAttempt.current===key)return;autoAttempt.current=key;void compute(false);},[stored,canCompute,compute]);
     return (<>
       <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-border/60">
         <div className="flex items-center gap-3">
@@ -56,12 +61,12 @@ export function TransportSummaryCard({ date, items }: {
           </span>
           <div className="flex-1">
             <p className="text-xs font-semibold text-ink-muted">{translateUI("예상 교통비")}</p>
-            {translateUI(summary ? (<Money amount={summary.total_cost ?? 0} currency={summary.currency} className="text-lg font-bold" krwClassName="text-xs font-semibold"/>) : (<p className="text-sm font-semibold text-ink-muted">{translateUI(canCompute ? "아직 계산 전이에요" : "장소를 2곳 이상 연결하면 계산할 수 있어요")}</p>))}
+            {translateUI(summary ? (summary.total_cost==null ? <p className="text-sm font-semibold">{translateUI("일부 요금 확인 필요")}</p> : <Money amount={summary.total_cost} currency={summary.currency} className="text-lg font-bold" krwClassName="text-xs font-semibold"/>) : (<p className="text-sm font-semibold text-ink-muted">{translateUI(canCompute ? "아직 계산 전이에요" : "장소를 2곳 이상 연결하면 계산할 수 있어요")}</p>))}
           </div>
           {translateUI(summary && (<Button variant="soft" size="sm" onClick={() => setOpen(true)}>{translateUI("상세 보기")}</Button>))}
         </div>
-        {translateUI(summary?.route_json?.summary && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{translateUI(summary.route_json.summary)}</p>)}
-        <Button variant={summary ? "ghost" : "secondary"} size="sm" className="mt-3 w-full" onClick={compute} disabled={!canCompute || loading}>
+        {translateUI(summary?.route_json?.summary && <p className="mt-3 line-clamp-2 text-sm text-ink-muted">{narrative(summary,translateUI)}</p>)}
+        <Button variant={summary ? "ghost" : "secondary"} size="sm" className="mt-3 w-full" onClick={()=>compute()} disabled={!canCompute || loading}>
           {translateUI(loading ? <Loader2 className="animate-spin"/> : summary ? <RefreshCw /> : <Sparkles />)}
           {translateUI(loading ? "경로 계산 중…" : summary ? "다시 계산" : "교통비 계산하기")}
         </Button>
@@ -80,10 +85,10 @@ export function TransportDetailSheet({ open, onOpenChange, summary }: {
       {translateUI(route ? (<div className="flex flex-col gap-5">
           <div className="rounded-2xl bg-primary p-4 text-white">
             <p className="text-sm text-light">{translateUI("합계 · 이동 ")}{translateUI(route.totalDurationMin)}{translateUI("분")}</p>
-            <Money amount={summary.total_cost ?? 0} currency={summary.currency} className="text-2xl font-bold" krwClassName="text-sm text-white/70"/>
+            {summary.total_cost==null?<p className="text-xl font-bold">{translateUI("일부 요금 확인 필요")}</p>:<Money amount={summary.total_cost} currency={summary.currency} className="text-2xl font-bold" krwClassName="text-sm text-white/70"/>}
             <p className="mt-3 flex gap-2 text-sm leading-relaxed text-white/90">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent"/>
-              {translateUI(route.summary)}
+              {narrative(summary,translateUI)}
             </p>
           </div>
 

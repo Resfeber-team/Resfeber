@@ -1,6 +1,6 @@
 import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
-import { estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
+import { currencyAt, estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
 
 export type DirectionsMode = "TRANSIT" | "WALK" | "DRIVE";
 type LatLng = { lat: number; lng: number };
@@ -106,6 +106,7 @@ export function takeBudget(userId: string, cost: number) {
   const now = Date.now();
   const b = budgets.get(userId);
   if (!b || now - b.start > 10 * 60e3) {
+    if(budgets.size>1000)budgets.forEach((value,id)=>{if(now-value.start>10*60e3)budgets.delete(id);});
     budgets.set(userId, { start: now, used: cost });
     return true;
   }
@@ -148,6 +149,7 @@ async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode,
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   // 외부 API 오류는 '경로 없음'과 구분해 캐시하지 않는다
   if (!res.ok) throw new UpstreamError(`routes ${res.status}`);
@@ -198,16 +200,17 @@ async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode,
     }
   }
 
-  const fare = raw.travelAdvisory?.transitFare;
+  const rawFare = raw.travelAdvisory?.transitFare;
+  const fare = rawFare && Number(rawFare.units??0)+(rawFare.nanos??0)/1e9>0 ? rawFare : undefined;
   const transitSteps = steps.filter((s) => s.transit);
   // 목적지 도착 = 마지막 하차 시각 + 이후 도보 시간
   const lastTransitIdx = steps.map((s) => Boolean(s.transit)).lastIndexOf(true);
   const lastAlight = transitSteps[transitSteps.length - 1]?.transit?.arrivalTime ?? null;
   const afterSec = lastTransitIdx >= 0 ? steps.slice(lastTransitIdx + 1).reduce((x, s) => x + s.durationSec, 0) : 0;
   const arrival = lastAlight ? new Date(new Date(lastAlight).getTime() + afterSec * 1000).toISOString() : null;
-  const currency = fare?.currencyCode ?? (to.lat >= 33 && to.lat <= 39 && to.lng >= 124 && to.lng <= 132 ? "KRW" : to.lat >= 21 && to.lat <= 26 && to.lng >= 119 && to.lng <= 123 ? "TWD" : to.lat >= 24 && to.lat <= 46 && to.lng >= 122 && to.lng <= 146 ? "JPY" : "USD");
-  for (const step of steps) step.fare = estimateStepFare(step.mode, step.distanceM, currency, step.transit?.vehicle);
-  const estimate = mode === "DRIVE" ? estimateStepFare("DRIVE",raw.distanceMeters??0,currency) : sumFares(steps.map(s=>s.fare!),currency);
+  const currency = fare?.currencyCode ?? currencyAt(to);
+  for (const step of steps) step.fare = estimateStepFare(step.mode, step.distanceM, currency, step.transit?.vehicle,{...to,line:step.transit?.lineName});
+  const estimate = mode === "DRIVE" ? estimateStepFare("DRIVE",raw.distanceMeters??0,currency,null,to) : sumFares(steps.map(s=>s.fare!),currency);
   const value: DirectionsRoute = {
     fareEstimate: fare ? {amount:Number(fare.units??0)+(fare.nanos??0)/1e9,currency:fare.currencyCode,source:"api"} : estimate,
     mode,

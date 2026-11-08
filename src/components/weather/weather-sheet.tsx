@@ -14,7 +14,7 @@ import { useTripWeather } from "@/components/weather/use-trip-weather";
 import { TIP_TONE, conditionFor, dayLabel, daysBetween, forecastAvailableFrom, hourLabel, outdoorUnfriendly, tempColor, weatherTips, type WeatherTip, } from "@/lib/weather";
 import { cn } from "@/lib/utils";
 /** 일정 화면의 스와이프 제스처로 터치가 새지 않게 막는다 */
-const stopTouch = { onTouchStart: (e: React.TouchEvent) => e.stopPropagation(), onTouchEnd: (e: React.TouchEvent) => e.stopPropagation() };
+
 type Slot = {
     key: string;
     label: string;
@@ -34,7 +34,7 @@ export function HourlyStrip({ slots, dark }: {
     dark?: boolean;
 }) {
     const translateUI = useTranslation();
-    return (<ul {...stopTouch} data-vaul-no-drag="" aria-label={translateUI("시간대별 예보")} className="no-scrollbar -mx-1 flex snap-x gap-1 overflow-x-auto px-1">
+    return (<ul data-vaul-no-drag="" aria-label={translateUI("시간대별 예보")} className="no-scrollbar -mx-1 flex snap-x gap-1 overflow-x-auto px-1">
       {translateUI(slots.map((s, i) => {
             const c = conditionFor(s.id, s.night);
             return (<motion.li key={s.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.025, duration: 0.25 }} className={cn("flex w-[54px] shrink-0 snap-start flex-col items-center gap-1 rounded-2xl py-2.5", s.now && (dark ? "bg-white/15" : "bg-primary/[0.07]"), !s.now && s.bad === "rain" && (dark ? "bg-white/10" : "bg-sky-soft"), !s.now && s.bad === "temp" && (dark ? "bg-white/10" : "bg-accent-soft"))}>
@@ -147,7 +147,7 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: {
     const firstHidden = lastForecast ? days.find((d) => d > lastForecast && d >= localToday) : undefined;
     const tips = activeDay ? weatherTips(activeDay, hourly.filter((h) => h.date === activeDay.date), activeDay.date === localToday ? current : null) : [];
     const activeLabel = activeDay ? dayLabel(activeDay.date, days, localToday) : null;
-    return (<span className="contents" {...stopTouch}>
+    return (<>
       <BottomSheet open={open} onOpenChange={onOpenChange} title={translateUI(`${place} 날씨`)} description={translateUI("여행지 현지 날씨예요")} bodyClassName="flex flex-col gap-3 pt-2">
         {translateUI(loading ? (<>
             <Skeleton className="h-[260px] rounded-[28px]"/>
@@ -205,5 +205,5 @@ export function WeatherSheet({ open, onOpenChange, focusDate }: {
               </Section>))}
           </>))}
       </BottomSheet>
-    </span>);
+    </>);
 }

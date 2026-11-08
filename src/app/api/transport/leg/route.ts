@@ -1,3 +1,4 @@
+import {takeBudget} from "@/lib/server/directions";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { computeLeg } from "@/lib/server/routes";
@@ -15,10 +16,12 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
 
-  const { from, to, currency } = (await request.json()) as { from: Point; to: Point; currency: string };
-  const valid = (p: Point) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
+  const { from, to, currency } = (await request.json().catch(()=>({}))) as { from: Point; to: Point; currency: string };
+  const valid = (p: Point) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat)<=90 && Math.abs(p.lng)<=180 && typeof p.name==="string" && p.name.length<=300;
   if (!valid(from) || !valid(to)) return NextResponse.json({ error: "잘못된 요청이에요." }, { status: 400 });
 
+  if(typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency))return NextResponse.json({error:"잘못된 요청이에요."},{status:400});
+  if(!takeBudget(user.id,3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
   const leg = await computeLeg(from, to, new Date(Date.now() + 5 * 60000), currency || "JPY", key);
   return NextResponse.json({ leg });
 }

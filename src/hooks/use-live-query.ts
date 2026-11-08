@@ -43,6 +43,11 @@ function readCache<T>(key: string): T | undefined {
   }
 }
 
+const pendingWrites=new Map<string,unknown>();
+let persistTimer:ReturnType<typeof setTimeout>|null=null;
+function flushCacheWrites(){if(persistTimer)clearTimeout(persistTimer);persistTimer=null;pendingWrites.forEach((value,key)=>{try{window.localStorage.setItem(`rf:${key}`,JSON.stringify(value));}catch{}});pendingWrites.clear();}
+function persistCache(key:string,value:unknown){if(typeof window==="undefined")return;pendingWrites.set(key,value);if(!persistTimer)persistTimer=setTimeout(flushCacheWrites,200);}
+
 export function writeCache<T>(key: string, value: T) {
   const e = store.get(key);
   if (e) {
@@ -50,11 +55,7 @@ export function writeCache<T>(key: string, value: T) {
     if (e.inflight) e.dirty = true;
     setEntry(e, { data: value, hasData: true });
   }
-  try {
-    window.localStorage.setItem(`rf:${key}`, JSON.stringify(value));
-  } catch {
-    // 저장 공간 부족 등은 무시
-  }
+  persistCache(key,value);
 }
 
 function setEntry(e: Entry, patch: Partial<Pick<Entry, "data" | "hasData" | "loading" | "error" | "fetchedAt">>) {
@@ -86,6 +87,7 @@ function getEntry(key: string, fetcher: () => Promise<unknown>, initial: unknown
     };
     e.snapshot = { data: e.data, loading: e.loading, error: e.error };
     store.set(key, e);
+    if(store.size>100){for(const [oldKey,old]of Array.from(store)){if(store.size<=100)break;if(old.refs===0&&old.listeners.size===0&&!old.inflight&&oldKey!==key){if(old.releaseTimer)clearTimeout(old.releaseTimer);if(old.timer)clearTimeout(old.timer);if(old.channel)void createClient().removeChannel(old.channel);store.delete(oldKey);}}}
   }
   e.fetcher = fetcher;
   return e;
@@ -110,11 +112,7 @@ function refresh(key: string) {
         loading: false,
         fetchedAt: Date.now(),
       });
-      try {
-        window.localStorage.setItem(`rf:${key}`, JSON.stringify(result));
-      } catch {
-        // 무시
-      }
+      persistCache(key,result);
     })
     .catch((err) => setEntry(e, { error: err, loading: false }))
     .finally(() => {
@@ -163,11 +161,12 @@ function detach(key: string) {
     createClient().removeChannel(e.channel);
     e.channel = null;
     e.fetchedAt = 0; // 구독이 끊긴 동안의 변경은 다음 마운트 때 다시 조회
-  }, 30_000);
+  }, 5_000);
 }
 
 if (typeof window !== "undefined") {
-  const refreshActive = () => store.forEach((e, key) => e.refs > 0 && refresh(key));
+  const refreshActive = () => store.forEach((e, key) => e.refs > 0 && Date.now()-e.fetchedAt>FRESH_MS && refresh(key));
+  window.addEventListener("pagehide",flushCacheWrites);
   window.addEventListener("online", refreshActive);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refreshActive();

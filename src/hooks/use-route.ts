@@ -49,7 +49,7 @@ async function post<T>(body: unknown): Promise<T> {
 export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string) {
   // 대중교통은 출발 시각(지정 없으면 현재 15분 단위)에 따라 결과가 달라진다
   const slot = mode === "TRANSIT" || mode === "AUTO" ? Math.floor(new Date(departureTime ?? Date.now()).getTime() / (15 * 60e3)) : 0;
-  const key = `rf:dir:v3:${getClientLanguage()}:${r5(from)}>${r5(to)}:${mode}:${slot}`;
+  const key = `rf:dir:v4:${getClientLanguage()}:${r5(from)}>${r5(to)}:${mode}:${slot}`;
   const timeless = mode === "WALK" || mode === "DRIVE";
   const stored = timeless ? storageGet<DirectionsRoute | null>(key) : undefined;
   if (stored) return Promise.resolve(stored);
@@ -69,7 +69,7 @@ export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode |
 }
 
 export function fetchLegs(points: LatLng[]) {
-  const key = `rf:legs:v3:${getClientLanguage()}:${points.map(r5).join("|")}`;
+  const key = `rf:legs:v4:${getClientLanguage()}:${points.map(r5).join("|")}`;
   const stored = storageGet<(DirectionsRoute | null)[]>(key);
   if (stored) return Promise.resolve(stored);
   const hit = memoGet(key);

@@ -6,13 +6,13 @@ import { ArrowRight, Check, Share2 } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { useExchangeRates } from "@/hooks/use-exchange-rates";
-import { PaymentSection } from "@/components/settings/payment-section";
-import { Input, Select } from "@/components/ui/input";
+import Link from "next/link";
+import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/card";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
 import { useOnline } from "@/hooks/use-online";
-import { CURRENCIES, formatMoney } from "@/lib/constants";
+import { formatMoney } from "@/lib/constants";
 import { kakaoPayLink, tossLink, type Transfer } from "@/lib/settlement";
 import { insertSettlement, deleteSettlement } from "@/lib/expense-actions";
 export function SettleSheet({ open, onOpenChange, transfers }: {
@@ -21,7 +21,7 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
     transfers: Transfer[];
 }) {
     const translateUI = useTranslation();
-    const { trip, me, memberById, memberName, displayCurrency, setDisplayCurrency } = useTrip();
+    const { trip, me, memberById, memberName, displayCurrency } = useTrip();
     const { convert } = useExchangeRates();
     const money = (krw: number) => { const value = convert(krw, "KRW", displayCurrency); return Number.isFinite(value) ? formatMoney(value, displayCurrency) : formatMoney(krw, "KRW"); };
     const { data: expenses } = useExpenses(trip.id);
@@ -115,44 +115,35 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
         }
     };
     return (<BottomSheet open={open} onOpenChange={onOpenChange} title={translateUI("정산하기")} description={translateUI("잔액을 기준으로 송금 경로를 정리했어요")}>
-      <div className="space-y-4"><label className="flex items-center justify-between gap-3 text-sm font-semibold">{translateUI("표시 통화")}<Select className="w-28" aria-label={translateUI("정산 통화")} value={displayCurrency} onChange={e => setDisplayCurrency(e.target.value)}>{translateUI(CURRENCIES.map(c => <option key={c.code} value={c.code}>{translateUI(c.code)}</option>))}</Select></label>{translateUI(displayCurrency !== "KRW" && <p className="text-xs text-ink-muted">{translateUI("선택한 통화로 환산해 보여드려요. 토스·카카오페이 송금과 완료 기록은 원화 기준이에요.")}</p>)}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between text-xs text-ink-muted"><span>{translateUI("송금 완료는 실제 송금 후 기록해 주세요.")}</span><Link href={`/trips/${trip.id}/more/settings#payment`} className="shrink-0 font-semibold text-primary">{translateUI("송금 앱 설정")}</Link></div>
+        {displayCurrency!=="KRW"&&<p className="text-xs text-ink-muted">{translateUI("표시는 선택 통화, 송금과 완료 기록은 원화 기준이에요.")}</p>}
         {translateUI(!online && <p className="text-sm text-ink-muted">{translateUI("온라인에 연결하면 송금을 기록할 수 있어요.")}</p>)}
         {translateUI(!transfers.length ? (<EmptyState icon={<Check />} title={translateUI("모두 정산됐어요")} description={translateUI("남은 송금이 없어요.")}/>) : (transfers.map((t) => {
             const key = `${t.from}:${t.to}`;
             const involved = me.id === t.from || me.id === t.to;
             const to = memberById(t.to);
             const kakao = kakaoPayLink(to?.profile?.kakaopay_code);
-            return (<div key={key} className="rounded-2xl border border-border p-4">
+            return (<div key={key} className="border-b border-border py-4 first:pt-0">
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   <span className="truncate">{translateUI(memberName(t.from))}</span>
                   <ArrowRight className="h-4 w-4 shrink-0"/>
                   <span className="truncate">{translateUI(memberName(t.to))}</span>
                 </p>
                 <p className="mt-2 text-2xl font-bold tabular">{translateUI(money(t.amount))}</p>
-                {translateUI(t.from === me.id && (<div className="mt-3 flex gap-2">
-                    <Button asChild size="sm">
-                      <a href={tossLink(to?.profile?.toss_id, Number(amounts[key] ?? t.amount))}>{translateUI("토스로 송금")}</a>
-                    </Button>
-                    {translateUI(kakao && (<Button variant="outline" asChild size="sm">
-                        <a href={kakao} target="_blank" rel="noreferrer">{translateUI("카카오페이")}</a>
-                      </Button>))}
-                  </div>))}
-                {translateUI(involved && (<div className="mt-3 space-y-2">
-                    <label className="flex items-center gap-2 text-xs text-ink-muted">{translateUI("실제 송금액")}<Input aria-label={translateUI("실제 송금액")} className="w-36 text-right tabular" inputMode="numeric" value={amounts[key] ?? String(t.amount)} onChange={(e) => setAmounts((p) => ({
-                        ...p,
-                        [key]: e.target.value.replace(/[^0-9]/g, ""),
-                    }))}/>{translateUI("원")}</label>
-                    <Button variant="soft" className="w-full" disabled={!!busy || !online} onClick={() => markDone(t)}>
-                      {translateUI(busy === key ? "기록 중…" : t.from === me.id ? "송금 완료 기록" : "받은 금액 기록")}
-                    </Button>
-                  </div>))}
+                {involved&&<div className="mt-3 flex items-center gap-2">
+                  {t.from===me.id&&(to?.profile?.toss_id||kakao)&&<Button asChild className="flex-1"><a href={to?.profile?.toss_id?tossLink(to.profile.toss_id,Number(amounts[key]??t.amount)):kakao!} target="_blank" rel="noreferrer">{translateUI("송금하기")}</a></Button>}
+                  <Button variant={t.from===me.id?"soft":"default"} className="flex-1" disabled={!!busy||!online} onClick={()=>markDone(t)}>{translateUI(busy===key?"기록 중…":t.from===me.id?"완료 기록":"받았어요")}</Button>
+                </div>}
+                {t.from===me.id&&!to?.profile?.toss_id&&!kakao&&<p className="mt-2 text-xs text-ink-muted">{translateUI("받는 멤버가 송금 앱을 연결하면 바로 송금할 수 있어요.")}</p>}
+                {involved&&<details className="mt-1"><summary className="min-h-11 cursor-pointer py-3 text-xs text-ink-muted">{translateUI("일부 금액만 정산")}</summary><label className="flex items-center justify-between gap-3 text-sm">{translateUI("실제 송금액")}<Input aria-label={translateUI("실제 송금액")} className="w-36 text-right tabular" inputMode="numeric" value={amounts[key]??String(t.amount)} onChange={e=>setAmounts(p=>({...p,[key]:e.target.value.replace(/[^0-9]/g,"")}))}/>{translateUI("원")}</label></details>}
               </div>);
         })))}
         <Button variant="outline" className="w-full" onClick={share}>
           <Share2 />{translateUI("정산 결과 공유")}</Button>
-        <details><summary className="min-h-11 cursor-pointer text-sm font-semibold">{translateUI("내 송금 링크 등록 · 수정")}</summary><PaymentSection /></details>
-        {translateUI(history.data.length > 0 && (<section>
-            <h3 className="mb-2 font-semibold">{translateUI("송금 기록")}</h3>
+
+        {translateUI(history.data.length > 0 && (<details>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{translateUI("송금 기록")}</summary>
             <ul className="divide-y divide-border">
               {translateUI(history.data.map((s) => (<li key={s.id} className="py-3">
                   <p className="text-sm">
@@ -162,7 +153,7 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
                   {translateUI((s.from_user === me.id || s.to_user === me.id) && (<Button variant="ghost" size="sm" disabled={!!busy || !online} onClick={() => undo(s.id)}>{translateUI("완료 기록 취소")}</Button>))}
                 </li>)))}
             </ul>
-          </section>))}
+          </details>))}
       </div>
     </BottomSheet>);
 }
