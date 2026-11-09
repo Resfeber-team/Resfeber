@@ -110,7 +110,7 @@ export function RailBoard({ data, loading, onRefresh }: { data: LiveRail; loadin
         <StatusPill normal={data.status.normal} />
         <RefreshButton loading={loading} onClick={onRefresh} />
       </div>
-      {!data.status.normal && data.status.text && (
+      {data.status.normal === false && data.status.text && (
         <p className="mt-2 flex gap-1.5 rounded-xl bg-warning/10 px-2.5 py-2 text-[12px] leading-relaxed text-ink">
           <Warning weight="fill" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
           <span>{data.status.text}</span>
@@ -139,8 +139,9 @@ export function BusBoard({ data, loading, onRefresh }: { data: LiveBus; loading:
   );
 }
 
-function StatusPill({ normal }: { normal: boolean }) {
+function StatusPill({ normal }: { normal: boolean | null }) {
   const t = useTranslation();
+  if (normal === null) return null;
   return (
     <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold", normal ? "bg-success/10 text-success" : "bg-warning/15 text-warning")}>
       {normal ? t("정상 운행") : t("운행 정보 있음")}
