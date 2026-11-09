@@ -14,7 +14,7 @@ import { ScheduleItemSheet, type ItemDraft } from "@/components/schedule/item-sh
 import { TimelineItem } from "@/components/schedule/timeline-item";
 import { useScheduleItems } from "@/hooks/use-trip-data";
 import { MealPreferencesButton } from "@/components/schedule/meal-preferences";
-import { mealPreferences, showMealItem } from "@/lib/meal-preferences";
+import { mealPreferences, mealsForDay, showMealItem } from "@/lib/meal-preferences";
 import { CATEGORY_META } from "@/lib/constants";
 import { todayISO, tripDays } from "@/lib/date";
 import { insertByTime, isMeal, renumber, sortByTime, sortItems } from "@/lib/schedule";
@@ -51,16 +51,18 @@ export function ScheduleView({ slots }: {
     const [editing, setEditing] = useState<ScheduleItem | null>(null);
     const [pendingMarkerId, setPendingMarkerId] = useState<string | null>(null);
     const preferences = mealPreferences(trip);
-    const mealKey = preferences.meals.join(",");
+    // 기본값·날짜별 설정이 바뀌면 빈 식사 칸을 다시 채운다
+    const mealKey = `${preferences.enabled}:${preferences.meals.join(",")}:${JSON.stringify(trip.meal_slots_by_day ?? {})}`;
     const date = days[Math.min(index, days.length - 1)];
+    const dayMeals = useMemo(() => (date ? mealsForDay(trip, date).meals : []), [trip, date]);
     useEffect(() => {
         supabase.rpc("ensure_meal_slots", { tid: trip.id }).then(({ error }) => {
             if (error)
                 console.error(error);
             else void refresh();
         });
-    }, [supabase, trip.id, trip.start_date, trip.end_date, preferences.enabled, mealKey, refresh]);
-    const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date && showMealItem(i, preferences.enabled, preferences.meals))), [allItems, date, preferences.enabled, preferences.meals]);
+    }, [supabase, trip.id, trip.start_date, trip.end_date, mealKey, refresh]);
+    const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date && showMealItem(i, dayMeals))), [allItems, date, dayMeals]);
     // 새 일정 추천 시각: 그날 마지막 시간 + 1시간 (없으면 10:00)
     const suggestedTime = useMemo(() => {
         const last = items.map((i) => i.time?.slice(0, 5)).filter((x): x is string => Boolean(x)).sort().pop();
@@ -189,7 +191,7 @@ export function ScheduleView({ slots }: {
           <h1 className="text-[22px] font-extrabold tracking-tight">{translateUI("일정")}</h1>
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate text-xs font-semibold text-ink-muted">{trip.destination ?? trip.name}</p>
-            <MealPreferencesButton />
+            {date && <MealPreferencesButton date={date} dayIndex={Math.min(index, days.length - 1)} />}
           </div>
         </div>
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>

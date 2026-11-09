@@ -23,6 +23,8 @@ export interface Trip {
   currency: string;
   meal_slots_enabled?: boolean;
   meal_slots?: ("breakfast" | "lunch" | "dinner")[];
+  /** 날짜별 식사 슬롯 (있는 날은 기본값 대신 사용) */
+  meal_slots_by_day?: Record<string, ("breakfast" | "lunch" | "dinner")[]> | null;
 }
 
 export interface TripMember {

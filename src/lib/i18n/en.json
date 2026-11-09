@@ -1521,5 +1521,13 @@
   "타베로그에서 찾기 · 예약 정보": "Find on Tabelog · reservation info",
   "친구들과 투표로 정하기": "Decide with a poll",
   "일정에 식사 칸 표시": "Show meal slots in schedule",
-  "이미 등록한 식당은 설정을 꺼도 유지돼요. 함께 여행하는 멤버 모두에게 적용돼요.": "Restaurants you've already added stay even if you turn this off. Applies to everyone on the trip."
+  "이미 등록한 식당은 설정을 꺼도 유지돼요. 함께 여행하는 멤버 모두에게 적용돼요.": "Restaurants you've already added stay even if you turn this off. Applies to everyone on the trip.",
+  "식사 칸 없음": "No meals",
+  "식사 슬롯 설정": "Meal slot settings",
+  "날마다 필요한 끼니만 표시해요.": "Show only the meals you need each day.",
+  "기본값으로 되돌리기": "Reset to default",
+  "기본값 사용 중": "Using default",
+  "이 날만 바뀌어요. 끼니를 모두 끄면 이 날은 식사 칸이 없어요.": "Only this day changes. Turn all meals off to hide meal slots for this day.",
+  "모든 날 기본값": "Default for all days",
+  "따로 정하지 않은 날에 적용돼요.": "Applies to days without their own setting."
 }
