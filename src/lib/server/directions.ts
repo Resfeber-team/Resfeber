@@ -15,6 +15,8 @@ export type TransitInfo = {
   vehicleIcon: string | null;
   headsign: string | null;
   departureStop: string | null;
+  /** 승차 정류장 좌표 (실시간 운행 정보 조회용) */
+  departureLocation: { lat: number; lng: number } | null;
   arrivalStop: string | null;
   departureTime: string | null;
   arrivalTime: string | null;
@@ -53,7 +55,7 @@ type RawStep = {
     headsign?: string;
     stopCount?: number;
     stopDetails?: {
-      departureStop?: { name?: string };
+      departureStop?: { name?: string; location?: { latLng?: { latitude?: number; longitude?: number } } };
       arrivalStop?: { name?: string };
       departureTime?: string;
       arrivalTime?: string;
@@ -182,6 +184,10 @@ async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode,
             vehicleIcon: t.transitLine?.vehicle?.iconUri ?? null,
             headsign: t.headsign ?? null,
             departureStop: t.stopDetails?.departureStop?.name ?? null,
+            departureLocation:
+              t.stopDetails?.departureStop?.location?.latLng?.latitude != null && t.stopDetails.departureStop.location.latLng.longitude != null
+                ? { lat: t.stopDetails.departureStop.location.latLng.latitude, lng: t.stopDetails.departureStop.location.latLng.longitude }
+                : null,
             arrivalStop: t.stopDetails?.arrivalStop?.name ?? null,
             departureTime: t.stopDetails?.departureTime ?? null,
             arrivalTime: t.stopDetails?.arrivalTime ?? null,

@@ -3,7 +3,7 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import { useAssistantAvailable } from "@/hooks/use-assistant";
 import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
 import Link from "next/link";
-import { BarChart3, ChevronRight, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
+import { BarChart3, ChevronRight, TrainFront, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { useTrip } from "@/components/trip/trip-provider";
 import { formatRange } from "@/lib/date";
@@ -14,6 +14,13 @@ const MENU = [
         desc: "현지어 · 읽는 법 · 발음",
         icon: ListChecks,
         color: "#4F46E5",
+    },
+    {
+        href: "transit",
+        label: "실시간 대중교통",
+        desc: "근처 역 운행 상태 · 다음 열차 · 버스",
+        icon: TrainFront,
+        color: "#0284C7",
     },
     {
         href: "flights",
