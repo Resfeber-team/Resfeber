@@ -14,6 +14,7 @@ import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
 import { useOnline } from "@/hooks/use-online";
 import { formatMoney } from "@/lib/constants";
 import { kakaoPayLink, tossLink, type Transfer } from "@/lib/settlement";
+import { copyAmount } from "@/lib/payment-links";
 import { insertSettlement, deleteSettlement } from "@/lib/expense-actions";
 export function SettleSheet({ open, onOpenChange, transfers }: {
     open: boolean;
@@ -124,6 +125,9 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
             const involved = me.id === t.from || me.id === t.to;
             const to = memberById(t.to);
             const kakao = kakaoPayLink(to?.profile?.kakaopay_code);
+            // 일부 정산 금액: 1원 이상, 남은 금액 이하
+            const paymentAmount = Number(amounts[key] ?? t.amount);
+            const validPayment = Number.isSafeInteger(Math.round(paymentAmount)) && paymentAmount >= 1 && paymentAmount <= t.amount;
             return (<div key={key} className="border-b border-border py-4 first:pt-0">
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   <span className="truncate">{translateUI(memberName(t.from))}</span>
@@ -132,9 +136,14 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
                 </p>
                 <p className="mt-2 text-2xl font-bold tabular">{translateUI(money(t.amount))}</p>
                 {involved&&<div className="mt-3 flex items-center gap-2">
-                  {t.from===me.id&&(to?.profile?.toss_id||kakao)&&<Button asChild className="flex-1"><a href={to?.profile?.toss_id?tossLink(to.profile.toss_id,Number(amounts[key]??t.amount)):kakao!} target="_blank" rel="noreferrer">{translateUI("송금하기")}</a></Button>}
+                  {t.from===me.id&&to?.profile?.toss_id&&validPayment&&<Button asChild className="flex-1 bg-[#0064ff] hover:bg-[#0064ff]/90"><a href={tossLink(to.profile.toss_id,paymentAmount)} rel="noreferrer">{translateUI("토스로 보내기")}</a></Button>}
+                  {t.from===me.id&&kakao&&validPayment&&<Button asChild className="flex-1 bg-[#ffeb00] text-[#191919] hover:bg-[#ffeb00]/90"><a href={kakao} rel="noreferrer" onClick={()=>{
+                    // 링크 이동은 그대로 두고(탭 안에서 바로 열려야 함) 금액만 함께 복사
+                    void copyAmount(paymentAmount).then(ok=>ok?toast.success(translateUI("금액 {0}원을 복사했어요. 카카오페이에서 붙여 넣어 주세요.").replace("{0}",Math.round(paymentAmount).toLocaleString("ko-KR"))):toast.error(translateUI("금액을 복사하지 못했어요. 송금 앱에서 직접 입력해 주세요.")));
+                  }}>{translateUI("카카오페이로 보내기")}</a></Button>}
                   <Button variant={t.from===me.id?"soft":"default"} className="flex-1" disabled={!!busy||!online} onClick={()=>markDone(t)}>{translateUI(busy===key?"기록 중…":t.from===me.id?"완료 기록":"받았어요")}</Button>
                 </div>}
+                {t.from===me.id&&!validPayment&&<p role="alert" className="mt-2 text-xs text-danger">{translateUI("송금액은 1원 이상, 남은 금액 이하로 입력해 주세요.")}</p>}
                 {t.from===me.id&&!to?.profile?.toss_id&&!kakao&&<p className="mt-2 text-xs text-ink-muted">{translateUI("받는 멤버가 송금 앱을 연결하면 바로 송금할 수 있어요.")}</p>}
                 {involved&&<details className="mt-1"><summary className="min-h-11 cursor-pointer py-3 text-xs text-ink-muted">{translateUI("일부 금액만 정산")}</summary><label className="flex items-center justify-between gap-3 text-sm">{translateUI("실제 송금액")}<Input aria-label={translateUI("실제 송금액")} className="w-36 text-right tabular" inputMode="numeric" value={amounts[key]??String(t.amount)} onChange={e=>setAmounts(p=>({...p,[key]:e.target.value.replace(/[^0-9]/g,"")}))}/>{translateUI("원")}</label></details>}
               </div>);

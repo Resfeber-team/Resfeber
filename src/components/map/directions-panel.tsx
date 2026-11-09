@@ -17,6 +17,7 @@ import { Input, Segmented } from "@/components/ui/input";
 import { fetchDirections, type DirectionsMode, type DirectionsRoute } from "@/hooks/use-route";
 import { decodePolyline, formatDistance, formatDuration, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
+import { LiveTransitCard } from "@/components/transit/live-transit-card";
 export type DirectionsTarget = {
     name: string;
     lat: number;
@@ -258,6 +259,15 @@ export function DirectionsPanel({ target, onClose }: {
                           {translateUI(s.transit.stopCount != null && ` · ${s.transit.stopCount}정거장`)} · {translateUI(formatDuration(s.durationSec))}
                         </p>
                         <p className="mt-1 text-[13px] font-semibold">{translateUI(s.transit.arrivalStop)}{translateUI(" 하차")}</p>
+                        {s.transit.departureLocation && (
+                          <LiveTransitCard
+                            className="mt-2"
+                            lat={s.transit.departureLocation.lat}
+                            lng={s.transit.departureLocation.lng}
+                            mode={s.transit.vehicle === "BUS" ? "bus" : "rail"}
+                            line={s.transit.line}
+                          />
+                        )}
                       </>) : (<>
                         <p className="text-[14px] font-bold">{translateUI(s.mode === "WALK" ? "걷기" : "이동")} {translateUI(formatDuration(s.durationSec))}</p>
                         <p className="mt-0.5 text-[12.5px] text-ink-muted">

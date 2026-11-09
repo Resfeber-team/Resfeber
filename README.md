@@ -52,6 +52,7 @@ npx supabase status         # API URL, anon key 확인
 | `OPEN_EXCHANGE_RATES_APP_ID` | 실시간 환율 (없으면 참고용 기본 환율) | |
 | `OPENWEATHERMAP_API_KEY` | 날씨 예보 | |
 | `AVIATIONSTACK_API_KEY` | 항공편 운항 상태 | |
+| `ODPT_CONSUMER_KEY` | 일본 대중교통 실시간 운행·다음 열차·버스 ([공공교통 오픈데이터 센터](https://developer.odpt.org/) 무료 등록, 없으면 기능 숨김) | |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` / `LLM_FAST_MODEL` | 여행 비서·일정 추천·영수증 인식·교통비 요약 (Messages API 호환 엔드포인트, 없으면 해당 기능 숨김) | |
 
 ## Supabase 설정
