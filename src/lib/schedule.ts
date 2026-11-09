@@ -1,12 +1,15 @@
-import { Bed, Coffee, ForkKnife, MapPin, Plane, Sun, type AppIcon } from "@/components/icons";
+import { Bed, Coffee, Door, ForkKnife, MapPin, PlaneLanding, PlaneTakeoff, Sun, Ticket, type AppIcon } from "@/components/icons";
 import type { ScheduleItem, ScheduleType } from "@/types/db";
 
 export const MEAL_TYPES: ScheduleType[] = ["breakfast", "lunch", "dinner"];
 
 export const SCHEDULE_META: Record<ScheduleType, { label: string; emoji: string; icon: AppIcon; color: string }> = {
   spot: { label: "장소", emoji: "📍", icon: MapPin, color: "#6366F1" },
-  flight: { label: "항공편", emoji: "✈️", icon: Plane, color: "#0284C7" },
+  flight: { label: "항공편 출발", emoji: "✈️", icon: PlaneTakeoff, color: "#0284C7" },
   checkin: { label: "숙소 체크인", emoji: "🏨", icon: Bed, color: "#A855F7" },
+  checkout: { label: "숙소 체크아웃", emoji: "🧳", icon: Door, color: "#7C3AED" },
+  flight_checkin: { label: "탑승 수속", emoji: "🎫", icon: Ticket, color: "#0369A1" },
+  flight_arrival: { label: "항공편 도착", emoji: "🛬", icon: PlaneLanding, color: "#0EA5E9" },
   breakfast: { label: "아침", emoji: "🍳", icon: Coffee, color: "#F79009" },
   lunch: { label: "점심", emoji: "🍜", icon: Sun, color: "#F43F5E" },
   dinner: { label: "저녁", emoji: "🍽️", icon: ForkKnife, color: "#E11D48" },
@@ -21,7 +24,7 @@ export function sortItems(items: ScheduleItem[]) {
 }
 
 export function sortByTime(items: ScheduleItem[]) {
-  const typeRank: Record<ScheduleType, number> = { flight: 0, checkin: 1, breakfast: 2, spot: 3, lunch: 3, dinner: 3 };
+  const typeRank: Record<ScheduleType, number> = { flight_checkin: 0, flight: 1, flight_arrival: 2, checkout: 3, checkin: 4, breakfast: 5, spot: 6, lunch: 6, dinner: 6 };
   return [...items].sort((a, b) => {
     const t = (a.time ?? "99:99").localeCompare(b.time ?? "99:99");
     return t !== 0 ? t : typeRank[a.type] - typeRank[b.type];

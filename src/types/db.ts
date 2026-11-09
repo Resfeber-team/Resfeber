@@ -111,7 +111,7 @@ export type StoredFlightStatus = FlightStatus & {
   gate_changed_at?: string | null;
 };
 
-export type ScheduleType = "spot" | "flight" | "checkin" | "breakfast" | "lunch" | "dinner";
+export type ScheduleType = "spot" | "flight" | "checkin" | "checkout" | "flight_checkin" | "flight_arrival" | "breakfast" | "lunch" | "dinner";
 
 export interface ScheduleItem {
   id: string;
