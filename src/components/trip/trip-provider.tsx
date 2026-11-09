@@ -9,6 +9,7 @@ type TripContextValue = {
     displayCurrency: string;
     setDisplayCurrency: (currency: string) => void;
     trip: Trip;
+    refreshTrip: () => Promise<void>;
     me: Profile;
     members: TripMember[];
     memberName: (userId: string | null | undefined) => string;
@@ -33,7 +34,7 @@ export function TripProvider({ initialTrip, me, initialMembers, children, }: {
     const translateUI = useTranslation();
     const tripId = initialTrip.id;
     const supabase = createClient();
-    const { data: trip } = useLiveQuery<Trip>(`trip:${tripId}`, async () => {
+    const { data: trip, refresh: refreshTrip } = useLiveQuery<Trip>(`trip:${tripId}`, async () => {
         const { data, error } = await supabase.from("trips").select("*").eq("id", tripId).single();
         if (error)
             throw error;
@@ -71,6 +72,7 @@ export function TripProvider({ initialTrip, me, initialMembers, children, }: {
     const value = useMemo<TripContextValue>(() => ({
         displayCurrency, setDisplayCurrency,
         trip,
+        refreshTrip,
         me,
         members,
         memberName,
@@ -84,7 +86,7 @@ export function TripProvider({ initialTrip, me, initialMembers, children, }: {
         setDateFilter,
         focusMarkerId,
         setFocusMarkerId,
-    }), [displayCurrency, setDisplayCurrency, trip, me, members, memberName, memberById, markers, markersLoading, refreshMarkers, setMarkers, dateFilter, focusMarkerId]);
+    }), [displayCurrency, setDisplayCurrency, trip, refreshTrip, me, members, memberName, memberById, markers, markersLoading, refreshMarkers, setMarkers, dateFilter, focusMarkerId]);
     return <TripContext.Provider value={value}>{translateUI(children)}</TripContext.Provider>;
 }
 export function useTrip() {

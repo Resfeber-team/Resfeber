@@ -13,6 +13,8 @@ import { DayPager, useSwipe } from "@/components/schedule/day-pager";
 import { ScheduleItemSheet, type ItemDraft } from "@/components/schedule/item-sheet";
 import { TimelineItem } from "@/components/schedule/timeline-item";
 import { useScheduleItems } from "@/hooks/use-trip-data";
+import { MealPreferences } from "@/components/schedule/meal-preferences";
+import { mealPreferences, showMealItem } from "@/lib/meal-preferences";
 import { CATEGORY_META } from "@/lib/constants";
 import { todayISO, tripDays } from "@/lib/date";
 import { insertByTime, isMeal, renumber, sortByTime, sortItems } from "@/lib/schedule";
@@ -42,20 +44,23 @@ export function ScheduleView({ slots }: {
     const router = useRouter();
     const { trip, markers, setFocusMarkerId } = useTrip();
     const supabase = createClient();
-    const { data: allItems, setData } = useScheduleItems(trip.id);
+    const { data: allItems, setData, refresh } = useScheduleItems(trip.id);
     const days = useMemo(() => tripDays(trip.start_date, trip.end_date), [trip.start_date, trip.end_date]);
     const [index, setIndex] = useState(() => Math.max(0, days.indexOf(todayISO())));
     const [sheetOpen, setSheetOpen] = useState(false);
     const [editing, setEditing] = useState<ScheduleItem | null>(null);
     const [pendingMarkerId, setPendingMarkerId] = useState<string | null>(null);
+    const preferences = mealPreferences(trip);
+    const mealKey = preferences.meals.join(",");
     const date = days[Math.min(index, days.length - 1)];
     useEffect(() => {
         supabase.rpc("ensure_meal_slots", { tid: trip.id }).then(({ error }) => {
             if (error)
                 console.error(error);
+            else void refresh();
         });
-    }, [supabase, trip.id, trip.start_date, trip.end_date]);
-    const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date)), [allItems, date]);
+    }, [supabase, trip.id, trip.start_date, trip.end_date, preferences.enabled, mealKey, refresh]);
+    const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date && showMealItem(i, preferences.enabled, preferences.meals))), [allItems, date, preferences.enabled, preferences.meals]);
     const markerById = useCallback((id: string | null) => (id ? markers.find((m) => m.id === id) ?? null : null), [markers]);
     const scheduledMarkerIds = new Set(allItems.map((i) => i.marker_id).filter(Boolean));
     const stops = useMemo(() => {
@@ -81,7 +86,8 @@ export function ScheduleView({ slots }: {
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
     const persistOrder = async (ordered: ScheduleItem[]) => {
         const { next, changed } = renumber(ordered);
-        setData((prev) => [...prev.filter((i) => i.date !== date), ...next]);
+        const updatedIds = new Set(next.map(item => item.id));
+        setData((prev) => [...prev.filter((i) => !updatedIds.has(i.id)), ...next]);
         const results = await Promise.all(changed.map((it) => supabase.from("schedule_items").update({ order_index: it.order_index }).eq("id", it.id)));
         if (results.some((r) => r.error))
             toast.error(translateUI("순서를 저장하지 못했어요."));
@@ -178,6 +184,7 @@ export function ScheduleView({ slots }: {
         </div>
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>
       </div>
+      <MealPreferences/>
 
       {translateUI(slots?.header?.(date))}
 

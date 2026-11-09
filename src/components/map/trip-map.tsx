@@ -16,7 +16,8 @@ import { DayRouteLayer } from "@/components/map/day-route-layer";
 import dynamic from "next/dynamic";
 import type {DirectionsTarget} from "@/components/map/directions-panel";
 const DirectionsPanel=dynamic(()=>import("@/components/map/directions-panel").then(m=>m.DirectionsPanel),{ssr:false});
-import { MarkerPin, ResultPin } from "@/components/map/marker-pin";
+import { ClusteredMarkers } from "@/components/map/clustered-markers";
+import { ResultPin } from "@/components/map/marker-pin";
 import { MarkerSheet } from "@/components/map/marker-sheet";
 import { PlaceResults } from "@/components/map/place-results";
 import { PlaceSearch, type FoundPlace } from "@/components/map/place-search";
@@ -27,7 +28,7 @@ import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID } from "@/lib/env";
 import { dayColor } from "@/lib/geo";
 import { guessCategory } from "@/lib/place-category";
 import type { Marker } from "@/types/db";
-import { MAP_STYLES, CUSTOM_MAP_STYLES, mapTypeForStyle } from "@/lib/map-styles";
+import { MAP_STYLES, CUSTOM_MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
 function MapAppearance({style}:{style:string}) {
  const map=useMap();
  useEffect(()=>{if(!map)return;Object.entries(CUSTOM_MAP_STYLES).forEach(([key,styles])=>{if(!map.mapTypes.get(`rf-${key}`))map.mapTypes.set(`rf-${key}`,new google.maps.StyledMapType(styles,{name:key}));});map.setMapTypeId(mapTypeForStyle(style));},[map,style]);
@@ -148,7 +149,9 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const [mapStyle, setMapStyle] = useState("standard");
     useEffect(() => { try {
         const saved=localStorage.getItem("rf:map-style");
-        setMapStyle(MAP_STYLES.some(s=>s.value===saved)?saved!:"standard");
+        const resolved = normalizeMapStyle(saved);
+        setMapStyle(resolved);
+        if (saved !== resolved) localStorage.setItem("rf:map-style", resolved);
     }
     catch { } }, []);
     const chooseStyle = (value: string) => { setMapStyle(value); try {
@@ -237,10 +240,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             setSelectedId(null);
         }}>
         <MapAppearance style={mapStyle}/>
-        {translateUI(!inDirections &&
-            visible.map((m) => (<AdvancedMarker key={m.id} position={{ lat: m.lat, lng: m.lng }} title={translateUI(m.name)} zIndex={m.id === selectedId ? 1000 : stopOrder.has(m.id) ? 500 : undefined} onClick={() => setSelectedId(m.id)}>
-              <MarkerPin category={m.category} selected={m.id === selectedId} label={translateUI(m.name)} order={stopOrder.get(m.id) ?? null} compact={compact} dimmed={Boolean(results)}/>
-            </AdvancedMarker>)))}
+        {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} />}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
                     setActiveResult(i);

@@ -21,6 +21,8 @@ export interface Trip {
   dest_lat: number | null;
   dest_lng: number | null;
   currency: string;
+  meal_slots_enabled?: boolean;
+  meal_slots?: ("breakfast" | "lunch" | "dinner")[];
 }
 
 export interface TripMember {

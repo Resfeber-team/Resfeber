@@ -1447,5 +1447,13 @@
   "지출을 기록하면 분석을 보여드려요.": "Add expenses to see your spending analysis.",
   "계산할 이동 수단": "Transportation to calculate",
   "교통비 계산 수단": "Transportation cost calculation method",
-  "대중교통 위주": "Public transportation priority"
+  "대중교통 위주": "Public transportation priority",
+  "식사 슬롯": "Meal slots",
+  "여행방에 필요한 끼니만 표시해요.": "Show only the meals your trip needs.",
+  "이미 등록한 식당은 설정을 꺼도 유지돼요.": "Saved restaurants stay even when slots are off.",
+  "소유자만 변경할 수 있어요.": "Only the owner can change this.",
+  "식사 슬롯 설정을 저장하지 못했어요.": "Could not save meal slot settings.",
+  "파스텔 지도": "Soft pastel",
+  "미드나이트 블루": "Midnight blue",
+  "장소 모아보기": "Explore grouped places"
 }
