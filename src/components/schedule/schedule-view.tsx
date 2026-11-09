@@ -13,7 +13,7 @@ import { DayPager, useSwipe } from "@/components/schedule/day-pager";
 import { ScheduleItemSheet, type ItemDraft } from "@/components/schedule/item-sheet";
 import { TimelineItem } from "@/components/schedule/timeline-item";
 import { useScheduleItems } from "@/hooks/use-trip-data";
-import { MealPreferences } from "@/components/schedule/meal-preferences";
+import { MealPreferencesButton } from "@/components/schedule/meal-preferences";
 import { mealPreferences, showMealItem } from "@/lib/meal-preferences";
 import { CATEGORY_META } from "@/lib/constants";
 import { todayISO, tripDays } from "@/lib/date";
@@ -61,6 +61,13 @@ export function ScheduleView({ slots }: {
         });
     }, [supabase, trip.id, trip.start_date, trip.end_date, preferences.enabled, mealKey, refresh]);
     const items = useMemo(() => sortItems(allItems.filter((i) => i.date === date && showMealItem(i, preferences.enabled, preferences.meals))), [allItems, date, preferences.enabled, preferences.meals]);
+    // 새 일정 추천 시각: 그날 마지막 시간 + 1시간 (없으면 10:00)
+    const suggestedTime = useMemo(() => {
+        const last = items.map((i) => i.time?.slice(0, 5)).filter((x): x is string => Boolean(x)).sort().pop();
+        if (!last) return "10:00";
+        const [h, m] = last.split(":").map(Number);
+        return `${String(Math.min(23, h + 1)).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    }, [items]);
     const markerById = useCallback((id: string | null) => (id ? markers.find((m) => m.id === id) ?? null : null), [markers]);
     const scheduledMarkerIds = new Set(allItems.map((i) => i.marker_id).filter(Boolean));
     const stops = useMemo(() => {
@@ -180,11 +187,13 @@ export function ScheduleView({ slots }: {
       <div className="glass sticky top-0 z-20 -mx-4 px-4 pb-3 pt-safe shadow-[0_1px_0_rgba(15,18,34,0.05)]">
         <div className="flex h-12 items-center justify-between">
           <h1 className="text-[22px] font-extrabold tracking-tight">{translateUI("일정")}</h1>
-          <p className="text-xs font-semibold text-ink-muted">{trip.destination ?? trip.name}</p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-xs font-semibold text-ink-muted">{trip.destination ?? trip.name}</p>
+            <MealPreferencesButton />
+          </div>
         </div>
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>
       </div>
-      <MealPreferences/>
 
       {translateUI(slots?.header?.(date))}
 
@@ -234,7 +243,7 @@ export function ScheduleView({ slots }: {
 
       {translateUI(slots?.footer?.(date, items))}
 
-      <ScheduleItemSheet open={sheetOpen} onOpenChange={setSheetOpen} date={date} item={editing} onSave={saveItem} onDelete={deleteItem} pendingMarkerId={pendingMarkerId} onAddPlace={slots?.addPlace
+      <ScheduleItemSheet open={sheetOpen} onOpenChange={setSheetOpen} date={date} item={editing} suggestedTime={suggestedTime} onSave={saveItem} onDelete={deleteItem} pendingMarkerId={pendingMarkerId} onAddPlace={slots?.addPlace
             ? (category) => slots.addPlace!({
                 category,
                 date,

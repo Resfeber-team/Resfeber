@@ -1504,5 +1504,21 @@
   "앱이 열리지 않으면 설치한 뒤 다시 눌러 주세요.": "If the app doesn't open, install it and tap again.",
   "앱 설치": "Install app",
   "위치를 확인해 주세요.": "Check the location.",
-  "요청을 확인해 주세요.": "Check the request."
+  "요청을 확인해 주세요.": "Check the request.",
+  "장소를 고르거나 이름을 입력해 주세요.": "Pick a place or enter a name.",
+  "시간 미정으로": "Clear time",
+  "직접": "Custom",
+  "시간 직접 선택": "Choose time",
+  "식당": "Restaurant",
+  "새 장소 찾기": "Find new place",
+  "저장한 장소 검색": "Search saved places",
+  "검색 결과가 없어요.": "No results.",
+  "지도에 저장한 장소가 없어요. 새 장소를 찾거나 아래에 이름만 적어도 돼요.": "No saved places yet. Find a new place, or just type a name below.",
+  "이 날": "This day",
+  "표시 이름": "Display name",
+  "식당 이름 직접 입력": "Restaurant name",
+  "이름 직접 입력": "Name",
+  "타베로그에서 찾기 · 예약 정보": "Find on Tabelog · reservation info",
+  "친구들과 투표로 정하기": "Decide with a poll",
+  "일정에 식사 칸 표시": "Show meal slots in schedule"
 }
