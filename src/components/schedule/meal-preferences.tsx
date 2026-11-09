@@ -33,7 +33,7 @@ export function MealPreferencesButton() {
 
 export function MealPreferences() {
   const t = useTranslation();
-  const { trip, isOwner, refreshTrip } = useTrip();
+  const { trip, refreshTrip } = useTrip();
   const id = useId();
   const preferences = mealPreferences(trip);
   const [enabled, setEnabled] = useState(preferences.enabled);
@@ -41,9 +41,9 @@ export function MealPreferences() {
   const [saving, setSaving] = useState(false);
   useEffect(() => { setEnabled(preferences.enabled); setMeals(preferences.meals); }, [preferences.enabled, preferences.meals]);
   async function save(nextEnabled: boolean, nextMeals: Meal[]) {
-    if (saving || !isOwner) return;
+    if (saving) return;
     setSaving(true);
-    const { error } = await createClient().from("trips").update({ meal_slots_enabled: nextEnabled, meal_slots: nextMeals }).eq("id", trip.id).select("id").single();
+    const { error } = await createClient().rpc("set_meal_preferences", { tid: trip.id, enabled: nextEnabled, meals: nextMeals });
     if (error) { setSaving(false); toast.error(t("식사 슬롯 설정을 저장하지 못했어요.")); return; }
     setEnabled(nextEnabled); setMeals(nextMeals);
     await refreshTrip();
@@ -52,9 +52,9 @@ export function MealPreferences() {
   return <section aria-labelledby={id}>
     <div className="flex min-h-12 items-center justify-between gap-4">
       <h2 id={id} className="text-[15px] font-semibold">{t("일정에 식사 칸 표시")}</h2>
-      <Switch aria-labelledby={id} checked={enabled} disabled={!isOwner || saving} onCheckedChange={value => void save(value, meals)} />
+      <Switch aria-labelledby={id} checked={enabled} disabled={saving} onCheckedChange={value => void save(value, meals)} />
     </div>
-    {enabled && <div className="mt-3 grid grid-cols-3 gap-2">{MEALS.map(meal => <button key={meal} type="button" aria-pressed={meals.includes(meal)} disabled={!isOwner || saving} onClick={() => void save(enabled, meals.includes(meal) ? meals.filter(x => x !== meal) : [...meals, meal])} className={`min-h-12 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 ${meals.includes(meal) ? "bg-ink text-white" : "bg-fill text-ink-muted"}`}>{t(LABELS[meal])}</button>)}</div>}
-    <p className="mt-4 text-xs leading-relaxed text-ink-muted">{t("이미 등록한 식당은 설정을 꺼도 유지돼요.")}{!isOwner && ` ${t("소유자만 변경할 수 있어요.")}`}</p>
+    {enabled && <div className="mt-3 grid grid-cols-3 gap-2">{MEALS.map(meal => <button key={meal} type="button" aria-pressed={meals.includes(meal)} disabled={saving} onClick={() => void save(enabled, meals.includes(meal) ? meals.filter(x => x !== meal) : [...meals, meal])} className={`min-h-12 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 ${meals.includes(meal) ? "bg-ink text-white" : "bg-fill text-ink-muted"}`}>{t(LABELS[meal])}</button>)}</div>}
+    <p className="mt-4 text-xs leading-relaxed text-ink-muted">{t("이미 등록한 식당은 설정을 꺼도 유지돼요. 함께 여행하는 멤버 모두에게 적용돼요.")}</p>
   </section>;
 }
