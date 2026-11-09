@@ -175,7 +175,7 @@ export function ScheduleView({ slots }: {
             router.push(`/trips/${trip.id}/map`);
             return;
         }
-        if (item.type === "flight") {
+        if (item.flight_id) {
             router.push(`/trips/${trip.id}/more/flights`);
             return;
         }
@@ -213,9 +213,7 @@ export function ScheduleView({ slots }: {
           <ol className="relative mt-2 before:absolute before:bottom-8 before:left-[25px] before:top-10 before:w-[2px] before:rounded-full before:bg-gradient-to-b before:from-primary/40 before:via-sky/40 before:to-transparent">
             {translateUI(items.map((item) => {
             const marker = markerById(item.marker_id);
-            return (<TimelineItem key={item.id} item={item} marker={marker} onOpen={() => openItem(item)} onEdit={item.type === "flight"
-                    ? undefined
-                    : () => {
+            return (<TimelineItem key={item.id} item={item} marker={marker} onOpen={() => openItem(item)} onEdit={() => {
                         setEditing(item);
                         setPendingMarkerId(null);
                         setSheetOpen(true);

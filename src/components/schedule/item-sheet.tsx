@@ -2,17 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Clock, ExternalLink, Plus, Search, Trash2, Vote } from "@/components/icons";
+import Link from "next/link";
+import { ChevronDown, Clock, ExternalLink, Plane, Plus, Search, Trash2, Vote } from "@/components/icons";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useTrip } from "@/components/trip/trip-provider";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented } from "@/components/ui/input";
 import { BottomSheet } from "@/components/ui/sheet";
 import { CATEGORY_META } from "@/lib/constants";
-import { hhmm } from "@/lib/datetime";
+import { hhmm, localDate, localTime } from "@/lib/datetime";
+import { formatDate } from "@/lib/date";
+import { useFlights } from "@/hooks/use-trip-data";
 import { isMeal, SCHEDULE_META, tabelogSearchUrl } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
-import type { Marker, ScheduleItem, ScheduleType } from "@/types/db";
+import type { Flight, Marker, ScheduleItem, ScheduleType } from "@/types/db";
 
 export type ItemDraft = Omit<ScheduleItem, "id" | "trip_id" | "order_index"> & { id?: string };
 
@@ -32,6 +35,25 @@ type Props = {
 
 const QUICK_TIMES = ["09:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00"];
 
+type Group = "spot" | "stay" | "flight";
+const STAY_TYPES: ScheduleType[] = ["checkin", "checkout"];
+const FLIGHT_TYPES: ScheduleType[] = ["flight_checkin", "flight", "flight_arrival"];
+const groupOf = (type: ScheduleType): Group | "meal" =>
+  STAY_TYPES.includes(type) ? "stay" : FLIGHT_TYPES.includes(type) ? "flight" : isMeal(type) ? "meal" : "spot";
+/** 숙소 일정 기본 시각 */
+const STAY_TIME: Partial<Record<ScheduleType, string>> = { checkin: "15:00", checkout: "11:00" };
+
+/** 항공편에서 일정 종류별 날짜·시각 (탑승 수속은 출발 2시간 전) */
+function flightMoment(f: Flight, type: ScheduleType) {
+  const iso = type === "flight_arrival" ? f.arrival_time : type === "flight_checkin" ? new Date(new Date(f.departure_time).getTime() - 2 * 3600e3).toISOString() : f.departure_time;
+  return { date: localDate(iso), time: localTime(iso) };
+}
+function flightTitle(f: Flight, type: ScheduleType) {
+  if (type === "flight_checkin") return `${f.flight_number} 탑승 수속 · ${f.departure_airport}`;
+  if (type === "flight_arrival") return `${f.flight_number} 도착 · ${f.arrival_airport}`;
+  return `${f.flight_number} ${f.departure_airport} → ${f.arrival_airport}`;
+}
+
 export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDelete, onAddPlace, onCreatePoll, pendingMarkerId, suggestedTime }: Props) {
   const t = useTranslation();
   const { trip, markers } = useTrip();
@@ -46,6 +68,9 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
   const [area, setArea] = useState("");
   const [keyword, setKeyword] = useState("");
   const [customTime, setCustomTime] = useState(false);
+  const [flightId, setFlightId] = useState<string | null>(null);
+  const [eventDate, setEventDate] = useState(date);
+  const { data: flights } = useFlights(trip.id);
   const [saving, setSaving] = useState(false);
   const timeInput = useRef<HTMLInputElement>(null);
 
@@ -57,13 +82,15 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
     setCustomTime(Boolean(initialTime) && !QUICK_TIMES.includes(initialTime));
     setTitle(item?.title ?? "");
     setMarkerId(item?.marker_id ?? null);
+    setFlightId(item?.flight_id ?? null);
+    setEventDate(item?.date ?? date);
     setQuery("");
     setTabelogUrl(item?.tabelog_url ?? "");
     setScore(item?.tabelog_score != null ? String(item.tabelog_score) : "");
     setBudget(item?.tabelog_budget ?? "");
     setArea(trip.destination ?? "");
     setKeyword(item?.type === "breakfast" ? "モーニング" : item?.type === "lunch" ? "ラーメン" : item?.type === "dinner" ? "居酒屋" : "");
-  }, [open, item, trip.destination, suggestedTime]);
+  }, [open, item, trip.destination, suggestedTime, date]);
 
   useEffect(() => {
     if (!pendingMarkerId) return;
@@ -73,16 +100,48 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
   }, [pendingMarkerId, markers]);
 
   const meal = isMeal(type);
-  const flight = type === "flight";
+  const group = groupOf(type);
+  const flight = group === "flight";
+  const selectedFlight = flights.find((f) => f.id === flightId) ?? null;
+
+  const applyTime = (v: string) => {
+    setTime(v);
+    setCustomTime(Boolean(v) && !QUICK_TIMES.includes(v));
+  };
+
+  /** 종류를 바꿀 때 기본값 채우기 */
+  const changeType = (next: ScheduleType) => {
+    setType(next);
+    if (STAY_TYPES.includes(next)) {
+      if (!item) applyTime(STAY_TIME[next] ?? "");
+      if (groupOf(type) !== "stay") setMarkerId(null);
+    } else if (FLIGHT_TYPES.includes(next)) {
+      setMarkerId(null);
+      const f = flights.find((x) => x.id === flightId) ?? (flights.length === 1 ? flights[0] : null);
+      if (f) pickFlight(f, next);
+    } else {
+      setFlightId(null);
+      setEventDate(item?.date ?? date);
+      if (groupOf(type) !== "spot") setMarkerId(null);
+    }
+  };
+
+  const pickFlight = (f: Flight, kind: ScheduleType = type) => {
+    setFlightId(f.id);
+    const m = flightMoment(f, kind);
+    setEventDate(m.date);
+    applyTime(m.time);
+    setTitle(flightTitle(f, kind));
+  };
 
   // 이 날 태그된 장소 → 나머지 순, 검색어로 거르기
   const candidates = useMemo(() => {
-    const pool = meal ? markers.filter((m) => m.category === "restaurant") : type === "checkin" ? markers.filter((m) => m.category === "hotel") : markers;
+    const pool = meal ? markers.filter((m) => m.category === "restaurant") : group === "stay" ? markers.filter((m) => m.category === "hotel") : markers;
     const q = query.trim().toLowerCase();
     return [...pool]
       .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.address ?? "").toLowerCase().includes(q))
       .sort((a, b) => Number(b.date_tag === date) - Number(a.date_tag === date) || a.name.localeCompare(b.name));
-  }, [markers, meal, type, date, query]);
+  }, [markers, meal, group, date, query]);
   const selected = markers.find((m) => m.id === markerId) ?? null;
 
   const pickMarker = (m: Marker) => {
@@ -96,8 +155,8 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
   };
 
   const submit = async () => {
-    if (!meal && !flight && !title.trim() && !markerId) {
-      toast.error(t("장소를 고르거나 이름을 입력해 주세요."));
+    if (!meal && !title.trim() && !markerId && !flightId) {
+      toast.error(t(flight ? "항공편을 고르거나 이름을 입력해 주세요." : "장소를 고르거나 이름을 입력해 주세요."));
       return;
     }
     const parsedScore = score ? Number(score) : null;
@@ -105,12 +164,12 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
     try {
       await onSave({
         id: item?.id,
-        date: item?.date ?? date,
+        date: flight ? eventDate : item?.date ?? date,
         time: time || null,
         type,
         title: title.trim() || null,
-        marker_id: markerId,
-        flight_id: item?.flight_id ?? null,
+        marker_id: flight ? null : markerId,
+        flight_id: flight ? flightId : null,
         tabelog_url: tabelogUrl.trim() || null,
         tabelog_score: parsedScore != null && Number.isFinite(parsedScore) ? parsedScore : null,
         tabelog_budget: budget.trim() || null,
@@ -123,6 +182,7 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
 
   const heading = item ? SCHEDULE_META[item.type].label : "일정 추가";
   const showPlacePicker = !flight;
+  const sub = group === "stay" ? STAY_TYPES : group === "flight" ? FLIGHT_TYPES : null;
 
   return (
     <BottomSheet
@@ -136,26 +196,93 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
       }
     >
       <div className="flex flex-col gap-6">
-        {!item && (
-          <Segmented
-            value={type}
-            onChange={(v) => {
-              setType(v);
-              setMarkerId(null);
-            }}
-            options={(["spot", "checkin"] as ScheduleType[]).map((v) => {
-              const Icon = SCHEDULE_META[v].icon;
-              return {
-                value: v,
-                label: (
-                  <>
-                    <Icon weight={type === v ? "fill" : "regular"} />
-                    {t(SCHEDULE_META[v].label)}
-                  </>
-                ),
-              };
-            })}
-          />
+        {group !== "meal" && (
+          <div className="flex flex-col gap-2">
+            {!item && (
+              <Segmented<Group>
+                value={group as Group}
+                onChange={(g) => changeType(g === "stay" ? "checkin" : g === "flight" ? "flight" : "spot")}
+                options={[
+                  { value: "spot", label: t("장소") },
+                  { value: "stay", label: t("숙소") },
+                  { value: "flight", label: t("항공") },
+                ]}
+              />
+            )}
+            {sub && (
+              <div className="flex gap-2">
+                {sub.map((v) => {
+                  const Icon = SCHEDULE_META[v].icon;
+                  const on = type === v;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => changeType(v)}
+                      className={cn("flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold transition-colors", on ? "bg-ink text-white" : "bg-fill text-ink-muted")}
+                    >
+                      <Icon weight={on ? "fill" : "regular"} className="h-4 w-4" />
+                      {t(v === "checkin" ? "체크인" : v === "checkout" ? "체크아웃" : v === "flight_checkin" ? "탑승 수속" : v === "flight" ? "출발" : "도착")}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 항공편 고르기 */}
+        {flight && (
+          <section>
+            <Label className="mb-2">{t("항공편")}</Label>
+            {flights.length === 0 ? (
+              <div className="rounded-2xl bg-fill p-4 text-sm text-ink-muted">
+                {t("등록된 항공편이 없어요. 항공편을 먼저 등록하면 시간이 자동으로 채워져요.")}
+                <Link href={`/trips/${trip.id}/more/flights`} className="mt-2 flex min-h-10 items-center gap-1 font-semibold text-primary">
+                  <Plane className="h-4 w-4" />
+                  {t("항공편 등록하러 가기")}
+                </Link>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {flights.map((f) => {
+                  const on = f.id === flightId;
+                  const m = flightMoment(f, type);
+                  return (
+                    <li key={f.id}>
+                      <button
+                        type="button"
+                        onClick={() => pickFlight(f)}
+                        className={cn("flex min-h-[60px] w-full items-center gap-3 rounded-2xl px-3 text-left ring-1 transition-colors", on ? "bg-primary/[0.06] ring-primary/30" : "ring-border active:bg-fill")}
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0284C7] text-white">
+                          <Plane weight="fill" className="h-[18px] w-[18px]" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-bold">
+                            {f.flight_number} · {f.departure_airport} → {f.arrival_airport}
+                          </span>
+                          <span className="block truncate text-xs text-ink-muted">
+                            {t(SCHEDULE_META[type].label)} {formatDate(m.date, "M.d (EEE)")} {m.time}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {selectedFlight && eventDate !== date && (
+              <p className="mt-2 rounded-xl bg-warning/10 px-3 py-2 text-xs text-ink">{t("이 일정은 {0}에 추가돼요.").replace("{0}", formatDate(eventDate, "M.d (EEE)"))}</p>
+            )}
+            {flights.length === 0 && (
+              <div className="mt-3">
+                <Label htmlFor="item-flight-title">{t("이름 직접 입력")}</Label>
+                <Input id="item-flight-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("예) KE705 인천 → 나리타")} />
+              </div>
+            )}
+          </section>
         )}
 
         {/* 시간 */}
@@ -204,11 +331,11 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
         {showPlacePicker && (
           <section>
             <div className="mb-2 flex items-center justify-between">
-              <Label className="mb-0">{t(meal ? "식당" : type === "checkin" ? "숙소" : "장소")}</Label>
+              <Label className="mb-0">{t(meal ? "식당" : group === "stay" ? "숙소" : "장소")}</Label>
               {onAddPlace && (
                 <button
                   type="button"
-                  onClick={() => onAddPlace(meal ? "restaurant" : type === "checkin" ? "hotel" : "spot")}
+                  onClick={() => onAddPlace(meal ? "restaurant" : group === "stay" ? "hotel" : "spot")}
                   className="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary"
                 >
                   <Plus className="h-4 w-4" />
@@ -263,7 +390,7 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
 
             <div className="mt-3">
               <Label htmlFor="item-title">{t(selected ? "표시 이름" : meal ? "식당 이름 직접 입력" : "이름 직접 입력")}</Label>
-              <Input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t(meal ? "예) 이치란 라멘" : "예) 센소지")} />
+              <Input id="item-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t(meal ? "예) 이치란 라멘" : group === "stay" ? "예) 신주쿠 호텔" : "예) 센소지")} />
             </div>
           </section>
         )}
@@ -305,7 +432,7 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
           </details>
         )}
 
-        {item && (meal || !flight) && (
+        {item && (
           <div className="flex flex-col gap-1 border-t border-border/70 pt-3">
             {meal && onCreatePoll && (
               <Button variant="ghost" className="justify-start" onClick={() => onCreatePoll(item)}>
@@ -313,7 +440,7 @@ export function ScheduleItemSheet({ open, onOpenChange, date, item, onSave, onDe
                 {t("친구들과 투표로 정하기")}
               </Button>
             )}
-            {!flight && (
+            {(
               <Button
                 variant="ghost"
                 className="justify-start text-danger"

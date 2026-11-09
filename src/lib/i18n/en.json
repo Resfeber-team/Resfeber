@@ -1529,5 +1529,20 @@
   "기본값 사용 중": "Using default",
   "이 날만 바뀌어요. 끼니를 모두 끄면 이 날은 식사 칸이 없어요.": "Only this day changes. Turn all meals off to hide meal slots for this day.",
   "모든 날 기본값": "Default for all days",
-  "따로 정하지 않은 날에 적용돼요.": "Applies to days without their own setting."
+  "따로 정하지 않은 날에 적용돼요.": "Applies to days without their own setting.",
+  "항공편 출발": "Flight departure",
+  "숙소 체크아웃": "Hotel check-out",
+  "탑승 수속": "Check-in counter",
+  "항공편 도착": "Flight arrival",
+  "{0} 탑승 수속 · {1}": "{0} check-in · {1}",
+  "{0} 도착 · {1}": "{0} arrival · {1}",
+  "항공편을 고르거나 이름을 입력해 주세요.": "Pick a flight or enter a name.",
+  "항공": "Flight",
+  "체크인": "Check-in",
+  "체크아웃": "Check-out",
+  "등록된 항공편이 없어요. 항공편을 먼저 등록하면 시간이 자동으로 채워져요.": "No flights yet. Register a flight first and times fill in automatically.",
+  "항공편 등록하러 가기": "Register a flight",
+  "이 일정은 {0}에 추가돼요.": "This will be added on {0}.",
+  "예) KE705 인천 → 나리타": "e.g. KE705 Incheon → Narita",
+  "예) 신주쿠 호텔": "e.g. Shinjuku Hotel"
 }
