@@ -1520,5 +1520,6 @@
   "이름 직접 입력": "Name",
   "타베로그에서 찾기 · 예약 정보": "Find on Tabelog · reservation info",
   "친구들과 투표로 정하기": "Decide with a poll",
-  "일정에 식사 칸 표시": "Show meal slots in schedule"
+  "일정에 식사 칸 표시": "Show meal slots in schedule",
+  "이미 등록한 식당은 설정을 꺼도 유지돼요. 함께 여행하는 멤버 모두에게 적용돼요.": "Restaurants you've already added stay even if you turn this off. Applies to everyone on the trip."
 }
