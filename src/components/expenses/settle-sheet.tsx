@@ -14,6 +14,7 @@ import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
 import { useOnline } from "@/hooks/use-online";
 import { formatMoney } from "@/lib/constants";
 import { kakaoPayLink, tossLink, type Transfer } from "@/lib/settlement";
+import { copyAmount } from "@/lib/payment-links";
 import { insertSettlement, deleteSettlement } from "@/lib/expense-actions";
 export function SettleSheet({ open, onOpenChange, transfers }: {
     open: boolean;
@@ -132,7 +133,8 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
                 </p>
                 <p className="mt-2 text-2xl font-bold tabular">{translateUI(money(t.amount))}</p>
                 {involved&&<div className="mt-3 flex items-center gap-2">
-                  {t.from===me.id&&(to?.profile?.toss_id||kakao)&&<Button asChild className="flex-1"><a href={to?.profile?.toss_id?tossLink(to.profile.toss_id,Number(amounts[key]??t.amount)):kakao!} target="_blank" rel="noreferrer">{translateUI("송금하기")}</a></Button>}
+                  {t.from===me.id&&to?.profile?.toss_id&&<Button asChild className="flex-1 bg-[#0064ff] hover:bg-[#0064ff]/90"><a href={tossLink(to.profile.toss_id,Number(amounts[key]??t.amount))} rel="noreferrer">{translateUI("토스로 보내기")}</a></Button>}
+                  {t.from===me.id&&kakao&&<Button className="flex-1 bg-[#ffeb00] text-[#191919] hover:bg-[#ffeb00]/90" onClick={async()=>{const amount=Number(amounts[key]??t.amount);if(await copyAmount(amount))toast.success(translateUI("금액 {0}원을 복사했어요. 카카오페이에서 붙여 넣어 주세요.").replace("{0}",Math.round(amount).toLocaleString("ko-KR")));window.location.href=kakao;}}>{translateUI("카카오페이로 보내기")}</Button>}
                   <Button variant={t.from===me.id?"soft":"default"} className="flex-1" disabled={!!busy||!online} onClick={()=>markDone(t)}>{translateUI(busy===key?"기록 중…":t.from===me.id?"완료 기록":"받았어요")}</Button>
                 </div>}
                 {t.from===me.id&&!to?.profile?.toss_id&&!kakao&&<p className="mt-2 text-xs text-ink-muted">{translateUI("받는 멤버가 송금 앱을 연결하면 바로 송금할 수 있어요.")}</p>}
