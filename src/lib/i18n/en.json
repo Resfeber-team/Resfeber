@@ -1497,5 +1497,12 @@
   "{0}분 지연": "{0} min late",
   "ODPT 키가 없어요.": "Missing ODPT key.",
   "toss.me/내아이디": "toss.me/your-id",
-  "{0}분 후": "in {0} min"
+  "{0}분 후": "in {0} min",
+  "금액을 복사하지 못했어요. 송금 앱에서 직접 입력해 주세요.": "Couldn't copy the amount. Enter it in the payment app.",
+  "송금액은 1원 이상, 남은 금액 이하로 입력해 주세요.": "Enter an amount from ₩1 up to the remaining balance.",
+  "등록해 두면 정산할 때 친구가 버튼 한 번으로 송금 화면을 열 수 있어요. 카카오페이 금액은 복사해서 붙여 넣어요.": "Once registered, friends can open the transfer screen in one tap when settling up. For KakaoPay, the amount is copied for pasting.",
+  "앱이 열리지 않으면 설치한 뒤 다시 눌러 주세요.": "If the app doesn't open, install it and tap again.",
+  "앱 설치": "Install app",
+  "위치를 확인해 주세요.": "Check the location.",
+  "요청을 확인해 주세요.": "Check the request."
 }

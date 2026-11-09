@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { invalidate } from "@/hooks/use-live-query";
-import { openPaymentApp, parsePaymentLink } from "@/lib/payment-links";
+import { openPaymentApp, parsePaymentLink, paymentStoreUrl } from "@/lib/payment-links";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +37,10 @@ export function PaymentSection() {
   const [connected, setConnected] = useState<Record<Provider, string | null>>({ toss: profile.toss_id ?? null, kakao: profile.kakaopay_code ?? null });
   const [active, setActive] = useState<Provider | null>(null);
   const [awaiting, setAwaiting] = useState<Provider | null>(null);
+  // 다른 기기·화면에서 바뀐 등록 상태 반영
+  useEffect(() => {
+    setConnected({ toss: profile.toss_id ?? null, kakao: profile.kakaopay_code ?? null });
+  }, [profile.toss_id, profile.kakaopay_code]);
   const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -57,7 +61,8 @@ export function PaymentSection() {
       const value = raw === null ? null : parsePaymentLink(provider, raw);
       if (raw !== null && !value) throw new Error("송금 링크를 확인해 주세요.");
       const column = provider === "toss" ? "toss_id" : "kakaopay_code";
-      const { error } = await createClient().from("profiles").update({ [column]: value }).eq("id", me.id);
+      // 권한 문제로 0행이 바뀐 경우도 실패로 처리
+      const { error } = await createClient().from("profiles").update({ [column]: value }).eq("id", me.id).select("id").single();
       if (error) throw error;
       setConnected((p) => ({ ...p, [provider]: value }));
       invalidate(`members:${trip.id}`);
@@ -101,7 +106,7 @@ export function PaymentSection() {
   return (
     <Card id="payment" className="scroll-mt-20">
       <h2 className="font-semibold">{t("송금 앱")}</h2>
-      <p className="mb-2 mt-1 text-xs leading-relaxed text-ink-muted">{t("등록해 두면 정산할 때 친구가 버튼 한 번으로 금액이 채워진 송금 화면을 열 수 있어요.")}</p>
+      <p className="mb-2 mt-1 text-xs leading-relaxed text-ink-muted">{t("등록해 두면 정산할 때 친구가 버튼 한 번으로 송금 화면을 열 수 있어요. 카카오페이 금액은 복사해서 붙여 넣어요.")}</p>
       <div className="divide-y divide-border">
         {PROVIDERS.map((p) => {
           const value = connected[p.key];
@@ -136,7 +141,16 @@ export function PaymentSection() {
                     {t("해제")}
                   </button>
                 ) : (
-                  <Button size="sm" variant={open ? "ghost" : "soft"} onClick={() => setActive(open ? null : p.key)}>
+                  <Button
+                    size="sm"
+                    variant={open ? "ghost" : "soft"}
+                    disabled={busy}
+                    onClick={() => {
+                      setManual("");
+                      setAwaiting(null);
+                      setActive(open ? null : p.key);
+                    }}
+                  >
                     {open ? <X /> : null}
                     {t(open ? "닫기" : "등록")}
                   </Button>
@@ -156,9 +170,9 @@ export function PaymentSection() {
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       variant="outline"
-                      onClick={async () => {
+                      onClick={() => {
                         setAwaiting(p.key);
-                        await openPaymentApp(p.key);
+                        openPaymentApp(p.key);
                       }}
                     >
                       <ExternalLink />
@@ -169,6 +183,14 @@ export function PaymentSection() {
                       {t("복사한 링크 붙여넣기")}
                     </Button>
                   </div>
+                  {awaiting === p.key && (
+                    <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+                      {t("앱이 열리지 않으면 설치한 뒤 다시 눌러 주세요.")}{" "}
+                      <a href={paymentStoreUrl(p.key)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary">
+                        {t("앱 설치")}
+                      </a>
+                    </p>
+                  )}
                   <div className="mt-2 flex gap-2">
                     <Input
                       aria-label={t("송금 링크 직접 입력")}
