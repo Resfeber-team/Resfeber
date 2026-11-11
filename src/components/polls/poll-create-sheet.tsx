@@ -57,10 +57,13 @@ export function PollCreateSheet({ open, onOpenChange, preset }: {
         setOptions((prev) => [...prev, { label, markerId: null }]);
         setCustom("");
     };
+    // 입력칸에 적어두고 + 를 누르지 않은 후보도 포함
+    const pending = custom.trim();
+    const finalOptions = pending && !options.some((o) => !o.markerId && o.label === pending) ? [...options, { label: pending, markerId: null }] : options;
     const save = async () => {
         if (!question.trim())
             return toast.error(translateUI("질문을 입력해 주세요."));
-        if (options.length < 2 || options.length > 30)
+        if (finalOptions.length < 2 || finalOptions.length > 30)
             return toast.error(translateUI("후보를 2~30개 추가해 주세요."));
         setSaving(true);
         const supabase = createClient();
@@ -74,7 +77,7 @@ export function PollCreateSheet({ open, onOpenChange, preset }: {
             mode: type,
             deadline: deadline ? fromLocalInput(deadline) : null,
             schedule_id: preset?.scheduleItemId ?? null,
-            options: options.map((o) => ({ label: o.label, marker_id: o.markerId })),
+            options: finalOptions.map((o) => ({ label: o.label, marker_id: o.markerId })),
         });
         setSaving(false);
         if (error)
@@ -114,7 +117,7 @@ export function PollCreateSheet({ open, onOpenChange, preset }: {
                 </Chip>)))}
             </div>))}
           <div className="flex gap-2">
-            <Input placeholder={translateUI("직접 입력")} value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => {
+            <Input placeholder={translateUI(options.length ? "후보 하나 더 입력" : "후보 직접 입력")} enterKeyHint="enter" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => {
             if (e.key === "Enter") {
                 e.preventDefault();
                 addCustom();
@@ -125,8 +128,8 @@ export function PollCreateSheet({ open, onOpenChange, preset }: {
             </Button>
           </div>
         </div>
-        <Button size="lg" onClick={save} disabled={saving}>
-          {translateUI(saving ? "만드는 중…" : "투표 만들기")}
+        <Button size="lg" onClick={save} disabled={saving || !question.trim() || finalOptions.length < 2}>
+          {translateUI(saving ? "만드는 중…" : finalOptions.length < 2 ? `후보 ${2 - finalOptions.length}개 더 필요해요` : `후보 ${finalOptions.length}개로 투표 만들기`)}
         </Button>
       </div>
     </BottomSheet>);
