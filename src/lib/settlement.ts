@@ -126,7 +126,17 @@ export function tossLink(bank: string, account: string, amount: number) {
   return `supertoss://send?${params.toString()}`;
 }
 
-export function kakaoPayLink(code: string | null | undefined) {
+/**
+ * 카카오페이 송금코드 링크. amount 를 주면 qr.kakaopay.com 송금코드 뒤에 금액을 붙인다.
+ * (금액 × 2^19 를 16진수로 덧붙이는 방식. 공식 문서가 없는 방식이라 화면에서 금액도 함께 복사해 둔다)
+ */
+export function kakaoPayLink(code: string | null | undefined, amount?: number) {
   if (!code) return null;
-  try { const parsed = parsePaymentLink("kakao", code); return parsed?.startsWith("https://") ? parsed : parsed ? `https://qr.kakaopay.com/${encodeURIComponent(parsed)}` : null; } catch { return null; }
+  let url: string | null;
+  try { const parsed = parsePaymentLink("kakao", code); url = parsed?.startsWith("https://") ? parsed : parsed ? `https://qr.kakaopay.com/${encodeURIComponent(parsed)}` : null; } catch { return null; }
+  if (!url || amount == null || !Number.isSafeInteger(amount) || amount < 1) return url;
+  const u = new URL(url);
+  const segments = u.pathname.split("/").filter(Boolean);
+  if (u.hostname !== "qr.kakaopay.com" || segments.length !== 1 || u.search) return url;
+  return `https://qr.kakaopay.com/${segments[0]}${(amount * 524288).toString(16)}`;
 }
