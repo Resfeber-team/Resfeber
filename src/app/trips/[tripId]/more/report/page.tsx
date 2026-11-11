@@ -4,7 +4,6 @@ import { ActionBar } from "@/components/layout/action-bar";
 /* eslint-disable @next/next/no-img-element */
 import { DayStory } from "@/components/assistant/feature-tools";
 import { useMemo, useRef, useState } from "react";
-import { toPng } from "html-to-image";
 import { Download, FileText, Share2 } from "@/components/icons";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/brand";
@@ -71,6 +70,7 @@ export default function ReportPage() {
     const render = async () => {
         if (!cardRef.current)
             return null;
+        const { toPng } = await import("html-to-image");
         return toPng(cardRef.current, {
             pixelRatio: 3,
             cacheBust: true,
@@ -134,8 +134,9 @@ export default function ReportPage() {
       <div className="mx-auto w-full max-w-sm">
         <div ref={cardRef} className={cn("relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-primary via-[#312E81] to-[#1E1B4B] p-6 text-white", ratio === "feed" ? "min-h-[480px]" : "min-h-[683px]")}>
           {translateUI(cover && (<>
-              <img src={cover} alt="" crossOrigin="anonymous" className="absolute inset-x-0 top-0 h-1/2 w-full object-cover opacity-50"/>
-              <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent to-primary"/>
+              {/* 배경 이미지로 그려야 저장·공유 이미지에서도 가운데 기준으로 꽉 차게 잘린다 (img object-fit 은 일부 브라우저 캡처에서 무시됨) */}
+              <div aria-hidden className="absolute inset-x-0 top-0 h-[62%] bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url("${cover}")` }}/>
+              <div aria-hidden className="absolute inset-x-0 top-0 h-[62%] bg-gradient-to-b from-black/10 via-primary/40 to-primary"/>
             </>))}
           <div className="relative flex items-center gap-2">
             <BrandMark className="h-7 w-7"/>
