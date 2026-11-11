@@ -60,25 +60,60 @@ function KeypadImpl({ decimals, onKey, disabled }: {
         window.addEventListener("keydown", onDown);
         return () => window.removeEventListener("keydown", onDown);
     }, [onKey, disabled]);
-    const key = (k: string, label: React.ReactNode, aria?: string, extra?: string) => (<button key={k} type="button" aria-label={translateUI(aria ?? k)} disabled={disabled} onClick={() => {
-            if (held.current) {
+    // 터치: 손가락을 뗄 때 바로 입력한다. 스크롤 영역 안에서 click 이 취소되거나
+    // 빠른 연타가 두 번 탭(확대)으로 묶여 입력이 빠지는 문제를 피한다.
+    const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+    const fromTouch = useRef(false);
+    const clearHold = () => {
+        if (holdTimer.current)
+            clearTimeout(holdTimer.current);
+        holdTimer.current = null;
+    };
+    const press = (k: string) => {
+        if (k === "back" && held.current) {
+            held.current = false;
+            return;
+        }
+        onKey(k);
+    };
+    const key = (k: string, label: React.ReactNode, aria?: string, extra?: string) => (<button key={k} type="button" aria-label={translateUI(aria ?? k)} disabled={disabled} onPointerDown={(e) => {
+            fromTouch.current = false;
+            if (e.pointerType !== "mouse")
+                touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            if (k === "back") {
                 held.current = false;
-                return;
-            }
-            onKey(k);
-        }} onPointerDown={k === "back"
-            ? () => {
-                held.current = false;
+                clearHold();
                 holdTimer.current = setTimeout(() => {
                     held.current = true;
                     onKey("clear");
                     navigator.vibrate?.(10);
                 }, 450);
             }
-            : undefined} onPointerUp={k === "back" ? () => holdTimer.current && clearTimeout(holdTimer.current) : undefined} onPointerLeave={k === "back" ? () => holdTimer.current && clearTimeout(holdTimer.current) : undefined} className={cn("flex h-14 select-none items-center justify-center rounded-2xl text-[24px] font-semibold tabular text-ink transition-[background-color,transform] duration-100 active:scale-[0.96] active:bg-ink/[0.08] disabled:opacity-40 [-webkit-tap-highlight-color:transparent]", extra)}>
+        }} onPointerUp={(e) => {
+            if (k === "back")
+                clearHold();
+            const t = touch.current;
+            touch.current = null;
+            if (!t || t.id !== e.pointerId || disabled)
+                return;
+            if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12)
+                return;
+            fromTouch.current = true;
+            press(k);
+        }} onPointerCancel={() => {
+            touch.current = null;
+            clearHold();
+        }} onPointerLeave={k === "back" ? clearHold : undefined} onClick={() => {
+            // 터치로 이미 입력했으면 뒤따르는 click 은 무시 (마우스·키보드는 click 으로 입력)
+            if (fromTouch.current) {
+                fromTouch.current = false;
+                return;
+            }
+            press(k);
+        }} className={cn("flex h-[52px] touch-manipulation select-none items-center justify-center rounded-2xl text-[24px] font-semibold tabular text-ink transition-[background-color,transform] duration-100 active:scale-[0.96] active:bg-ink/[0.08] disabled:opacity-40 [-webkit-tap-highlight-color:transparent]", extra)}>
       {translateUI(label)}
     </button>);
-    return (<div className="grid grid-cols-3 gap-1" role="group" aria-label={translateUI("금액 키패드")}>
+    return (<div data-vaul-no-drag="" className="grid grid-cols-3 gap-1" role="group" aria-label={translateUI("금액 키패드")}>
       {translateUI(KEYS.map((k) => key(k, k)))}
       {translateUI(decimals > 0 ? key(".", ".", "소수점") : key("000", "000", "000", "text-[19px]"))}
       {translateUI(key("0", "0"))}
