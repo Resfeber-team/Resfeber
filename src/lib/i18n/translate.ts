@@ -1,14 +1,28 @@
-import en from "@/lib/i18n/en.json";
-import ja from "@/lib/i18n/ja.json";
 import type { Language } from "@/lib/i18n/locale";
-const decodeEntities = (value:string) => value.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g,"<").replace(/&gt;/g,">");
-const dictionaries: Record<string, Record<string,string>> = Object.fromEntries(Object.entries({en,ja}).map(([language,entries]) => [language,Object.fromEntries(Object.entries(entries).map(([key,value])=>[decodeEntities(key),decodeEntities(value)]))]));
+const decodeEntities = (value:string) => value.includes("&") ? value.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g,"<").replace(/&gt;/g,">") : value;
 const escape = (value:string) => value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-const patterns = Object.fromEntries(Object.entries(dictionaries).map(([language,entries])=>[language,Object.entries(entries).filter(([key])=>/\{\d+\}/.test(key)).sort(([a],[b])=>b.replace(/\{\d+\}/g,"").length-a.replace(/\{\d+\}/g,"").length).map(([key,value])=>({regex:new RegExp("^"+key.split(/\{\d+\}/).map(escape).join("([\\s\\S]*?)")+"$"),value}))]));
+export type Dictionary = Record<string,string>;
+type Pattern = {regex:RegExp;value:string};
+// 번역 사전은 필요한 언어만 등록한다 (한국어 사용자는 사전을 받지 않음)
+const dictionaries: Partial<Record<Language, Dictionary>> = {};
+const patterns: Partial<Record<Language, Pattern[]>> = {};
+export function hasDictionary(language:Language){ return language==="ko"||Boolean(dictionaries[language]); }
+export function registerDictionary(language:Language, entries:Dictionary){
+  if(language==="ko"||dictionaries[language])return;
+  const dict=Object.fromEntries(Object.entries(entries).map(([key,value])=>[decodeEntities(key),decodeEntities(value)]));
+  dictionaries[language]=dict;
+  patterns[language]=Object.entries(dict).filter(([key])=>/\{\d+\}/.test(key)).sort(([a],[b])=>b.replace(/\{\d+\}/g,"").length-a.replace(/\{\d+\}/g,"").length).map(([key,value])=>({regex:new RegExp("^"+key.split(/\{\d+\}/).map(escape).join("([\\s\\S]*?)")+"$"),value}));
+}
+/** 클라이언트에서 언어를 바꿀 때 사전을 따로 내려받는다 */
+export async function loadDictionary(language:Language){
+  if(hasDictionary(language))return;
+  const mod = language==="en" ? await import("@/lib/i18n/en.json") : await import("@/lib/i18n/ja.json");
+  registerDictionary(language,(mod.default ?? mod) as Dictionary);
+}
 export function translateValue<T>(value:T, language:Language):T {
   if(typeof value!=="string")return value;
   value = decodeEntities(value) as T;
-  if(language==="ko"||!/[가-힣]/.test(value as string))return value;
+  if(language==="ko"||!dictionaries[language]||!/[가-힣]/.test(value as string))return value;
   const key=(value as string).trim().replace(/\s+/g," ");
   const date = localizeDate(key, language);
   const pad = (output:string) => ((value as string).match(/^\s*/)?.[0] ?? "") + output + ((value as string).match(/\s*$/)?.[0] ?? "");

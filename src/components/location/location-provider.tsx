@@ -1,6 +1,6 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useTrip } from "@/components/trip/trip-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -93,8 +93,9 @@ export function LocationSharingProvider({ children }: {
                 accuracy: pos.coords.accuracy,
                 updated_at: new Date().toISOString(),
             };
-            setMyLocation(loc);
-            setError(null);
+            // 같은 자리에서 오는 잦은 위치 콜백은 화면을 다시 그리지 않는다
+            setMyLocation((prev) => prev && Math.abs(prev.lat - loc.lat) < 0.00003 && Math.abs(prev.lng - loc.lng) < 0.00003 && Date.parse(loc.updated_at) - Date.parse(prev.updated_at) < 15000 ? prev : loc);
+            setError((prev) => (prev === null ? prev : null));
             const now = Date.now();
             if (now - lastSent.current >= prefs.intervalSec * 1000) {
                 lastSent.current = now;
@@ -104,7 +105,8 @@ export function LocationSharingProvider({ children }: {
         const id = navigator.geolocation.watchPosition(send, (e) => setError(e.code === e.PERMISSION_DENIED ? "위치 권한이 거부됐어요." : "위치를 가져오지 못했어요."), { enableHighAccuracy: prefs.intervalSec <= 10, maximumAge: prefs.intervalSec * 1000, timeout: 20000 });
         return () => navigator.geolocation.clearWatch(id);
     }, [prefs.enabled, prefs.intervalSec, me.id]);
-    return <LocationContext.Provider value={{ prefs, setPrefs, locations, myLocation, error }}>{translateUI(children)}</LocationContext.Provider>;
+    const value = useMemo(() => ({ prefs, setPrefs, locations, myLocation, error }), [prefs, setPrefs, locations, myLocation, error]);
+    return <LocationContext.Provider value={value}>{translateUI(children)}</LocationContext.Provider>;
 }
 export function useLocationSharing() {
     const ctx = useContext(LocationContext);
