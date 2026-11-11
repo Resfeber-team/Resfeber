@@ -110,7 +110,7 @@ function KeypadImpl({ decimals, onKey, disabled }: {
                 return;
             }
             press(k);
-        }} className={cn("flex h-[52px] touch-manipulation select-none items-center justify-center rounded-2xl text-[24px] font-semibold tabular text-ink transition-[background-color,transform] duration-100 active:scale-[0.96] active:bg-ink/[0.08] disabled:opacity-40 [-webkit-tap-highlight-color:transparent]", extra)}>
+        }} className={cn("flex h-[clamp(44px,6.4dvh,54px)] touch-manipulation select-none items-center justify-center rounded-2xl text-[24px] font-semibold tabular text-ink transition-[background-color,transform] duration-100 active:scale-[0.96] active:bg-ink/[0.08] disabled:opacity-40 [-webkit-tap-highlight-color:transparent]", extra)}>
       {translateUI(label)}
     </button>);
     return (<div data-vaul-no-drag="" className="grid grid-cols-3 gap-1" role="group" aria-label={translateUI("금액 키패드")}>

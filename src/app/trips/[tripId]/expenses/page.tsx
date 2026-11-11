@@ -1,12 +1,14 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { ActionBar } from "@/components/layout/action-bar";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Receipt, Search } from "@/components/icons";
+import { ChevronRight, Plus, Receipt, Search } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Input, Select, Segmented } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
+import { Chip } from "@/components/ui/chip";
+import { cn } from "@/lib/utils";
 import { Card, EmptyState, ErrorState, Skeleton } from "@/components/ui/card";
 import dynamic from "next/dynamic";
 import type { ExpensePreset } from "@/components/expenses/expense-sheet";
@@ -35,6 +37,20 @@ export default function ExpensesPage() {
     const [preset, setPreset] = useState<ExpensePreset | null>(null);
     const [open, setOpen] = useState(false);
     const [settleOpen, setSettleOpen] = useState(false);
+    // 시트는 한 번 열린 뒤에는 계속 마운트해 둔다. 닫힐 때마다 언마운트하면
+    // 닫힘 애니메이션·화면 잠금 정리가 끊겨 다음 탭이 먹히지 않는 경우가 있었다.
+    const [expenseMounted, setExpenseMounted] = useState(false);
+    const [settleMounted, setSettleMounted] = useState(false);
+    useEffect(() => { if (open) setExpenseMounted(true); }, [open]);
+    useEffect(() => { if (settleOpen) setSettleMounted(true); }, [settleOpen]);
+    // 첫 탭에서 코드 내려받기를 기다리지 않도록 미리 불러온다
+    useEffect(() => {
+        const id = window.setTimeout(() => {
+            void import("@/components/expenses/expense-sheet");
+            void import("@/components/expenses/settle-sheet");
+        }, 600);
+        return () => window.clearTimeout(id);
+    }, []);
     const [view,setView]=useState<"expenses"|"fund"|"insights">("expenses");
     const [owner, setOwner] = useState<OwnerFilter>("all");
     const [category, setCategory] = useState<ExpenseCategory | null>(null);
@@ -159,11 +175,24 @@ export default function ExpensesPage() {
           <Skeleton className="h-48"/>
         </div>) : (<>
           <Card className="p-5">
-            <p className="text-xs font-medium text-ink-muted">{translateUI("여행 총지출")}</p>
-            <p className="mt-1 text-[32px] font-bold tracking-tight tabular">{money(stats.totalKrw)}</p>
-            {(expenses.length>0||settlements.length>0)&&<div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4"><div><p className="text-xs text-ink-muted">{translateUI(balance>0?"내가 받을 돈":balance<0?"내가 보낼 돈":"남은 정산")}</p><p className="mt-1 text-lg font-semibold tabular">{money(Math.abs(balance))}</p></div><Button onClick={()=>setSettleOpen(true)}>{translateUI(balance<0?"송금하기":balance>0?"정산 확인":"정산 내역")}</Button></div>}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-ink-muted">{translateUI("여행 총지출")}</p>
+                <p className="mt-0.5 truncate text-[30px] font-extrabold leading-tight tracking-tight tabular">{money(stats.totalKrw)}</p>
+              </div>
+              <span className="mt-1 shrink-0 rounded-full bg-fill px-2.5 py-1 text-xs font-semibold text-ink-muted tabular">{translateUI(`${expenses.length}건`)}</span>
+            </div>
+            {(expenses.length>0||settlements.length>0)&&<button type="button" onClick={()=>setSettleOpen(true)} className={cn("mt-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-transform active:scale-[0.99]", balance<0?"bg-danger/[0.07]":balance>0?"bg-success/[0.08]":"bg-fill")}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-ink-muted">{translateUI(balance>0?"내가 받을 돈":balance<0?"내가 보낼 돈":"정산 완료")}</span>
+                <span className={cn("block truncate text-xl font-bold tabular", balance<0?"text-danger":balance>0?"text-success":"text-ink")}>{balance===0?translateUI("남은 돈 없음"):money(Math.abs(balance))}</span>
+              </span>
+              <span className={cn("flex h-10 shrink-0 items-center gap-1 rounded-full px-4 text-sm font-bold", balance<0?"bg-ink text-white":"bg-white text-ink ring-1 ring-border")}>{translateUI(balance<0?"송금하기":balance>0?"정산 보기":"내역")}<ChevronRight className="h-4 w-4"/></span>
+            </button>}
           </Card>
-          <Segmented className="mt-4" value={view} onChange={setView} options={[{value:"expenses",label:translateUI("지출 내역")},{value:"fund",label:translateUI("공동 예산")},{value:"insights",label:translateUI("지출 분석")}]} />
+          <div role="tablist" aria-label={translateUI("지출 보기")} className="mt-5 flex gap-5 border-b border-border">
+            {([["expenses","지출 내역"],["fund","공동 예산"],["insights","분석"]] as const).map(([v,label])=>(<button key={v} type="button" role="tab" aria-selected={view===v} onClick={()=>setView(v)} className={cn("-mb-px min-h-11 border-b-2 text-[15px] font-bold transition-colors", view===v?"border-ink text-ink":"border-transparent text-ink-subtle")}>{translateUI(label)}</button>))}
+          </div>
           {view==="fund"&&<div className="mt-4"><SharedBudget/></div>}
           {view==="insights"&&<>
           {!expenses.length&&<p className="py-10 text-center text-sm text-ink-muted">{translateUI("지출을 기록하면 분석을 보여드려요.")}</p>}
@@ -199,22 +228,14 @@ export default function ExpensesPage() {
           </>}
           {view==="expenses"&&<section className="mt-5 space-y-3">
             {expenses.length>0&&<>
-            <Segmented value={owner} onChange={setOwner} options={[
-                { value: "all", label: "전체" },
-                { value: "paid", label: "내가 낸 것" },
-                { value: "involved", label: "나와 관련" },
-            ]}/>
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Search className="absolute left-3 top-3.5 h-4 w-4 text-ink-muted"/>
-                <Input className="pl-9" aria-label={translateUI("지출 검색")} placeholder={translateUI("내용 · 결제자 검색")} value={search} onChange={(e) => setSearch(e.target.value)}/>
-              </div>
-              <Select aria-label={translateUI("카테고리 필터")} className="w-28" value={category ?? ""} onChange={(e) => setCategory((e.target.value || null) as ExpenseCategory | null)}>
-                <option value="">{translateUI("모든 분류")}</option>
-                {translateUI(Object.entries(EXPENSE_CATEGORY_META).map(([c, meta]) => (<option key={c} value={c}>
-                    {translateUI(meta.label)}
-                  </option>)))}
-              </Select>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle"/>
+              <Input className="h-11 pl-10 text-[15px]" aria-label={translateUI("지출 검색")} placeholder={translateUI("내용 · 결제자 검색")} value={search} onChange={(e) => setSearch(e.target.value)}/>
+            </div>
+            <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5">
+              {([["all","전체"],["paid","내가 낸 것"],["involved","나와 관련"]] as const).map(([v,label])=>(<Chip key={v} size="sm" selected={owner===v} onClick={()=>setOwner(v)}>{translateUI(label)}</Chip>))}
+              <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-border"/>
+              {(Object.keys(EXPENSE_CATEGORY_META) as ExpenseCategory[]).map((c)=>{const meta=EXPENSE_CATEGORY_META[c];const on=category===c;return(<Chip key={c} size="sm" selected={on} color={meta.color} onClick={()=>setCategory(on?null:c)}><meta.icon weight={on?"fill":"regular"} style={on?undefined:{color:meta.color}}/>{translateUI(meta.label)}</Chip>);})}
             </div>
             </>}
             {!expenses.length ? (<Card>
@@ -264,7 +285,7 @@ export default function ExpensesPage() {
         <Button className="flex-1" onClick={add} disabled={!online}>
           <Plus />{translateUI("지출 기록")}</Button>
       </ActionBar>}
-      {open&&<ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} preset={preset} defaultDay={day} onSubmit={save} onDelete={remove}/>}
-      {settleOpen&&<SettleSheet open={settleOpen} onOpenChange={setSettleOpen} transfers={stats.transfers}/>}
+      {(open||expenseMounted)&&<ExpenseSheet open={open} onOpenChange={setOpen} expense={editing} preset={preset} defaultDay={day} onSubmit={save} onDelete={remove}/>}
+      {(settleOpen||settleMounted)&&<SettleSheet open={settleOpen} onOpenChange={setSettleOpen} transfers={stats.transfers}/>}
     </TabPage>);
 }

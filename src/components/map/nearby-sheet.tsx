@@ -3,7 +3,7 @@ import { getClientLanguage } from "@/lib/i18n/client";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useEffect, useState } from "react";
 import { useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { Check, Loader2, Plus, Star } from "@/components/icons";
+import { Check, Plus, Star } from "@/components/icons";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -116,9 +116,15 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
             {translateUI(f.label)}
           </Chip>)))}
       </div>
-      {translateUI(loading ? (<div className="flex justify-center py-10">
-          <Loader2 className="h-6 w-6 animate-spin text-secondary"/>
-        </div>) : results.length === 0 ? (<p className="py-10 text-center text-sm text-ink-muted">{translateUI("주변에 추천할 장소가 없어요.")}</p>) : (<ul className="flex flex-col">
+      {translateUI(loading ? (<ul aria-busy="true" aria-label={translateUI("추천 장소 불러오는 중")} className="flex flex-col">
+          {[0, 1, 2, 3].map((i) => (<li key={i} className="flex items-center gap-3 py-3">
+              <span className="h-[72px] w-[72px] shrink-0 animate-pulse rounded-2xl bg-fill"/>
+              <span className="flex-1 space-y-2">
+                <span className="block h-4 w-2/3 animate-pulse rounded bg-fill"/>
+                <span className="block h-3 w-1/3 animate-pulse rounded bg-fill"/>
+              </span>
+            </li>))}
+        </ul>) : results.length === 0 ? (<p className="py-10 text-center text-sm text-ink-muted">{translateUI("주변에 추천할 장소가 없어요.")}</p>) : (<ul className="flex flex-col">
           {translateUI(results.map((r) => (<li key={r.id} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-0">
               <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => {
                     map?.panTo({ lat: r.lat, lng: r.lng });
@@ -143,7 +149,7 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
                 <span className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-fill">
                   {r.photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={r.photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover object-center" onError={(e) => { e.currentTarget.style.display = "none"; }}/>) : (<span className="flex h-full w-full items-center justify-center text-2xl" aria-hidden>{FILTERS.find((f) => f.key === filter)?.label.split(" ")[0]}</span>)}
+                    <img src={r.photo} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-center" onError={(e) => { e.currentTarget.style.display = "none"; }}/>) : (<span className="flex h-full w-full items-center justify-center text-2xl" aria-hidden>{FILTERS.find((f) => f.key === filter)?.label.split(" ")[0]}</span>)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{translateUI(r.name)}</span>

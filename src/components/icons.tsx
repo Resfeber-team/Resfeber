@@ -11,6 +11,7 @@ import {
   ArrowSquareOut as PArrowSquareOut,
   ArrowsClockwise as PArrowsClockwise,
   ArrowsDownUp as PArrowsDownUp,
+  ArrowsLeftRight as PArrowsLeftRight,
   ArrowsOutSimple as PArrowsOutSimple,
   Barcode as PBarcode,
   Bed as PBed,
@@ -135,6 +136,7 @@ function icon(Base: PhosphorIcon, defaults: IconProps = {}): AppIcon {
 }
 
 export const ArrowDownUp = /*#__PURE__*/ icon(PArrowsDownUp);
+export const ArrowsLeftRight = /*#__PURE__*/ icon(PArrowsLeftRight);
 export const ArrowDownWideNarrow = /*#__PURE__*/ icon(PSortAscending);
 export const ArrowLeft = /*#__PURE__*/ icon(PArrowLeft);
 export const ArrowRight = /*#__PURE__*/ icon(PArrowRight);

@@ -2,7 +2,7 @@
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Receipt, Search, Trash2, Users, WifiOff } from "@/components/icons";
+import { ArrowsLeftRight, CalendarDays, Check, ChevronLeft, ChevronRight, MapPin, Minus, Plus, Receipt, Search, Trash2, Users, WifiOff } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -238,17 +238,19 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset, defaultDay, 
           </button>) : undefined}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={view} initial={reduce ? false : { opacity: 0, x: view === "main" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} exit={reduce ? undefined : { opacity: 0, x: view === "main" ? -16 : 16 }} transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}>
-          {translateUI(view === "main" && (<div className="flex flex-col gap-3">
-              {/* 금액 */}
-              <div className="flex flex-col items-center pt-1">
-                {translateUI(currencyOptions.length > 1 && (<Segmented size="sm" className="w-auto min-w-[160px]" value={currency} onChange={setCurrency} options={currencyOptions.map((c) => ({
-                    value: c,
-                    label: `${currencySymbol(c)} ${c}`,
-                }))}/>))}
-                <p className={cn("mt-2 max-w-full truncate font-extrabold tabular tracking-tight", amountSize(display.length), value > 0 ? "text-ink" : "text-ink-subtle")} aria-live="polite" aria-label={translateUI(`금액 ${formatMoney(value, currency)}`)}>
-                  <span className="mr-1 align-[0.15em] text-[0.55em] font-bold text-ink-muted">{translateUI(currencySymbol(currency))}</span>
-                  {translateUI(display)}
-                </p>
+          {translateUI(view === "main" && (<div className="flex flex-col gap-2.5">
+              {/* 금액: 통화는 금액 옆 작은 버튼으로 전환 */}
+              <div className="flex flex-col items-center">
+                <div className="flex max-w-full items-center gap-2">
+                  <p className={cn("min-w-0 truncate font-extrabold tabular tracking-tight", amountSize(display.length), value > 0 ? "text-ink" : "text-ink-subtle")} aria-live="polite" aria-label={translateUI(`금액 ${formatMoney(value, currency)}`)}>
+                    <span className="mr-1 align-[0.15em] text-[0.55em] font-bold text-ink-muted">{translateUI(currencySymbol(currency))}</span>
+                    {translateUI(display)}
+                  </p>
+                  {currencyOptions.length > 1 && (<button type="button" onClick={() => setCurrency(currencyOptions[(currencyOptions.indexOf(currency) + 1) % currencyOptions.length])} aria-label={translateUI(`통화 바꾸기 (지금 ${currency})`)} className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-fill px-2.5 text-xs font-bold text-ink-muted active:scale-95">
+                      {currency}
+                      <ArrowsLeftRight className="h-3.5 w-3.5"/>
+                    </button>)}
+                </div>
                 <p className="h-5 text-sm font-medium tabular text-ink-muted">
                   {translateUI(value > 0 && currency !== otherCurrency
                 ? Number.isFinite(converted)
@@ -268,7 +270,7 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset, defaultDay, 
                       <meta.icon weight="fill" className="h-[18px] w-[18px]"/>
                     </span>);
             })())}
-                <input aria-label={translateUI("어디에 썼나요")} className="h-12 min-w-0 flex-1 bg-transparent pr-3 text-base font-medium outline-none placeholder:font-normal placeholder:text-ink-subtle" placeholder={translateUI(merchant ?? "어디에 썼나요? 예) 이치란 라멘")} value={description} maxLength={60} enterKeyHint="done" onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} onChange={(e) => onDescription(e.target.value)}/>
+                <input aria-label={translateUI("어디에 썼나요")} className="h-11 min-w-0 flex-1 bg-transparent pr-3 text-base font-medium outline-none placeholder:font-normal placeholder:text-ink-subtle" placeholder={translateUI(merchant ?? "어디에 썼나요? 예) 이치란 라멘")} value={description} maxLength={60} enterKeyHint="done" onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} onChange={(e) => onDescription(e.target.value)}/>
               </div>
               <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5" role="radiogroup" aria-label={translateUI("카테고리")}>
                 {translateUI(CATEGORY_KEYS.map((c) => {
@@ -390,7 +392,7 @@ function MetaButton({ label, value, icon, onClick, danger, muted, }: {
     muted?: boolean;
 }) {
     const translateUI = useTranslation();
-    return (<button type="button" onClick={onClick} className={cn("flex min-h-[52px] min-w-0 items-center gap-2.5 rounded-xl px-3 py-2 text-left ring-1 transition-colors active:bg-fill", danger ? "ring-danger/50" : "ring-border")}>
+    return (<button type="button" onClick={onClick} className={cn("flex min-h-12 min-w-0 items-center gap-2 rounded-xl bg-fill/70 px-2.5 py-1.5 text-left ring-1 ring-inset transition-colors active:bg-fill", danger ? "ring-danger/50" : "ring-transparent")}>
       <span className="flex h-6 w-6 shrink-0 items-center justify-center">{translateUI(icon)}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-2xs font-semibold text-ink-muted">{translateUI(label)}</span>
