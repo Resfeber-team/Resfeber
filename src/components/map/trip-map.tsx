@@ -230,7 +230,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed inset-0 overflow-hidden bg-[#eceaf5]" data-map-root>
+    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom}; }} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>

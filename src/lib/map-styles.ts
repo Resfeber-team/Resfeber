@@ -1,6 +1,6 @@
 // 기본·다크 색은 Map ID(NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID)에 연결된 클라우드 지도 스타일에서 온다.
 export const MAP_STYLES=[
- {value:"standard",label:"기본 지도",color:"#eceaf5"},
+ {value:"standard",label:"기본 지도",color:"#f4f4f1"},
  {value:"dark",label:"야간 지도",color:"#18283e"},
  {value:"hybrid",label:"위성 · 도로명",color:"#4c6558"},
  {value:"terrain",label:"지형 지도",color:"#c9d6b6"},
