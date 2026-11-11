@@ -42,7 +42,7 @@ export const PAYMENT_APPS = {
   },
 } as const;
 
-const isMobile = () =>
+export const isMobile = () =>
   /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPadOS 데스크톱 모드
 
 /** 앱 스토어 주소 */
@@ -68,4 +68,18 @@ export async function copyAmount(amount: number) {
   } catch {
     return false;
   }
+}
+
+/** 토스 송금 링크가 받는 은행 이름 */
+export const TOSS_BANKS = ["토스뱅크", "카카오뱅크", "국민", "신한", "우리", "하나", "농협", "기업", "케이뱅크", "SC제일", "우체국", "새마을", "신협", "수협", "부산", "대구", "경남", "광주", "전북", "제주", "산림", "저축은행"] as const;
+
+/** 계좌번호 숫자만 6~20자리 */
+export function normalizeAccount(value: string) {
+  const digits = value.replace(/[^0-9]/g, "");
+  return /^[0-9]{6,20}$/.test(digits) ? digits : null;
+}
+
+/** 계좌번호 가리기: 앞 3자리·뒤 3자리만 */
+export function maskAccount(account: string) {
+  return account.length <= 6 ? account : `${account.slice(0, 3)}${"•".repeat(Math.min(6, account.length - 6))}${account.slice(-3)}`;
 }

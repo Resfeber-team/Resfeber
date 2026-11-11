@@ -120,9 +120,10 @@ export function splitEqually(amount: number, userIds: string[], decimals = 0) {
   });
 }
 
-export function tossLink(tossId: string | null | undefined, amount: number) {
-  if (tossId) return `https://toss.me/${encodeURIComponent(tossId)}/${Math.round(amount)}`;
-  return `supertoss://send?amount=${Math.round(amount)}`;
+/** 토스 송금 화면 (받는 계좌·금액이 채워진 상태로 열림). 모바일 토스 앱에서만 동작 */
+export function tossLink(bank: string, account: string, amount: number) {
+  const params = new URLSearchParams({ bank, accountNo: account.replace(/[^0-9]/g, ""), amount: String(Math.round(amount)) });
+  return `supertoss://send?${params.toString()}`;
 }
 
 export function kakaoPayLink(code: string | null | undefined) {
