@@ -66,10 +66,10 @@
     @apply flex h-[3.25rem] w-full rounded-xl border border-transparent bg-fill px-4 text-base font-medium text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-ink-subtle focus:border-primary/50 focus:bg-white focus:shadow-glow disabled:opacity-50;
   }
   .glass {
-    @apply bg-white/80 backdrop-blur-xl backdrop-saturate-150;
+    @apply bg-white/85 backdrop-blur-md;
   }
   .glass-dark {
-    @apply bg-night/70 backdrop-blur-xl backdrop-saturate-150;
+    @apply bg-night/75 backdrop-blur-md;
   }
   .press {
     @apply transition-transform duration-150 ease-spring active:scale-[0.96];

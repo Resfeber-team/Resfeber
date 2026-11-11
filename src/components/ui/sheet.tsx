@@ -59,7 +59,7 @@ export function BottomSheet({ open, onOpenChange, title, description, children, 
     const snapProps = snapPoints ? { snapPoints, activeSnapPoint, setActiveSnapPoint, fadeFromIndex: snapPoints.length - 1 } : {};
     return (<Drawer.Root open={open} onOpenChange={onOpenChange} modal={modal} repositionInputs={false} shouldScaleBackground={false} noBodyStyles {...(snapProps as object)}>
       <Drawer.Portal>
-        {translateUI(modal && <Drawer.Overlay className="fixed inset-0 z-40 bg-[rgba(10,12,24,0.38)] backdrop-blur-[2px]"/>)}
+        {translateUI(modal && <Drawer.Overlay className="fixed inset-0 z-40 bg-[rgba(10,12,24,0.42)]"/>)}
         <Drawer.Content style={{ bottom: keyboard, maxHeight: vp ? `calc(${vp.height}px - max(env(safe-area-inset-top), 12px))` : undefined }} className={cn("fixed inset-x-0 z-50 mx-auto flex min-h-0 max-h-[92dvh] w-full overflow-hidden max-w-lg flex-col rounded-t-[28px] outline-none transition-[bottom] duration-200", dark ? "bg-night-card text-white" : "bg-white shadow-[0_-8px_40px_-12px_rgba(15,18,34,0.25)]", snapPoints && "h-full max-h-[96dvh]", className)} aria-describedby={undefined}>
           <div className={cn("mx-auto mt-2.5 h-[5px] w-10 shrink-0 rounded-full", dark ? "bg-white/20" : "bg-ink/10")}/>
           <div className={cn("flex shrink-0 items-start gap-3 px-5 pt-3", !title && !headerRight && hideClose && "pt-0")}>

@@ -6,6 +6,8 @@ export interface Profile {
   avatar_url: string | null;
   email: string | null;
   toss_id?: string | null;
+  toss_bank?: string | null;
+  toss_account?: string | null;
   kakaopay_code?: string | null;
 }
 

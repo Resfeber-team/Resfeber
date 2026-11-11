@@ -34,6 +34,7 @@ type Result = {
     rating: number | null;
     count: number | null;
     types: string[];
+    photo: string | null;
 };
 export function NearbySheet({ open, onOpenChange, center, centerName, onDetails, }: {
     open: boolean;
@@ -59,7 +60,7 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
         setLoading(true);
         const f = FILTERS.find((x) => x.key === filter)!;
         places.Place.searchNearby({
-            fields: ["id", "displayName", "formattedAddress", "location", "rating", "userRatingCount", "types"],
+            fields: ["id", "displayName", "formattedAddress", "location", "rating", "userRatingCount", "types", "photos"],
             locationRestriction: { center, radius: 1000 },
             includedTypes: f.types,
             maxResultCount: 15,
@@ -80,6 +81,14 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
                 rating: p.rating ?? null,
                 count: p.userRatingCount ?? null,
                 types: p.types ?? [],
+                photo: (() => {
+                    try {
+                        return p.photos?.[0]?.getURI({ maxWidth: 400, maxHeight: 300 }) ?? null;
+                    }
+                    catch {
+                        return null;
+                    }
+                })(),
             })));
         })
             .catch(() => alive && setResults([]))
@@ -111,7 +120,7 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
           <Loader2 className="h-6 w-6 animate-spin text-secondary"/>
         </div>) : results.length === 0 ? (<p className="py-10 text-center text-sm text-ink-muted">{translateUI("주변에 추천할 장소가 없어요.")}</p>) : (<ul className="flex flex-col">
           {translateUI(results.map((r) => (<li key={r.id} className="flex items-center gap-3 border-b border-border/60 py-3 last:border-0">
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => {
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => {
                     map?.panTo({ lat: r.lat, lng: r.lng });
                     map?.setZoom(17);
                     if (onDetails) {
@@ -126,20 +135,28 @@ export function NearbySheet({ open, onOpenChange, center, centerName, onDetails,
                             ratingCount: r.count,
                             types: r.types,
                             typeLabel: null,
-                            photoUrl: null,
+                            photoUrl: r.photo,
                             priceLevel: null,
                         });
                     }
                 }}>
-                <p className="truncate font-semibold">{translateUI(r.name)}</p>
-                <p className="flex items-center gap-2 text-xs text-ink-muted">
-                  {translateUI(r.rating != null && (<span className="inline-flex items-center gap-0.5 font-semibold text-ink">
-                      <Star weight="fill" className="h-3 w-3 text-accent"/>
-                      {translateUI(r.rating.toFixed(1))}
-                      <span className="font-normal text-ink-muted">({translateUI(r.count?.toLocaleString() ?? 0)})</span>
-                    </span>))}
-                  {translateUI(center && <span>{translateUI(Math.round(distanceKm(center, r) * 1000))}m</span>)}
-                </p>
+                <span className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-fill">
+                  {r.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover object-center" onError={(e) => { e.currentTarget.style.display = "none"; }}/>) : (<span className="flex h-full w-full items-center justify-center text-2xl" aria-hidden>{FILTERS.find((f) => f.key === filter)?.label.split(" ")[0]}</span>)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{translateUI(r.name)}</span>
+                  <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
+                    {translateUI(r.rating != null && (<span className="inline-flex items-center gap-0.5 font-semibold text-ink">
+                        <Star weight="fill" className="h-3 w-3 text-accent"/>
+                        {translateUI(r.rating.toFixed(1))}
+                        <span className="font-normal text-ink-muted">({translateUI(r.count?.toLocaleString() ?? 0)})</span>
+                      </span>))}
+                    {translateUI(center && <span>{translateUI(Math.round(distanceKm(center, r) * 1000))}m</span>)}
+                  </span>
+                  {r.address && <span className="mt-0.5 block truncate text-xs text-ink-subtle">{translateUI(r.address)}</span>}
+                </span>
               </button>
               {translateUI(added(r.id) ? (<span className="flex h-10 w-10 items-center justify-center text-success" aria-label={translateUI("추가됨")}>
                   <Check className="h-5 w-5"/>

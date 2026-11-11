@@ -221,7 +221,9 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset, defaultDay, 
             main: "",
         }[view])}
     </button>);
+    // 키패드는 하단 고정 영역에 둬서 스크롤 없이 항상 보이게 한다
     const footer = view === "main" ? (<div className="flex flex-col gap-2">
+        {!typing && <AmountKeypad decimals={decimals} onKey={onKey} disabled={!open}/>}
         {translateUI(!online && (<p className="flex items-center gap-1.5 text-xs font-medium text-ink-muted" role="status">
             <WifiOff className="h-4 w-4"/>{translateUI("연결되면 저장할 수 있어요. 입력한 내용은 그대로 남아 있어요.")}</p>))}
         <Button size="lg" className="w-full" disabled={Boolean(problem)} onClick={submit}>
@@ -290,9 +292,6 @@ export function ExpenseSheet({ open, onOpenChange, expense, preset, defaultDay, 
                 <MetaButton label={translateUI("장소")} onClick={() => setView("place")} icon={<MapPin className="h-5 w-5 text-ink-muted"/>} value={marker?.name ?? "연결 안 함"} muted={!marker}/>
               </div>
 
-              {translateUI(!typing && (<div className="pt-1">
-                  <AmountKeypad decimals={decimals} onKey={onKey} disabled={!open || view !== "main"}/>
-                </div>))}
             </div>))}
 
           {translateUI(view === "payer" && (<ul className="flex flex-col gap-1" role="radiogroup" aria-label={translateUI("결제한 사람")}>
