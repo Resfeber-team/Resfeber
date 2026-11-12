@@ -19,8 +19,6 @@ assert.equal(showMealItem({ ...empty, title: '  ' }, false, []), false);
 const styles = { exports: {} };
 new Function('module', 'exports', ts.transpileModule(fs.readFileSync('src/lib/map-styles.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(styles, styles.exports);
 for (const value of ['warm', 'light', 'unknown', null]) assert.equal(styles.exports.normalizeMapStyle(value), 'standard');
-for (const value of ['pastel', 'navy']) {
-  assert.equal(styles.exports.normalizeMapStyle(value), value);
-  assert.equal(styles.exports.mapTypeForStyle(value), `rf-${value}`);
-}
+for (const [legacy, value] of [['pastel', 'standard'], ['minimal', 'standard'], ['navy', 'dark'], ['satellite', 'hybrid']]) assert.equal(styles.exports.normalizeMapStyle(legacy), value);
+for (const [style, type] of [['standard', 'roadmap'], ['dark', 'roadmap'], ['hybrid', 'hybrid'], ['terrain', 'terrain']]) assert.equal(styles.exports.mapTypeForStyle(style), type);
 console.log('PASS meal defaults, disabled/filled slots, all meals off, legacy map styles');

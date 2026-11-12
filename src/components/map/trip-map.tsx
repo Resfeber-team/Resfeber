@@ -28,12 +28,7 @@ import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID } from "@/lib/env";
 import { dayColor } from "@/lib/geo";
 import { guessCategory } from "@/lib/place-category";
 import type { Marker } from "@/types/db";
-import { MAP_STYLES, CUSTOM_MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
-function MapAppearance({style}:{style:string}) {
- const map=useMap();
- useEffect(()=>{if(!map)return;Object.entries(CUSTOM_MAP_STYLES).forEach(([key,styles])=>{if(!map.mapTypes.get(`rf-${key}`))map.mapTypes.set(`rf-${key}`,new google.maps.StyledMapType(styles,{name:key}));});map.setMapTypeId(mapTypeForStyle(style));},[map,style]);
- return null;
-}
+import { MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
 const DEFAULT_CENTER = { lat: 35.681236, lng: 139.767125 };
 function FitToMarkers({ markers, trigger }: {
     markers: Marker[];
@@ -235,11 +230,10 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed inset-0 overflow-hidden bg-[#e9ecf2]" data-map-root>
+    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom}; }} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
-        <MapAppearance style={mapStyle}/>
         {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} />}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
