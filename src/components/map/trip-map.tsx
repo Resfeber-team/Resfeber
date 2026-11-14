@@ -29,6 +29,7 @@ import { dayColor } from "@/lib/geo";
 import { guessCategory } from "@/lib/place-category";
 import type { Marker } from "@/types/db";
 import { MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
+import { OfflineMapPanel } from "@/components/map/offline-map-panel";
 const DEFAULT_CENTER = { lat: 35.681236, lng: 139.767125 };
 function FitToMarkers({ markers, trigger }: {
     markers: Marker[];
@@ -349,6 +350,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
               <Switch checked={layer.visible} onCheckedChange={layer.onChange}/>
             </label>)))}
         </div>
+        <OfflineMapPanel />
       </BottomSheet>
       <MarkerSheet marker={inDirections ? null : selected} onClose={() => setSelectedId(null)} onDirections={(m) => {
             setSelectedId(null);
