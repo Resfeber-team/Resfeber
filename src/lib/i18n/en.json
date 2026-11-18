@@ -1643,5 +1643,15 @@
   "Wi-Fi에서 미리 받아 두세요": "Download on Wi-Fi before you go",
   "받기": "Download",
   "나하": "Naha",
-  "오프라인 상태라 지도 대신 저장된 장소 목록을 보여드려요. 지도 스타일 · 레이어에서 오프라인 지도를 미리 받아 두면 지도로 볼 수 있어요.": "You're offline, so saved places are shown as a list. Download the offline map in Map style · Layers to see them on a map."
+  "오프라인 상태라 지도 대신 저장된 장소 목록을 보여드려요. 지도 스타일 · 레이어에서 오프라인 지도를 미리 받아 두면 지도로 볼 수 있어요.": "You're offline, so saved places are shown as a list. Download the offline map in Map style · Layers to see them on a map.",
+  "혼잡도": "Busyness",
+  "평소 기준": "Typical week",
+  "지금 많이 붐벼요": "Very busy now",
+  "지금 조금 붐벼요": "A bit busy now",
+  "지금 한산해요": "Not busy now",
+  "휴무이거나 데이터가 없어요.": "Closed or no data for this day.",
+  "혼잡도를 불러오지 못했어요.": "Couldn't load busyness.",
+  "시간대별 혼잡도": "Hourly busyness",
+  "PDF를 만들지 못했어요.": "Couldn't create the PDF.",
+  "지출 요약": "Spending summary"
 }
