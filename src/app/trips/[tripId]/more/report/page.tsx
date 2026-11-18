@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { UserAvatar } from "@/components/user-avatar";
 import { DAY_COLORS, RouteSketch } from "@/components/report/route-sketch";
+import { ReportDetail, type ReportDetailDay } from "@/components/report/report-detail";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useExchangeRates } from "@/hooks/use-exchange-rates";
 import { useMarkerPhotos } from "@/hooks/use-marker-photos";
@@ -19,9 +20,10 @@ import { useExpenses, useScheduleItems, useTransportSummaries } from "@/hooks/us
 import { CATEGORY_META, CATEGORIES } from "@/lib/constants";
 import { formatRange, tripDays } from "@/lib/date";
 import { expenseKrw } from "@/lib/settlement";
+import { saveReportPdf } from "@/lib/report-pdf";
 import { distanceKm } from "@/lib/transport-passes";
 import { cn } from "@/lib/utils";
-import type { Marker } from "@/types/db";
+import type { ExpenseCategory, Marker } from "@/types/db";
 type Ratio = "feed" | "story";
 function compactKrw(v: number) {
     if (v >= 10000)
@@ -39,6 +41,8 @@ export default function ReportPage() {
     const [ratio, setRatio] = useState<Ratio>("feed");
     const [busy, setBusy] = useState(false);
     const cardRef = useRef<HTMLDivElement>(null);
+    const detailRef = useRef<HTMLDivElement>(null);
+    const [pdfOpen, setPdfOpen] = useState(false);
     const report = useMemo(() => {
         const markerById = new Map(markers.map((m) => [m.id, m]));
         const days = tripDays(trip.start_date, trip.end_date).map((date) => {
@@ -57,7 +61,25 @@ export default function ReportPage() {
             c,
             n: markers.filter((m) => m.category === c).length,
         })).filter((x) => x.n > 0);
+        const allDays = tripDays(trip.start_date, trip.end_date);
+        const detailDays: ReportDetailDay[] = allDays.map((date, index) => {
+            const entries = items
+                .filter((i) => i.date === date)
+                .sort((a, b) => a.order_index - b.order_index)
+                .map((i) => {
+                const m = i.marker_id ? markerById.get(i.marker_id) : undefined;
+                return { id: i.id, time: i.time, name: m?.name ?? i.title?.trim() ?? "", category: m?.category ?? null, address: m?.address ?? null, memo: m?.memo ?? null };
+            })
+                .filter((e) => e.name);
+            const fallback = days[index].markers.map((m) => ({ id: m.id, time: null, name: m.name, category: m.category, address: m.address, memo: m.memo }));
+            return { date, index, entries: entries.length ? entries : fallback };
+        }).filter((d) => d.entries.length > 0);
+        const expenseSums = new Map<ExpenseCategory, number>();
+        expenses.forEach((e) => expenseSums.set(e.category, (expenseSums.get(e.category) ?? 0) + expenseKrw(e, (a, from) => convert(a, from, "KRW"))));
+        const byExpense = Array.from(expenseSums, ([category, krw]) => ({ category, krw })).filter((x) => x.krw > 0).sort((a, b) => b.krw - a.krw);
         return {
+            detailDays,
+            byExpense,
             days: days.filter((d) => d.markers.length > 0),
             km: transitKm || routeKm,
             totalKrw,
@@ -92,6 +114,24 @@ export default function ReportPage() {
             toast.error(translateUI("이미지를 만들지 못했어요."));
         }
         finally {
+            setBusy(false);
+        }
+    };
+    const downloadPdf = async () => {
+        setBusy(true);
+        setPdfOpen(true);
+        try {
+            // 상세 영역이 화면 밖에 그려질 때까지 한 프레임 기다린다
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (!cardRef.current)
+                return;
+            await saveReportPdf({ card: cardRef.current, detail: detailRef.current, fileName: `resfeber-${trip.name}.pdf` });
+        }
+        catch {
+            toast.error(translateUI("PDF를 만들지 못했어요."));
+        }
+        finally {
+            setPdfOpen(false);
             setBusy(false);
         }
     };
@@ -191,11 +231,12 @@ export default function ReportPage() {
         </div>
       </div>
 
+      {pdfOpen && (<ReportDetail ref={detailRef} tripName={trip.name} destination={trip.destination} start={trip.start_date} end={trip.end_date} memberCount={members.length} days={report.detailDays} totalKrw={report.totalKrw} byExpense={report.byExpense}/>)}
       <DayStory />
       <ActionBar className="grid grid-cols-3">
         <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={download} disabled={busy}>
           <Download />{translateUI("저장")}</Button>
-        <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={() => window.print()} disabled={busy}>
+        <Button size="lg" variant="outline" className="bg-white shadow-lg" onClick={downloadPdf} disabled={busy}>
           <FileText />
           PDF
         </Button>

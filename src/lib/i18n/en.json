@@ -1633,5 +1633,7 @@
   "정산 보기": "View",
   "내역": "History",
   "지출 보기": "Expense views",
-  "분석": "Insights"
+  "분석": "Insights",
+  "PDF를 만들지 못했어요.": "Couldn't create the PDF.",
+  "지출 요약": "Spending summary"
 }
