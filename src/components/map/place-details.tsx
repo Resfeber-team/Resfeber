@@ -7,6 +7,7 @@ import { ChevronDown, Clock, ExternalLink, Globe, Phone, Star, Users } from "@/c
 import { usePlaceDetails } from "@/hooks/use-place-details";
 import { OPEN_STATE_META, stateNow } from "@/lib/opening-hours";
 import { cn } from "@/lib/utils";
+import { BusynessChart } from "@/components/map/busyness-chart";
 const PlacePhotoViewer=dynamic(()=>import("@/components/map/place-photo-viewer").then(m=>m.PlacePhotoViewer),{ssr:false});
 export function OpenStateBadge({ state, minutesLeft }: {
     state: keyof typeof OPEN_STATE_META;
@@ -63,6 +64,8 @@ export function PlaceDetailsSection({ placeId }: {
                 </li>)))}
             </ul>))}
         </div>))}
+
+      {!closedForGood && <BusynessChart placeId={placeId} name={details.name} address={details.address} utcOffsetMinutes={details.utcOffsetMinutes}/>}
 
       <section ref={reviewRef} className="border-t border-border pt-4">
         <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">{translateUI("Google 리뷰")}</h3>{details.googleMapsURI&&<a className="text-xs font-medium text-primary" target="_blank" rel="noreferrer" href={`${details.googleMapsURI}${details.googleMapsURI.includes("?")?"&":"?"}reviews=1`}>{translateUI("전체 리뷰")}</a>}</div>
