@@ -1641,5 +1641,7 @@
   "지금 한산해요": "Not busy now",
   "휴무이거나 데이터가 없어요.": "Closed or no data for this day.",
   "혼잡도를 불러오지 못했어요.": "Couldn't load busyness.",
-  "시간대별 혼잡도": "Hourly busyness"
+  "시간대별 혼잡도": "Hourly busyness",
+  "PDF를 만들지 못했어요.": "Couldn't create the PDF.",
+  "지출 요약": "Spending summary"
 }
