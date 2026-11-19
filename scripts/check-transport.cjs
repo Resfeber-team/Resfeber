@@ -25,7 +25,10 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  assert.equal(calls,3,'concurrent identical requests share three route calls');
  for(const leg of legs){assert.equal(leg.mode,'transit');assert.equal(leg.fare.currency,'JPY');assert.equal(leg.fare.amount,180);assert.ok(leg.steps[0].fare.amount>0);assert.ok(leg.alternatives.find(a=>a.mode==='taxi').fare.amount>0);}
  global.fetch=async()=>({ok:false,status:502});
- await assert.rejects(()=>computeLeg({...a,lat:35.5},{...b,lat:35.7},date,'JPY','test'),/Transitous request failed/);
+ const fallbackLeg=await computeLeg({...a,lat:35.5},{...b,lat:35.7},date,'JPY','test');assert.equal(fallbackLeg.routeAvailable,false);assert.equal(fallbackLeg.estimated,true);assert.ok(fallbackLeg.fare.amount>0);
+ global.fetch=async(url,opts)=>String(url).includes('transitous.org')?{ok:false,status:503}:{ok:true,json:async()=>({routes:[{duration:'900s',distanceMeters:9000,legs:[{steps:[{travelMode:JSON.parse(opts.body).travelMode,distanceMeters:9000,staticDuration:'900s'}]}]}]})};
+ const autoFallback=await load('src/lib/server/directions.ts').computeAuto({lat:35.61,lng:139.6},{lat:35.75,lng:139.9},'test');assert.equal(autoFallback.mode,'DRIVE');
+ const tidy=mapTransitousRoute({duration:600,legs:[{mode:'WALK',distance:0,duration:60,from:{lat:35.69,lon:139.70},to:{lat:35.69,lon:139.70}},{mode:'SUBWAY',duration:540,routeShortName:'123',routeLongName:'都営新宿線',agencyName:'東京都交通局',from:{name:'A',lat:35.69,lon:139.70},to:{name:'B',lat:35.70,lon:139.80}}]},{lat:35.70,lng:139.80});assert.equal(tidy.steps.length,1);assert.equal(tidy.steps[0].transit.line,'都営新宿線');
  global.fetch=async(url,opts)=>({ok:true,json:async()=>String(url).includes('transitous.org')?{itineraries:[]}:{routes:JSON.parse(opts.body).travelMode==='DRIVE'?[{duration:'1200s',distanceMeters:30000,legs:[{steps:[{travelMode:'DRIVE',distanceMeters:30000}]}]}]:[]}});
  const publicTransport=await computeLeg({...a,lat:35.4},{...b,lat:35.7},date,'JPY','test','transit');assert.equal(publicTransport.mode,'transit');assert.equal(publicTransport.routeAvailable,false);assert.ok(publicTransport.fare.amount>0);
  global.fetch=async()=>({ok:false,status:502});

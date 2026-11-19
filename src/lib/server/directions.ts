@@ -273,7 +273,11 @@ export async function computeAuto(from: LatLng, to: LatLng, key: string, departu
     const walk = await computeDirections(from, to, "WALK", key);
     if (walk) return walk;
   }
-  const transit = await computeDirections(from, to, "TRANSIT", key, departure);
+  // Transitous는 응답이 보장되지 않으므로 실패하면 도보·차량으로 넘어간다
+  const transit = await computeDirections(from, to, "TRANSIT", key, departure).catch((error) => {
+    if (error instanceof TransitousError) return null;
+    throw error;
+  });
   if (transit) return transit;
   if (d < 2500) {
     const walk = await computeDirections(from, to, "WALK", key);

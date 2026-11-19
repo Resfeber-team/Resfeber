@@ -1,5 +1,5 @@
 import {mapConcurrent} from "@/lib/concurrency";
-import {takeBudget, TransitousError} from "@/lib/server/directions";
+import {takeBudget} from "@/lib/server/directions";
 import {currencyAt,FARE_MODEL_VERSION} from "@/lib/transport-fares";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -71,16 +71,10 @@ export async function POST(request: Request) {
   // Repeated automatic refreshes must not create a new version of an unchanged calculation.
   if(!force&&cached&&previous?.signature===signature&&previous.preferredMode===mode&&(previous.pricingVersion??0)>=3&&Date.now()-new Date(cached.created_at).getTime()<15*60_000)return NextResponse.json({summary:cached});
   if(!takeBudget(user.id,(stops.length-1)*3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
-  let legs: TransportLeg[];
-  try {
-  legs=await mapConcurrent(stops.slice(0,-1),3,(a,i)=>computeLeg(
+  const legs:TransportLeg[]=await mapConcurrent(stops.slice(0,-1),3,(a,i)=>computeLeg(
     {name:a.marker.name,lat:a.marker.lat,lng:a.marker.lng},
     {name:stops[i+1].marker.name,lat:stops[i+1].marker.lat,lng:stops[i+1].marker.lng},
     departureFor(date,a.time,offset),currency,key,mode));
-  } catch (error) {
-    if (error instanceof TransitousError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
-    throw error;
-  }
   const unknownFares=legs.some(l=>l.fare?.amount==null||l.fare?.currency!==currency);
   const total = legs.reduce((s, l) => s + (l.cost??0), 0);
   const transitTotal = legs.filter((l) => l.mode === "transit").reduce((s, l) => s + (l.cost??0), 0);

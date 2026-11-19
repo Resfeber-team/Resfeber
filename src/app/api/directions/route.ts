@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { computeAuto, computeDirections, takeBudget, UpstreamError, TransitousError, type DirectionsMode, type DirectionsRoute } from "@/lib/server/directions";
+import { computeAuto, computeDirections, takeBudget, UpstreamError, type DirectionsMode, type DirectionsRoute } from "@/lib/server/directions";
 import { createClient } from "@/lib/supabase/server";
 
 type Point = { lat: number; lng: number };
@@ -39,19 +39,14 @@ export async function POST(request: Request) {
     // 동시 외부 호출을 4개로 제한
     const legs: (DirectionsRoute | null)[] = new Array(points.length - 1).fill(null);
     let next = 0;
-    try {
     await Promise.all(
       Array.from({ length: Math.min(4, legs.length) }, async () => {
         while (next < legs.length) {
           const i = next++;
-          legs[i] = await computeAuto(points[i], points[i + 1], key).catch((error) => { if (error instanceof TransitousError) throw error; return null; });
+          legs[i] = await computeAuto(points[i], points[i + 1], key).catch(() => null);
         }
       })
     );
-    } catch (error) {
-      if (error instanceof TransitousError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
-      throw error;
-    }
     return NextResponse.json({ legs });
   }
 
