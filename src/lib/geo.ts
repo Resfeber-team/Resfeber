@@ -1,7 +1,7 @@
 export type LatLng = { lat: number; lng: number };
 
 /** Google 인코딩 폴리라인 디코더 */
-export function decodePolyline(encoded: string): LatLng[] {
+export function decodePolyline(encoded: string, precision = 5): LatLng[] {
   const points: LatLng[] = [];
   let index = 0;
   let lat = 0;
@@ -24,9 +24,23 @@ export function decodePolyline(encoded: string): LatLng[] {
       shift += 5;
     } while (b >= 0x20);
     lng += result & 1 ? ~(result >> 1) : result >> 1;
-    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+    points.push({ lat: lat / 10 ** precision, lng: lng / 10 ** precision });
   }
   return points;
+}
+
+export function encodePolyline(points: LatLng[], precision = 5): string {
+  let lastLat = 0, lastLng = 0, result = "";
+  const encode = (value: number) => {
+    let n = value < 0 ? ~(value << 1) : value << 1;
+    while (n >= 0x20) { result += String.fromCharCode((0x20 | (n & 0x1f)) + 63); n >>= 5; }
+    result += String.fromCharCode(n + 63);
+  };
+  for (const point of points) {
+    const lat = Math.round(point.lat * 10 ** precision), lng = Math.round(point.lng * 10 ** precision);
+    encode(lat - lastLat); encode(lng - lastLng); lastLat = lat; lastLng = lng;
+  }
+  return result;
 }
 
 export function distanceM(a: LatLng, b: LatLng) {

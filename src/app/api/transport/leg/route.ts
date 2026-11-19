@@ -1,4 +1,4 @@
-import {takeBudget} from "@/lib/server/directions";
+import {takeBudget, TransitousError} from "@/lib/server/directions";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { computeLeg } from "@/lib/server/routes";
@@ -22,6 +22,11 @@ export async function POST(request: Request) {
 
   if(typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency))return NextResponse.json({error:"잘못된 요청이에요."},{status:400});
   if(!takeBudget(user.id,3))return NextResponse.json({error:"잠시 후 다시 시도해 주세요."},{status:429});
-  const leg = await computeLeg(from, to, new Date(Date.now() + 5 * 60000), currency || "JPY", key,"transit");
-  return NextResponse.json({ leg });
+  try {
+    const leg = await computeLeg(from, to, new Date(Date.now() + 5 * 60000), currency || "JPY", key,"transit");
+    return NextResponse.json({ leg });
+  } catch (error) {
+    if (error instanceof TransitousError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
+    throw error;
+  }
 }

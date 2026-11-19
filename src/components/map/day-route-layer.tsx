@@ -17,5 +17,6 @@ export function DayRouteLayer({ stops, color }: {
       {translateUI(paths.map((path, i) => (<MapPolyline key={`c${i}`} path={path} color="#ffffff" weight={9} opacity={0.95} zIndex={5}/>)))}
       {translateUI(paths.map((path, i) => (<MapPolyline key={`l${i}`} path={path} color={color} weight={5} opacity={0.95} zIndex={6}/>)))}
       {translateUI(paths.map((path, i) => (<MapPolyline key={`f${i}`} path={path} color="#ffffff" weight={2} opacity={0.9} zIndex={7} flowing/>)))}
+      {legs.some((leg) => leg.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-24 left-2 z-10 rounded bg-white px-2 py-1 text-xs text-ink-muted">{translateUI("경로 데이터:")} Transitous · © OpenStreetMap</a>}
     </>);
 }

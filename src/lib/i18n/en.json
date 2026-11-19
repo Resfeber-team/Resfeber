@@ -159,6 +159,8 @@
   "를 입력한 뒤 다시 실행해 주세요.": "Please enter and run again.",
   "응답을 불러오지 못했어요.": "Unable to load response.",
   "다시 시도해 주세요.": "Please try again.",
+  "경로 서비스를 불러오지 못했어요. 다시 시도해 주세요.": "Unable to load directions. Please try again.",
+  "경로 데이터:": "Route data:",
   "경로를 찾지 못했어요.": "Route not found.",
   "적용하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.": "Could not apply. Check your connection and try again.",
   "기본 준비물": "Basic essentials",
