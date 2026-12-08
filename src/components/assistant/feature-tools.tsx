@@ -1,4 +1,5 @@
 "use client";
+import { useSpeak } from "@/hooks/use-speak";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -172,7 +173,7 @@ export function PhraseHelper() {
     const { trip } = useTrip();
     const [query, setQuery] = useState("");
     const q = useAssistantRequest<PhraseResult>("phrases", trip.id);
-    useEffect(() => () => window.speechSynthesis?.cancel(), []);
+    const { speak, loading: speakLoading, playing } = useSpeak();
     return (<div className="space-y-4">
       <p className="text-sm text-ink-muted">{translateUI("하고 싶은 말을 적으면 현지어와 읽는 법을 알려드려요.")}</p>
       <div className="flex flex-wrap gap-2">
@@ -199,16 +200,11 @@ export function PhraseHelper() {
                 {translateUI(p.local)}
               </p>
               <p className="mt-1 text-sm text-primary">{translateUI(p.pronunciation)}</p>
-              <Button variant="ghost" className="mt-2" onClick={() => {
-                    if (!("speechSynthesis" in window))
-                        return void toast.error(translateUI("이 기기에서는 음성 재생을 지원하지 않아요."));
-                    window.speechSynthesis.cancel();
-                    const speech = new SpeechSynthesisUtterance(p.local);
-                    speech.lang = q.result!.lang;
-                    speech.onerror = () => toast.error(translateUI("이 언어의 음성을 재생할 수 없어요."));
-                    window.speechSynthesis.speak(speech);
+              <Button variant="ghost" className="mt-2" aria-busy={speakLoading === `${q.result!.lang}:${p.local}`} onClick={async () => {
+                    if (!(await speak(p.local, q.result!.lang)))
+                        toast.error(translateUI("이 기기에서는 음성 재생을 지원하지 않아요."));
                 }}>
-                <Play />{translateUI("발음 듣기")}</Button>
+                {speakLoading === `${q.result!.lang}:${p.local}` ? <Loader2 className="animate-spin"/> : <Play />}{translateUI(playing === `${q.result!.lang}:${p.local}` ? "재생 중" : "발음 듣기")}</Button>
             </Card>)))}
           {translateUI(q.result.tips.map((tip, i) => (<p key={i} className="text-sm text-ink-muted">
               {translateUI(tip)}

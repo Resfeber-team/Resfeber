@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useTrip } from "@/components/trip/trip-provider";
 import { AssistantPlaceCard } from "@/components/assistant/place-card";
-import { BarChart3, CalendarDays, ChevronRight, CircleDollarSign, Info, Lightbulb, ListChecks, Plane, Play, TrainFront, Umbrella, Vote, Wallet, Warning, type AppIcon } from "@/components/icons";
+import { useSpeak } from "@/hooks/use-speak";
+import { BarChart3, CalendarDays, Loader2, ChevronRight, CircleDollarSign, Info, Lightbulb, ListChecks, Plane, Play, TrainFront, Umbrella, Vote, Wallet, Warning, type AppIcon } from "@/components/icons";
 import type { InfoCard, ShortcutTarget } from "@/lib/assistant-types";
 import { formatMoney } from "@/lib/constants";
 import { formatDate } from "@/lib/date";
@@ -95,13 +96,9 @@ function BudgetCard({ card }: { card: Extract<InfoCard, { kind: "budget" }> }) {
 
 function PhrasesCard({ card }: { card: Extract<InfoCard, { kind: "phrases" }> }) {
   const translateUI = useTranslation();
-  const speak = (text: string) => {
-    if (!("speechSynthesis" in window)) return void toast.error(translateUI("이 기기에서는 음성 재생을 지원하지 않아요."));
-    window.speechSynthesis.cancel();
-    const s = new SpeechSynthesisUtterance(text);
-    if (card.lang) s.lang = card.lang;
-    s.onerror = () => toast.error(translateUI("이 언어의 음성을 재생할 수 없어요."));
-    window.speechSynthesis.speak(s);
+  const voice = useSpeak();
+  const speak = async (text: string) => {
+    if (!(await voice.speak(text, card.lang))) toast.error(translateUI("이 기기에서는 음성 재생을 지원하지 않아요."));
   };
   return (<div className={SHELL}>
       <CardTitle icon={ListChecks} color="#4F46E5">{card.language || translateUI("현지 표현")}</CardTitle>
@@ -112,7 +109,7 @@ function PhrasesCard({ card }: { card: Extract<InfoCard, { kind: "phrases" }> })
               <p className="mt-0.5 break-words text-[17px] font-bold" lang={card.lang || undefined}>{p.local}</p>
               {p.pronunciation && <p className="text-xs font-medium text-primary">{p.pronunciation}</p>}
             </div>
-            <button type="button" aria-label={translateUI("발음 듣기")} onClick={() => speak(p.local)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Play className="h-4 w-4"/></button>
+            <button type="button" aria-label={translateUI("발음 듣기")} aria-busy={voice.loading === `${card.lang}:${p.local}`} onClick={() => speak(p.local)} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${voice.playing === `${card.lang}:${p.local}` ? "bg-primary text-white" : "bg-primary/10 text-primary"}`}>{voice.loading === `${card.lang}:${p.local}` ? <Loader2 className="h-4 w-4 animate-spin"/> : <Play className="h-4 w-4"/>}</button>
           </li>))}
       </ul>
     </div>);
