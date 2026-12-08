@@ -38,7 +38,7 @@ export default async function TripsPage() {
       <header className="flex items-center justify-between py-4">
         <div className="flex items-center gap-2">
           <BrandMark className="h-9 w-9"/>
-          <span className="text-xl font-extrabold tracking-tight">Resfeber</span>
+          <span className="text-xl font-extrabold tracking-tight">{translateUI("마실")}</span>
         </div>
         <div className="flex items-center gap-1">
           <UserAvatar id={user.id} name={profile?.display_name} src={profile?.avatar_url} size={36}/>

@@ -31,7 +31,7 @@ export const ReportDetail = forwardRef<HTMLDivElement, Props>(function ReportDet
   return (
     <div ref={ref} aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[560px] bg-white text-[#1f2330]">
       <section data-pdf-block className="px-2 pb-4 pt-2">
-        <p className="text-xs font-semibold text-[#6366F1]">Resfeber · {t("여행 리포트")}</p>
+        <p className="text-xs font-semibold text-[#6366F1]">{t("마실")} · {t("여행 리포트")}</p>
         <h1 className="mt-1 text-2xl font-bold">{p.tripName}</h1>
         <p className="mt-1 text-sm text-[#5f6470]">
           {t(formatRange(p.start, p.end))}

@@ -10,7 +10,7 @@ export function LegalPage({ title, updated, children }: {
     const translateUI = useTranslation();
     return (<main className="mx-auto min-h-dvh max-w-lg px-5 py-10 pt-safe">
       <Link href="/" className="text-sm font-semibold text-secondary">
-        Resfeber
+        {translateUI("마실")}
       </Link>
       <h1 className="mt-2 text-2xl font-bold text-primary">{translateUI(title)}</h1>
       <p className="mt-1 text-xs text-ink-muted">{translateUI("시행일 ")}{translateUI(updated)}</p>

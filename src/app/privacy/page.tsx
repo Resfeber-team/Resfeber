@@ -6,7 +6,7 @@ export function generateMetadata():Metadata {return {title:translateUI("개인�
 export default function PrivacyPage() {
     return (<LegalPage title={translateUI("개인정보처리방침")} updated="2026년 11월 7일">
       <section>
-        <p>{translateUI("Resfeber(이하 &quot;서비스&quot;)는 이용자의 개인정보를 소중히 다루며, 서비스 제공에 필요한 최소한의 정보만 수집합니다.")}</p>
+        <p>{translateUI("마실(이하 &quot;서비스&quot;)은 이용자의 개인정보를 소중히 다루며, 서비스 제공에 필요한 최소한의 정보만 수집합니다.")}</p>
       </section>
       <section>
         <h2>{translateUI("1. 수집하는 정보")}</h2>

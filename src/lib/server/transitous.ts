@@ -88,7 +88,7 @@ export async function requestTransitous(from: LatLng, to: LatLng, departure?: st
   const searchTime = new Date(Math.ceil(Date.parse(requestedTime) / 60_000) * 60_000).toISOString();
   url.search = new URLSearchParams({ fromPlace: `${from.lat},${from.lng}`, toPlace: `${to.lat},${to.lng}`, time: searchTime, directModes: "" }).toString();
   const response = await fetch(url, {
-    headers: { "User-Agent": "Resfeber/0.1.0 (+https://github.com/b0e2/Resfeber)" },
+    headers: { "User-Agent": "Masil/0.1.0 (+https://github.com/masilapp/masil)" },
     cache: "no-store", signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new Error(`Transitous ${response.status}`);

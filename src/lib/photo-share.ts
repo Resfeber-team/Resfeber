@@ -10,7 +10,7 @@ type SharablePhoto = Pick<MarkerPhoto, "id" | "path" | "taken_at" | "created_at"
 function fileName(p: SharablePhoto) {
   const ext = p.path.split(".").pop() || "jpg";
   const stamp = format(new Date(p.taken_at ?? p.created_at), "yyyyMMdd_HHmmss");
-  return `resfeber_${stamp}_${p.id.slice(0, 4)}.${ext}`;
+  return `masil_${stamp}_${p.id.slice(0, 4)}.${ext}`;
 }
 
 /** 공유 시트는 사용자 동작 직후에만 열려서, 보고 있는 사진은 미리 받아둔다 */
