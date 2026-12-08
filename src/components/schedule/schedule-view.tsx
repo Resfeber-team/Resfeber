@@ -186,7 +186,7 @@ export function ScheduleView({ slots }: {
     if (!date)
         return null;
     return (<div {...swipe} className="min-h-[70dvh]">
-      <div className="glass sticky top-0 z-20 -mx-4 px-4 pb-3 pt-safe shadow-[0_1px_0_rgba(15,18,34,0.05)]">
+      <div className="glass sticky top-0 z-20 -mx-4 px-4 pb-3 pt-safe shadow-[0_1px_0_rgba(15,18,34,0.05)] lg:top-3 lg:mx-0 lg:mt-3 lg:rounded-3xl lg:px-5 lg:pb-4 lg:pt-1 lg:shadow-card lg:ring-1 lg:ring-border/60">
         <div className="flex h-12 items-center justify-between">
           <h1 className="text-[22px] font-extrabold tracking-tight">{translateUI("일정")}</h1>
           <div className="flex min-w-0 items-center gap-2">
@@ -197,10 +197,9 @@ export function ScheduleView({ slots }: {
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>
       </div>
 
-      {/* 넓은 화면: 왼쪽(날씨·가기로 한 장소·이동 요약) | 오른쪽(타임라인) */}
-      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
-      <div className="lg:col-start-1">{translateUI(slots?.header?.(date))}</div>
-      <div className="min-w-0 lg:col-start-2 lg:row-span-4 lg:row-start-1">
+      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
+      <div className="lg:sticky lg:top-[calc(var(--safe-t)+176px)]">{translateUI(slots?.header?.(date))}</div>
+      <div className="min-w-0">
       <div className="mt-4 flex items-center justify-between gap-2 lg:mt-0">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-subtle">{translateUI("타임라인")}</h2>
         <div className="flex items-center gap-1.5">
@@ -225,16 +224,7 @@ export function ScheduleView({ slots }: {
         </SortableContext>
       </DndContext>
 
-
-      <Button variant="outline" size="lg" className="mt-4 w-full border-dashed" onClick={() => {
-            setEditing(null);
-            setPendingMarkerId(null);
-            setSheetOpen(true);
-        }}>
-        <Plus />{translateUI("일정 추가")}</Button>
-
-      </div>
-      {translateUI(unscheduled.length > 0 && (<div className="lg:col-start-1">      <section className="mt-4 rounded-2xl bg-brand-soft p-4">
+      {translateUI(unscheduled.length > 0 && (<section className="mt-4 rounded-2xl bg-brand-soft p-4">
           <p className="mb-2.5 text-sm font-bold">{translateUI("이 날 가기로 한 장소 ")}<span className="font-medium text-ink-muted">{translateUI("· 눌러서 일정에 추가")}</span></p>
           <div className="flex flex-wrap gap-2">
             {translateUI(unscheduled.map((m) => (<Chip key={m.id} onClick={() => quickAdd(m)}>
@@ -243,8 +233,17 @@ export function ScheduleView({ slots }: {
                 <Plus className="h-4 w-4"/>
               </Chip>)))}
           </div>
-        </section></div>))}
-      {translateUI(slots?.footer && <div className="lg:col-start-1">{translateUI(slots.footer(date, items))}</div>)}
+        </section>))}
+
+      <Button variant="outline" size="lg" className="mt-4 w-full border-dashed" onClick={() => {
+            setEditing(null);
+            setPendingMarkerId(null);
+            setSheetOpen(true);
+        }}>
+        <Plus />{translateUI("일정 추가")}</Button>
+
+      {translateUI(slots?.footer?.(date, items))}
+      </div>
       </div>
 
       <ScheduleItemSheet open={sheetOpen} onOpenChange={setSheetOpen} date={date} item={editing} suggestedTime={suggestedTime} onSave={saveItem} onDelete={deleteItem} pendingMarkerId={pendingMarkerId} onAddPlace={slots?.addPlace

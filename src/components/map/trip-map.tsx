@@ -272,7 +272,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <AnimatePresence>
         {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-safe">
             <div className="pointer-events-auto mt-2 flex items-center gap-2">
-              <Link href="/trips" aria-label={translateUI("여행 목록")} className="glass press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-float ring-1 ring-black/5">
+              <Link href="/trips" aria-label={translateUI("여행 목록")} className="glass press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-float ring-1 ring-black/5 lg:hidden">
                 <ChevronLeft className="h-5 w-5"/>
               </Link>
               <button type="button" onClick={() => setSearching(true)} className="glass press flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-4 text-left shadow-float ring-1 ring-black/5">
