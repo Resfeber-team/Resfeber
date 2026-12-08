@@ -345,7 +345,7 @@ export function RouteStory({ initialScope }: {
     })();
     return (<div className="relative h-dvh w-full overflow-hidden bg-night text-white">
       <Map mapId={GOOGLE_MAPS_MAP_ID} colorScheme={ColorScheme.DARK} defaultCenter={trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : { lat: 35.68, lng: 139.76 }} defaultZoom={12} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onDragstart={() => setPlaying(false)}>
-        {futureLegs.flatMap((l, i) => routeSegments(l.route, l.path).map((seg, j) => (<MapPolyline key={`f${i}-${j}`} path={seg.path} color={seg.mode === "TRANSIT" ? (seg.lineColor ?? l.color) : l.color} weight={seg.mode === "TRANSIT" ? 4 : 3} opacity={seg.mode === "WALK" || seg.mode === "ESTIMATE" ? 0.35 : 0.3} zIndex={2} dashed={seg.mode === "WALK" || seg.mode === "ESTIMATE"}/>)))}
+        {futureLegs.flatMap((l, i) => routeSegments(l.route, l.path).map((seg, j) => (<MapPolyline key={`f${i}-${j}`} path={seg.path} color={l.color} weight={3} opacity={seg.mode === "WALK" || seg.mode === "ESTIMATE" ? 0.35 : 0.3} zIndex={2} dashed={seg.mode === "WALK" || seg.mode === "ESTIMATE"}/>)))}
         {translateUI(pastLegs.map((l, i) => (<PastGlow key={`p${i}`} path={l.path} color={l.color}/>)))}
         {translateUI(allStops.map((s) => {
             const visited = s.seq < currentStopSeq || !Number.isFinite(visitedUntil);
@@ -358,7 +358,7 @@ export function RouteStory({ initialScope }: {
         }))}
       </Map>
 
-      {track?.some((item) => item.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-28 left-2 z-20 rounded bg-night/80 px-2 py-1 text-xs text-white">{translateUI("경로 데이터:")} Transitous · © OpenStreetMap</a>}
+      {track?.some((item) => item.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-[3px] left-[72px] z-20 rounded-sm bg-night/60 px-1 text-[9px] leading-[14px] text-white/70">Transitous · © OpenStreetMap</a>}
 
       {/* 상단 HUD */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-night/90 via-night/40 to-transparent px-4 pb-10 pt-safe">

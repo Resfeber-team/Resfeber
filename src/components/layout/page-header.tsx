@@ -28,7 +28,7 @@ export function PageHeader({ title, back, right, subtitle, large, }: {
     return (<>
       <header className={cn("sticky top-0 z-20 -mx-4 pt-safe transition-[background-color,box-shadow] duration-200", scrolled ? "glass shadow-[0_1px_0_rgba(15,18,34,0.06)]" : "bg-background")}>
         <div className="flex h-14 items-center gap-1 px-2">
-          {translateUI(back ? (<Link href={back} aria-label={translateUI("뒤로")} className="flex h-11 w-11 items-center justify-center rounded-full text-ink transition-transform active:scale-90 active:bg-fill">
+          {translateUI(back ? (<Link href={back} aria-label={translateUI("뒤로")} className={cn("flex h-11 w-11 items-center justify-center rounded-full text-ink transition-transform active:scale-90 active:bg-fill", back === "/trips" && "lg:hidden")}>
               <ChevronLeft className="h-[22px] w-[22px]"/>
             </Link>) : (<span className="w-2"/>))}
           <h1 className={cn("min-w-0 flex-1 truncate text-[17px] font-bold tracking-tight transition-all duration-200", compactTitle ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0", back && "text-center")}>

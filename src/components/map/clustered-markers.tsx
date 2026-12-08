@@ -7,28 +7,24 @@ import { MarkerPin } from "@/components/map/marker-pin";
 import { CATEGORY_META } from "@/lib/constants";
 import type { Marker, MarkerCategory } from "@/types/db";
 
-/** 클러스터 배지: 안에 든 장소 종류 비율을 색 링으로 보여 주고 가운데에 개수를 쓴다. */
+/** 클러스터 배지: 반투명 유리 알약 안에 장소 종류 색 점(최대 3개)과 개수를 보여 준다. */
 function clusterBadge(count: number, categories: MarkerCategory[]) {
-  const size = Math.round(40 + Math.min(16, Math.log2(Math.max(count, 2)) * 4));
   const tally = new Map<MarkerCategory, number>();
   categories.forEach((c) => tally.set(c, (tally.get(c) ?? 0) + 1));
-  const total = categories.length || 1;
-  let acc = 0;
-  const stops = categories.length
-    ? Array.from(tally).sort((a, b) => b[1] - a[1]).map(([c, n]) => {
-        const from = (acc / total) * 360;
-        acc += n;
-        const color = CATEGORY_META[c]?.color ?? "#6366F1";
-        return `${color} ${from}deg ${(acc / total) * 360}deg`;
-      }).join(",")
-    : "#6366F1 0deg 360deg";
+  const colors = Array.from(tally).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => CATEGORY_META[c]?.color ?? "#6366F1");
   const root = document.createElement("div");
   root.className = "rf-cluster";
-  root.style.cssText = `--s:${size}px;--ring:conic-gradient(${stops})`;
-  const core = document.createElement("span");
-  core.className = "rf-cluster-core";
-  core.textContent = count > 99 ? "99+" : String(count);
-  root.appendChild(core);
+  const dots = document.createElement("span");
+  dots.className = "rf-cluster-dots";
+  (colors.length ? colors : ["#6366F1"]).forEach((color) => {
+    const dot = document.createElement("span");
+    dot.style.backgroundColor = color;
+    dots.appendChild(dot);
+  });
+  const num = document.createElement("span");
+  num.className = "rf-cluster-count";
+  num.textContent = count > 99 ? "99+" : String(count);
+  root.append(dots, num);
   return root;
 }
 
@@ -73,7 +69,7 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, com
     if (!map) return;
     const instance = new MarkerClusterer({
       map,
-      algorithm: new SuperClusterAlgorithm({ radius: 70, maxZoom: 17 }),
+      algorithm: new SuperClusterAlgorithm({ radius: 90, maxZoom: 17 }),
       renderer: { render({ count, position, markers: members }) {
         const categories = members.map((m) => pinCategory.current.get(m as Pin)).filter((c): c is MarkerCategory => !!c);
         const badge = clusterBadge(count, categories);

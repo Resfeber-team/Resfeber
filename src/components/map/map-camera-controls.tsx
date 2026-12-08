@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMap } from "@vis.gl/react-google-maps";
-import { Move, Navigation, RotateCw } from "@/components/icons";
+import { Move, Navigation } from "@/components/icons";
 import { useTranslation } from "@/components/i18n/language-provider";
 
 const TILT_3D = 60;
@@ -60,38 +60,25 @@ function useCameraAngles() {
 const BTN = "glass press flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-float ring-1 ring-black/5";
 const clampTilt = (t: number) => Math.max(0, Math.min(MAX_TILT, t));
 
-/** 드래그로 회전(좌우)·기울기(상하)를 바꾸는 패드. 방향키로도 조작할 수 있다. */
-function AnglePad({ map, cancel }: { map: google.maps.Map; cancel: () => void }) {
+/** 각도 조절 모드: 켜져 있는 동안 지도를 드래그하면 좌우로 회전, 위아래로 기울어진다. */
+function AngleOverlay({ map, cancel }: { map: google.maps.Map; cancel: () => void }) {
   const translateUI = useTranslation();
   const drag = useRef<{ x: number; y: number; tilt: number; heading: number } | null>(null);
-  const [active, setActive] = useState(false);
-  const nudge = (dh: number, dt: number) => {
-    cancel();
-    map.moveCamera({ heading: (map.getHeading() ?? 0) + dh, tilt: clampTilt((map.getTilt() ?? 0) + dt) });
-  };
-  return (<button type="button" aria-label={translateUI("드래그해서 지도 각도 조절")} title={translateUI("드래그해서 지도 각도 조절")} className={`${BTN} touch-none select-none ${active ? "text-brand ring-2 ring-brand/40" : "text-primary"}`}
+  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="fixed inset-0 z-[5] cursor-grab touch-none select-none active:cursor-grabbing lg:left-[var(--side-w)]"
       onPointerDown={(e) => {
         cancel();
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { x: e.clientX, y: e.clientY, tilt: map.getTilt() ?? 0, heading: map.getHeading() ?? 0 };
-        setActive(true);
       }}
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d) return;
-        map.moveCamera({ heading: d.heading + (e.clientX - d.x) * 0.6, tilt: clampTilt(d.tilt - (e.clientY - d.y) * 0.4) });
+        map.moveCamera({ heading: d.heading + (e.clientX - d.x) * 0.35, tilt: clampTilt(d.tilt - (e.clientY - d.y) * 0.3) });
       }}
-      onPointerUp={() => { drag.current = null; setActive(false); }}
-      onPointerCancel={() => { drag.current = null; setActive(false); }}
-      onKeyDown={(e) => {
-        const step: Record<string, [number, number]> = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] };
-        const s = step[e.key];
-        if (!s) return;
-        e.preventDefault();
-        nudge(...s);
-      }}>
-      <Move className="h-5 w-5"/>
-    </button>);
+      onPointerUp={() => { drag.current = null; }}
+      onPointerCancel={() => { drag.current = null; }}>
+      <span className="pointer-events-none absolute left-1/2 top-[132px] -translate-x-1/2 rounded-full bg-night/80 px-3.5 py-1.5 text-xs font-semibold text-white shadow-float">{translateUI("드래그해서 회전 · 기울이기")}</span>
+    </motion.div>);
 }
 
 /** 3D 전환 + 각도 패드·회전 버튼 + 북쪽 정렬 나침반. 두 손가락 회전·기울기(데스크톱은 Shift+드래그)와 함께 동작한다. */
@@ -103,6 +90,9 @@ export function MapCameraControls({ focusTarget }: {
   const { map, tilt, heading } = useCameraAngles();
   const anim = useRef<(() => void) | null>(null);
   const is3D = tilt > 1;
+  const [angleMode, setAngleMode] = useState(false);
+  // 2D로 돌아가면 각도 조절 모드도 끈다
+  useEffect(() => { if (!is3D) setAngleMode(false); }, [is3D]);
   const h = ((heading % 360) + 360) % 360;
   const rotated = h > 1 && h < 359;
 
@@ -121,16 +111,11 @@ export function MapCameraControls({ focusTarget }: {
               <Navigation weight="fill" className="h-5 w-5 text-red-500"/>
             </span>
           </motion.button>)}
-        {is3D && map && (<motion.div key="angle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="flex items-center gap-2">
-            <button type="button" aria-label={translateUI("지도 왼쪽으로 회전")} className={`${BTN} text-primary`} onClick={() => run({ heading: (map.getHeading() ?? 0) - 45 })}>
-              <RotateCw className="h-5 w-5 -scale-x-100"/>
-            </button>
-            <button type="button" aria-label={translateUI("지도 오른쪽으로 회전")} className={`${BTN} text-primary`} onClick={() => run({ heading: (map.getHeading() ?? 0) + 45 })}>
-              <RotateCw className="h-5 w-5"/>
-            </button>
-            <AnglePad map={map} cancel={stop}/>
-          </motion.div>)}
+        {is3D && map && (<motion.button key="angle" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} aria-pressed={angleMode} aria-label={translateUI(angleMode ? "각도 조절 끄기" : "각도 조절 켜기")} title={translateUI("드래그해서 회전 · 기울이기")} onClick={() => setAngleMode((v) => !v)} className={`${BTN} ${angleMode ? "!bg-brand text-white ring-brand/40" : "text-primary"}`}>
+            <Move className="h-5 w-5"/>
+          </motion.button>)}
       </AnimatePresence>
+      <AnimatePresence>{is3D && angleMode && map && <AngleOverlay key="angle-overlay" map={map} cancel={stop}/>}</AnimatePresence>
       <button type="button" aria-label={translateUI(is3D ? "2D 지도로 보기" : "3D 지도로 보기")} aria-pressed={is3D} className={`${BTN} text-[13px] font-extrabold ${is3D ? "text-brand" : "text-primary"}`} onClick={() => {
           if (!map) return;
           if (is3D) run({ tilt: 0 });

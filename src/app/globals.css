@@ -1,4 +1,11 @@
 @tailwind base;
+
+/* 사이드바 폭을 애니메이션할 수 있도록 타입을 등록한다 */
+@property --side-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 @tailwind components;
 @tailwind utilities;
 
@@ -16,6 +23,10 @@
     :root {
       --side-w: 248px;
       --nav-space: 20px;
+      transition: --side-w 260ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    :root[data-side="collapsed"] {
+      --side-w: 76px;
     }
   }
   html,
@@ -190,31 +201,40 @@
   }
 }
 
-/* 지도 클러스터 배지 (clustered-markers.tsx) */
+/* 지도 클러스터 배지 (clustered-markers.tsx): 지도 버튼과 같은 반투명 유리 질감 */
 .rf-cluster {
-  position: relative;
-  width: var(--s);
-  height: var(--s);
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
   border-radius: 9999px;
-  padding: 3px;
-  background: var(--ring);
-  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.55), 0 8px 20px -6px rgba(15, 18, 34, 0.45);
+  padding: 0 11px 0 8px;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  box-shadow: 0 0 0 1px rgba(15, 18, 34, 0.06), 0 8px 22px -8px rgba(15, 18, 34, 0.35);
   cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 160ms cubic-bezier(0.32, 0.72, 0, 1), background-color 160ms;
 }
 .rf-cluster:hover {
-  transform: scale(1.08);
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.9);
 }
-.rf-cluster-core {
+.rf-cluster-dots {
   display: flex;
-  height: 100%;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
+}
+.rf-cluster-dots > span {
+  height: 10px;
+  width: 10px;
   border-radius: 9999px;
-  background: #fff;
-  color: #0f172a;
-  font-size: 14px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+.rf-cluster-dots > span + span {
+  margin-left: -3px;
+}
+.rf-cluster-count {
+  color: #4f46e5;
+  font-size: 13.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;

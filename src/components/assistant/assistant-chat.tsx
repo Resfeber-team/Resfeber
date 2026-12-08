@@ -216,12 +216,14 @@ export function AssistantChat({ open, onClose }: { open: boolean; onClose: () =>
         }
     };
     // 모바일은 키보드가 올라와도 입력창이 보이도록 보이는 영역(visualViewport)에 맞춘다
-    const mobileStyle=viewport?{top:viewport.top+12,height:viewport.height-12}:undefined;
+    const mobileStyle=viewport?{height:Math.min(viewport.height-12,window.innerHeight*0.92),marginBottom:viewport.inset}:undefined;
     // 지도 컨테이너(fixed)의 쌓임 맥락을 벗어나 탭바 위에 뜨도록 body로 포털한다
     return createPortal(<AnimatePresence>{open&&<motion.div key="assistant-modal" className="fixed inset-0 z-50" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={MODAL_FADE}>
       <div aria-hidden className="absolute inset-0 bg-night/40 backdrop-blur-[2px]" onClick={onClose}/>
+      {/* 위치는 바깥 flex로 잡고 transform 은 애니메이션에만 쓴다 (translate 클래스와 충돌 방지) */}
+      <div className="pointer-events-none absolute inset-0 flex items-end justify-center lg:items-center lg:p-6">
       <motion.section role="dialog" aria-modal="true" aria-label={translateUI("여행 비서")} initial={{y:14,scale:desktop?0.98:1}} animate={{y:0,scale:1}} exit={{y:14,scale:desktop?0.98:1}} transition={MODAL_FADE}
-        className="absolute inset-x-0 bottom-0 mx-auto flex max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_40px_-12px_rgba(15,23,42,0.35)] lg:inset-auto lg:left-1/2 lg:top-1/2 lg:h-[min(780px,88dvh)] lg:w-[600px] lg:max-w-none lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[28px] lg:shadow-[0_24px_80px_-20px_rgba(15,23,42,0.45)]"
+        className="pointer-events-auto flex h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-background shadow-[0_-12px_40px_-12px_rgba(15,23,42,0.35)] lg:h-[min(780px,88dvh)] lg:w-[600px] lg:max-w-[calc(100vw-3rem)] lg:rounded-[28px] lg:shadow-[0_24px_80px_-20px_rgba(15,23,42,0.45)]"
         style={desktop?undefined:mobileStyle}>
       <header className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-white px-3 py-2.5">
         <span className="ml-1 flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><Sparkles className="h-[18px] w-[18px]"/></span>
@@ -248,7 +250,7 @@ export function AssistantChat({ open, onClose }: { open: boolean; onClose: () =>
         </form>
         <p className="mt-2 text-center text-[10px] text-ink-subtle">{translateUI("화면을 나가면 대화가 사라져요.")}</p>
       </footer>
-    </motion.section></motion.div>}</AnimatePresence>,document.body);
+    </motion.section></div></motion.div>}</AnimatePresence>,document.body);
 }
 
 /** 답변 대기 중 텍스트 위를 빛이 훑고 지나가는 효과 */

@@ -21,12 +21,12 @@ export function UploadFab({ tripId, uploads, onPick, hidden }: {
     const progress = batch.length ? batch.reduce((a, u) => a + (u.status === "done" ? 1 : u.progress), 0) / batch.length : 0;
     const doneCount = batch.filter((u) => u.status === "done").length;
     const busy = running.length > 0;
-    return (<div className="pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-20 mx-auto flex max-w-lg flex-col items-end gap-2 px-4">
+    return (<div className="pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-20 mx-auto flex max-w-lg flex-col items-end gap-2 px-4 lg:bottom-6 lg:max-w-none lg:items-center">
       <AnimatePresence>
         {translateUI(!hidden && failed.length > 0 && (<motion.button key="failed" type="button" initial={{ opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.9 }} transition={SPRING} onClick={() => retryAllFailed(tripId)} className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full bg-danger px-4 text-[13px] font-semibold text-white shadow-float active:scale-95">
             <Replay className="h-4 w-4"/>
             {translateUI(failed.length)}{translateUI("장 실패 · 다시 시도")}</motion.button>))}
-        {translateUI(!hidden && (<motion.button key="fab" type="button" layout initial={{ opacity: 0, y: 16, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.8 }} transition={SPRING} onClick={onPick} aria-label={translateUI("사진 올리기")} className="pointer-events-auto flex h-14 items-center gap-2.5 rounded-full bg-brand pl-2 pr-5 text-[15px] font-bold text-white shadow-[0_12px_32px_-10px_rgba(79,70,229,0.75)] active:scale-95">
+        {translateUI(!hidden && (<motion.button key="fab" type="button" layout initial={{ opacity: 0, y: 16, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.8 }} transition={SPRING} onClick={onPick} aria-label={translateUI("사진 올리기")} className="pointer-events-auto flex h-14 items-center gap-2.5 rounded-full bg-brand pl-2 pr-5 text-[15px] font-bold text-white shadow-[0_12px_32px_-10px_rgba(79,70,229,0.75)] active:scale-95 lg:w-[420px] lg:justify-center lg:rounded-[26px] lg:transition-[filter] lg:hover:brightness-110">
             <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
               {translateUI(busy && <ProgressRing value={progress} size={40} stroke={3} className="absolute inset-0"/>)}
               <Camera weight={busy ? "regular" : "fill"} className="h-5 w-5"/>
