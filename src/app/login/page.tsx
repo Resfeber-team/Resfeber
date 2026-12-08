@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/brand";
 import { SetupNotice } from "@/components/setup-notice";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { BRAND } from "@/lib/brand";
 export const metadata = { title: "로그인" };
 export default async function LoginPage({ searchParams }: {
     searchParams: {
@@ -25,7 +26,7 @@ export default async function LoginPage({ searchParams }: {
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
         <BrandMark className="h-16 w-16"/>
         <div>
-          <h1 className="text-3xl font-bold text-primary">{translateUI("마실")}</h1>
+          <h1 className="text-3xl font-bold text-primary">{BRAND}</h1>
           <p className="mt-1 text-ink-muted">{translateUI("친구와 함께 만드는 여행 지도")}</p>
         </div>
       </div>

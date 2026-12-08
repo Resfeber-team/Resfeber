@@ -2,6 +2,7 @@ import { DragScroll } from "@/components/ui/drag-scroll";
 import { LanguageProvider } from "@/components/i18n/language-provider";
 import { getServerLanguage, serverDictionary, translateServer } from "@/lib/i18n/server";
 import type { Metadata, Viewport } from "next";
+import { BRAND } from "@/lib/brand";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
@@ -15,10 +16,10 @@ const jakarta = localFont({
 });
 
 export function generateMetadata():Metadata { return {
-  title: { default: translateServer("마실"), template: `%s · ${translateServer("마실")}` },
+  title: { default: BRAND, template: `%s · ${BRAND}` },
   description: translateServer("친구와 함께 만드는 여행 지도"),
-  applicationName: translateServer("마실"),
-  appleWebApp: { capable: true, title: translateServer("마실"), statusBarStyle: "black-translucent" },
+  applicationName: BRAND,
+  appleWebApp: { capable: true, title: BRAND, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { apple: "/icons/apple-touch-icon.png" },
 }; }
