@@ -47,15 +47,20 @@ async function post<T>(body: unknown): Promise<T> {
   return data as T;
 }
 
-export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string) {
+export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string): Promise<DirectionsRoute | null> {
   // 대중교통은 출발 시각(지정 없으면 현재 15분 단위)에 따라 결과가 달라진다
   const slot = mode === "TRANSIT" || mode === "AUTO" ? Math.floor(new Date(departureTime ?? Date.now()).getTime() / (15 * 60e3)) : 0;
-  const key = `rf:dir:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}:${mode}:${slot}`;
+  const key = `rf:dir:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}:${mode}:${slot}${departureTime && (mode === "TRANSIT" || mode === "AUTO") ? `:${departureTime}` : ""}`;
   const timeless = mode === "WALK" || mode === "DRIVE";
   const stored = timeless ? storageGet<DirectionsRoute | null>(key) : undefined;
   if (stored) return Promise.resolve(stored);
   const hit = memoGet(key);
-  if (hit) return hit as Promise<DirectionsRoute | null>;
+  if (hit) return (hit as Promise<DirectionsRoute | null>).then((route) => {
+    const requested = departureTime ? Date.parse(departureTime) : Date.now();
+    if (route?.source === "transitous" && route.departureTime && Date.parse(route.departureTime) < requested) { memo.delete(key); return fetchDirections(from, to, mode, departureTime); }
+    if (route?.source === "transitous" && route.arrivalTime && Number.isFinite(Date.parse(route.arrivalTime))) return { ...route, durationSec: Math.max(0, Math.round((Date.parse(route.arrivalTime) - requested) / 1000)) };
+    return route;
+  });
   const p = post<{ route: DirectionsRoute | null }>({ from, to, mode, departureTime })
     .then((d) => {
       if (timeless && d.route) storageSet(key, d.route);
@@ -69,16 +74,19 @@ export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode |
   return p;
 }
 
-export function fetchLegs(points: LatLng[]) {
-  const key = `rf:legs:${FARE_MODEL_VERSION}:${getClientLanguage()}:${points.map(r5).join("|")}`;
+export function fetchLegs(points: LatLng[]): Promise<(DirectionsRoute | null)[]> {
+  const key = `rf:legs:v2:${FARE_MODEL_VERSION}:${getClientLanguage()}:${points.map(r5).join("|")}`;
   const stored = storageGet<(DirectionsRoute | null)[]>(key);
-  if (stored) return Promise.resolve(stored);
+  if (stored && stored.every((route) => route?.mode !== "TRANSIT")) return Promise.resolve(stored);
   const hit = memoGet(key);
-  if (hit) return hit as Promise<(DirectionsRoute | null)[]>;
+  if (hit) return (hit as Promise<(DirectionsRoute | null)[]>).then((routes) => {
+    if (routes.some((route) => route?.source === "transitous" && route.departureTime && Date.parse(route.departureTime) < Date.now())) { memo.delete(key); return fetchLegs(points); }
+    return routes;
+  });
   const p = post<{ legs: (DirectionsRoute | null)[] }>({ points })
     .then((d) => {
       // 일부 구간이 실패했으면 다음에 다시 시도하도록 저장하지 않는다
-      if (d.legs.every(Boolean)) storageSet(key, d.legs);
+      if (d.legs.every((route) => route && route.mode !== "TRANSIT")) storageSet(key, d.legs);
       return d.legs;
     })
     .catch((e) => {

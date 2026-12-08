@@ -91,6 +91,7 @@ export function DirectionsPanel({ target, onClose }: {
     const [mode, setMode] = useState<DirectionsMode>("TRANSIT");
     const [routes, setRoutes] = useState<Partial<Record<DirectionsMode, DirectionsRoute | null>>>({});
     const [loading, setLoading] = useState(false);
+    const [routeErrors, setRouteErrors] = useState<Partial<Record<DirectionsMode, boolean>>>({});
     const [expanded, setExpanded] = useState(false);
     // 내 위치를 못 얻으면 숙소를 출발지로
     useEffect(() => {
@@ -105,16 +106,19 @@ export function DirectionsPanel({ target, onClose }: {
         let alive = true;
         setLoading(true);
         setRoutes({});
+        setRouteErrors({});
         Promise.all(MODES.map((m) => fetchDirections(from, destination, m.value)
-            .then((r) => [m.value, r] as const)
-            .catch(() => [m.value, null] as const))).then((entries) => {
+            .then((r) => [m.value, r, false] as const)
+            .catch(() => [m.value, null, true] as const))).then((entries) => {
             if (!alive)
                 return;
-            const next = Object.fromEntries(entries) as Record<DirectionsMode, DirectionsRoute | null>;
+            const next = Object.fromEntries(entries.map(([mode, route]) => [mode, route])) as Record<DirectionsMode, DirectionsRoute | null>;
+            const errors = Object.fromEntries(entries.map(([mode, , error]) => [mode, error])) as Record<DirectionsMode, boolean>;
             setRoutes(next);
+            setRouteErrors(errors);
             setLoading(false);
             // 대중교통이 없으면 가능한 수단으로 자동 전환
-            if (!next.TRANSIT)
+            if (!next.TRANSIT && !errors.TRANSIT)
                 setMode(next.WALK && next.WALK.durationSec < 40 * 60 ? "WALK" : next.DRIVE ? "DRIVE" : "WALK");
         });
         return () => {
@@ -233,10 +237,11 @@ export function DirectionsPanel({ target, onClose }: {
                         {translateUI(s.transit?.line)}
                       </span>)))}
                   </div>))}
-              </div>) : (<span className="flex-1 text-sm font-semibold text-ink-muted">{translateUI(mode === "TRANSIT" ? "지금은 운행 중인 대중교통 경로가 없어요." : "경로를 찾지 못했어요.")}</span>))}
+              </div>) : (<span className="flex-1 text-sm font-semibold text-ink-muted">{translateUI(routeErrors[mode] ? "경로 서비스를 불러오지 못했어요. 다시 시도해 주세요." : mode === "TRANSIT" ? "지금은 운행 중인 대중교통 경로가 없어요." : "경로를 찾지 못했어요.")}</span>))}
             <ChevronDown className={cn("h-5 w-5 shrink-0 text-ink-subtle transition-transform", expanded && "rotate-180")}/>
           </button>
 
+          {route?.source === "transitous" && <p className="border-t border-border/70 px-4 py-2 text-xs text-ink-muted">{translateUI("경로 데이터:")} <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="underline">Transitous · © OpenStreetMap</a></p>}
           {translateUI(expanded && route && (<ol className="max-h-[42dvh] overflow-y-auto border-t border-border/70 px-4 py-3">
               {translateUI(route.steps.map((s, i) => (<li key={i} className="relative flex gap-3 pb-4 last:pb-1">
                   <div className="flex w-7 flex-col items-center">

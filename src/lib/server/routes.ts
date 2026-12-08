@@ -7,7 +7,7 @@ type Place={name:string;lat:number;lng:number};
 export function estimateTaxi(currency:string,meters:number){return estimateStepFare("DRIVE",meters,currency).amount;}
 export async function computeLeg(from:Place,to:Place,departure:Date,displayCurrency:string,key:string,preferred:TravelMode|"auto"="auto"):Promise<TransportLeg>{
  const currency=currencyAt(to,displayCurrency);
- const [transit,walk,drive]=await Promise.all([computeDirections(from,to,"TRANSIT",key,departure.toISOString()),computeDirections(from,to,"WALK",key),computeDirections(from,to,"DRIVE",key)].map(p=>p.catch(()=>null)));
+ const [transit,walk,drive]=await Promise.all([computeDirections(from,to,"TRANSIT",key,departure.toISOString()).catch(()=>null),computeDirections(from,to,"WALK",key).catch(()=>null),computeDirections(from,to,"DRIVE",key).catch(()=>null)]);
  const fallbackDistance=Math.round(distanceM(from,to)*1.3);
  const distance=transit?.distanceM||drive?.distanceM||fallbackDistance;
  const fallbackTransit=estimateStepFare("TRANSIT",distance,currency,"COMMUTER_TRAIN",to);

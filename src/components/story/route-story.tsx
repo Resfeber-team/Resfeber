@@ -357,6 +357,8 @@ export function RouteStory({ initialScope }: {
         }))}
       </Map>
 
+      {track?.some((item) => item.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-28 left-2 z-20 rounded bg-night/80 px-2 py-1 text-xs text-white">{translateUI("경로 데이터:")} Transitous · © OpenStreetMap</a>}
+
       {/* 상단 HUD */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-night/90 via-night/40 to-transparent px-4 pb-10 pt-safe">
         <div className="pointer-events-auto mt-2 flex items-center gap-2">

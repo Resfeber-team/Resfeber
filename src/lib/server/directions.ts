@@ -1,5 +1,7 @@
 import { getServerLanguage } from "@/lib/i18n/server";
 import "server-only";
+import { inJapan } from "@/lib/server/odpt";
+import { requestTransitous } from "@/lib/server/transitous";
 import { FARE_MODEL_VERSION, currencyAt, estimateStepFare, sumFares, type Fare } from "@/lib/transport-fares";
 
 export type DirectionsMode = "TRANSIT" | "WALK" | "DRIVE";
@@ -34,6 +36,7 @@ export type DirectionsStep = {
 };
 
 export type DirectionsRoute = {
+  source?: "transitous";
   fareEstimate?: Fare;
   mode: DirectionsMode;
   durationSec: number;
@@ -101,6 +104,7 @@ const inflight = new Map<string, Promise<DirectionsRoute | null>>();
 const TTL = 1000 * 60 * 20;
 
 export class UpstreamError extends Error {}
+export class TransitousError extends UpstreamError {}
 
 /** 사용자별 호출 예산 (인스턴스 단위, 10분에 구간 150개) */
 const budgets = new Map<string, { start: number; used: number }>();
@@ -124,18 +128,36 @@ function cacheKey(from: LatLng, to: LatLng, mode: DirectionsMode, departure?: st
 }
 
 export async function computeDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure?: string): Promise<DirectionsRoute | null> {
-  const ck = cacheKey(from, to, mode, departure ?? (mode === "TRANSIT" ? new Date().toISOString() : undefined));
+  const requestedTime = departure ?? (mode === "TRANSIT" ? new Date().toISOString() : undefined);
+  const ck = cacheKey(from, to, mode, requestedTime) + (departure && mode === "TRANSIT" ? `:${departure}` : "");
+  const valid = (route: DirectionsRoute | null) => !route || route.source !== "transitous" || !route.departureTime || !requestedTime || Date.parse(route.departureTime) >= Date.parse(requestedTime);
+  const adjusted = (route: DirectionsRoute | null) => route?.source === "transitous" && route.arrivalTime && requestedTime && Number.isFinite(Date.parse(route.arrivalTime)) ? { ...route, durationSec: Math.max(0, Math.round((Date.parse(route.arrivalTime) - Date.parse(requestedTime)) / 1000)) } : route;
   const hit = cache.get(ck);
-  if (hit && Date.now() - hit.at < TTL) return hit.value;
+  if (hit && Date.now() - hit.at < TTL && valid(hit.value)) return adjusted(hit.value);
   // 같은 구간의 동시 요청은 하나의 외부 호출을 공유
   const pending = inflight.get(ck);
-  if (pending) return pending;
-  const p = requestDirections(from, to, mode, key, departure, ck).finally(() => inflight.delete(ck));
+  if (pending) {
+    const result = await pending;
+    if (valid(result)) return adjusted(result);
+    return computeDirections(from, to, mode, key, requestedTime);
+  }
+  const p = requestDirections(from, to, mode, key, requestedTime, ck).finally(() => inflight.delete(ck));
   inflight.set(ck, p);
   return p;
 }
 
 async function requestDirections(from: LatLng, to: LatLng, mode: DirectionsMode, key: string, departure: string | undefined, ck: string): Promise<DirectionsRoute | null> {
+  const japanRoutePoint = (point: LatLng) => inJapan(point.lat, point.lng) && (currencyAt(point) === "JPY" || (point.lat >= 34 && point.lat <= 34.8 && point.lng >= 129.1 && point.lng <= 129.7)) && !(point.lat >= 41.6 && point.lng < 139);
+  if (mode === "TRANSIT" && japanRoutePoint(from) && japanRoutePoint(to)) {
+    try {
+      const result = await requestTransitous(from, to, departure);
+      cache.set(ck, { at: Date.now(), value: result });
+      if (cache.size > 500) cache.delete(cache.keys().next().value as string);
+      return result;
+    } catch (error) {
+      throw new TransitousError("Transitous request failed", { cause: error });
+    }
+  }
   const body: Record<string, unknown> = {
     origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
     destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
@@ -251,7 +273,11 @@ export async function computeAuto(from: LatLng, to: LatLng, key: string, departu
     const walk = await computeDirections(from, to, "WALK", key);
     if (walk) return walk;
   }
-  const transit = await computeDirections(from, to, "TRANSIT", key, departure);
+  // Transitous는 응답이 보장되지 않으므로 실패하면 도보·차량으로 넘어간다
+  const transit = await computeDirections(from, to, "TRANSIT", key, departure).catch((error) => {
+    if (error instanceof TransitousError) return null;
+    throw error;
+  });
   if (transit) return transit;
   if (d < 2500) {
     const walk = await computeDirections(from, to, "WALK", key);
