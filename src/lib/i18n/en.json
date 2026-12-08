@@ -1749,5 +1749,7 @@
   "사이드바 접기": "Collapse sidebar",
   "드래그해서 회전 · 기울이기": "Drag to rotate · tilt",
   "각도 조절 끄기": "Turn off angle control",
-  "각도 조절 켜기": "Turn on angle control"
+  "각도 조절 켜기": "Turn on angle control",
+  "{0} 출발": "Departs {0}",
+  "첫 차까지 {0} 기다려야 해요": "{0} wait until the first train"
 }

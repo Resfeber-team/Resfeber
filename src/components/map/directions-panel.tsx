@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { AdvancedMarker, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
-import { ArrowDownUp, Bus, Car, ChevronDown, ExternalLink, Footprints, Loader2, LocateFixed, MapPin, TrainFront, X } from "@/components/icons";
+import { ArrowDownUp, Bus, Car, ChevronDown, ChevronRight, ExternalLink, Footprints, Loader2, LocateFixed, MapPin, TrainFront, X } from "@/components/icons";
 import { useLocationSharing } from "@/components/location/location-provider";
 import { MapPolyline } from "@/components/map/polyline";
 import { useTrip } from "@/components/trip/trip-provider";
@@ -66,6 +66,25 @@ function googleUrl(origin: LatLng | null, t: DirectionsTarget, mode: DirectionsM
     return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 const time = (iso: string | null) => (iso ? format(new Date(iso), "a h:mm", { locale: ko }) : null);
+/** 도보가 이보다 오래 걸리면 현실적인 선택지가 아니라서 숨긴다 */
+const MAX_WALK_SEC = 90 * 60;
+/** 대기 시간을 뺀 실제 이동 시간 (첫 승차 ~ 도착). 출발까지 10분 넘게 기다려야 할 때만 나눠 보여 준다 */
+function travelTimes(route: DirectionsRoute) {
+    const dep = route.departureTime ? Date.parse(route.departureTime) : NaN;
+    const arr = route.arrivalTime ? Date.parse(route.arrivalTime) : NaN;
+    if (!Number.isFinite(dep) || !Number.isFinite(arr) || arr <= dep)
+        return { rideSec: route.durationSec, waitSec: 0 };
+    // 첫 승차 전 도보 시간만큼은 지금 출발해야 하므로 대기에서 뺀다
+    const leadSec = route.steps.slice(0, Math.max(0, route.steps.findIndex((s) => s.transit))).reduce((a, s) => a + s.durationSec, 0);
+    const waitSec = Math.max(0, Math.round((dep - Date.now()) / 1000) - leadSec);
+    return waitSec > 10 * 60 ? { rideSec: Math.round((arr - dep) / 1000) + leadSec, waitSec } : { rideSec: route.durationSec, waitSec: 0 };
+}
+/** 번역된 역 이름 뒤에 붙은 영문 병기를 떼어 낸다 (예: "아오토 Aoto" → "아오토") */
+function stopName(name: string | null) {
+    if (!name)
+        return "";
+    return /[가-힣]/.test(name) ? name.replace(/\s+[A-Za-z][A-Za-z0-9 .'&()-]*$/, "").trim() || name : name;
+}
 export function DirectionsPanel({ target, onClose }: {
     target: DirectionsTarget;
     onClose: () => void;
@@ -120,6 +139,8 @@ export function DirectionsPanel({ target, onClose }: {
             // 대중교통이 없으면 가능한 수단으로 자동 전환
             if (!next.TRANSIT && !errors.TRANSIT)
                 setMode(next.WALK && next.WALK.durationSec < 40 * 60 ? "WALK" : next.DRIVE ? "DRIVE" : "WALK");
+            else if (mode === "WALK" && next.WALK && next.WALK.durationSec > MAX_WALK_SEC)
+                setMode(next.TRANSIT ? "TRANSIT" : "DRIVE");
         });
         return () => {
             alive = false;
@@ -187,8 +208,8 @@ export function DirectionsPanel({ target, onClose }: {
               <span className="h-2.5 w-2.5 rounded-full bg-accent"/>
             </div>
             <div className="min-w-0 flex-1">
-              <button type="button" className="flex min-h-11 w-full items-center gap-2 truncate border-b border-border px-1 text-left text-sm font-semibold" onClick={() => setPicker("origin")}><span className="shrink-0 text-xs text-ink-muted">{translateUI("출발")}</span><span className="truncate">{translateUI(origin.label)}</span><span className="ml-auto shrink-0 text-xs text-primary">{translateUI("변경")}</span></button>
-              <button type="button" className="flex min-h-11 w-full items-center gap-2 px-1 text-left text-sm font-semibold" onClick={() => setPicker("destination")}><span className="shrink-0 text-xs text-ink-muted">{translateUI("도착")}</span><span className="truncate">{translateUI(destination.name)}</span><span className="ml-auto shrink-0 text-xs text-primary">{translateUI("변경")}</span></button>
+              <button type="button" className="flex min-h-10 w-full items-center gap-2 truncate border-b border-border px-1 text-left text-sm font-semibold" onClick={() => setPicker("origin")}><span className="shrink-0 text-xs text-ink-muted">{translateUI("출발")}</span><span className="truncate">{translateUI(origin.label)}</span><span className="ml-auto shrink-0 text-xs text-primary">{translateUI("변경")}</span></button>
+              <button type="button" className="flex min-h-10 w-full items-center gap-2 px-1 text-left text-sm font-semibold" onClick={() => setPicker("destination")}><span className="shrink-0 text-xs text-ink-muted">{translateUI("도착")}</span><span className="truncate">{translateUI(destination.name)}</span><span className="ml-auto shrink-0 text-xs text-primary">{translateUI("변경")}</span></button>
             </div>
             <div className="flex flex-col gap-1">
               <button type="button" aria-label={translateUI("길찾기 닫기")} onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full bg-fill text-ink-muted">
@@ -200,11 +221,11 @@ export function DirectionsPanel({ target, onClose }: {
                 </button>))}
             </div>
           </div>
-          <Segmented className="mt-3" size="sm" value={mode} onChange={setMode} options={MODES.map((m) => ({
+          <Segmented className="mt-2.5" size="sm" value={mode} onChange={setMode} options={MODES.filter((m) => m.value !== "WALK" || mode === "WALK" || !routes.WALK || routes.WALK.durationSec <= MAX_WALK_SEC).map((m) => ({
             value: m.value,
             label: (<>
                   <m.icon weight={mode === m.value ? "fill" : "regular"}/>
-                  {translateUI(routes[m.value] ? formatDuration(routes[m.value]!.durationSec) : m.label)}
+                  {translateUI(routes[m.value] ? formatDuration(travelTimes(routes[m.value]!).rideSec) : m.label)}
                 </>),
         }))}/>
         </div>
@@ -217,31 +238,40 @@ export function DirectionsPanel({ target, onClose }: {
             {translateUI(loading || !from ? (<span className="flex flex-1 items-center gap-2 text-sm font-semibold text-ink-muted">
                 <Loader2 className="h-4 w-4 animate-spin"/>
                 {translateUI(from ? "경로를 찾고 있어요" : posError ? "위치 권한이 필요해요" : "현재 위치를 확인하는 중")}
-              </span>) : route ? (<div className="min-w-0 flex-1">
+              </span>) : route ? (() => {
+                const { rideSec, waitSec } = travelTimes(route);
+                // 같은 노선이 연달아 나오면 하나로 묶는다
+                const chain = transitLegs.filter((leg, i) => i === 0 || leg.transit?.line !== transitLegs[i - 1].transit?.line);
+                return (<div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-2">
-                  <span className="text-[26px] font-extrabold tracking-tight tabular">{translateUI(formatDuration(route.durationSec))}</span>
-                  <span className="text-sm font-semibold text-ink-muted">{translateUI(formatDistance(route.distanceM))}</span>
+                  <span className="text-[24px] font-extrabold tracking-tight tabular">{translateUI(formatDuration(rideSec))}</span>
+                  <span className="text-[13px] font-semibold text-ink-muted">{translateUI(formatDistance(route.distanceM))}</span>
+                  <span className="ml-auto shrink-0 text-[13px] font-bold text-primary"><FareLabel fare={route.fareEstimate ?? (route.fare ? { ...route.fare, source: "api" } : undefined)}/></span>
                 </p>
                 <p className="truncate text-[13px] font-medium text-ink-muted">
                   {translateUI([
+                route.departureTime ? `${time(route.departureTime)} 출발` : null,
                 route.arrivalTime ? `${time(route.arrivalTime)} 도착` : `${format(new Date(Date.now() + route.durationSec * 1000), "a h:mm", { locale: ko })} 도착 예정`,
                 transitLegs.length > 1 ? `환승 ${transitLegs.length - 1}회` : null,
             ]
                 .filter(Boolean)
                 .join(" · "))}
                 </p>
-                <p className="mt-1 text-sm font-semibold text-primary"><FareLabel fare={route.fareEstimate ?? (route.fare ? { ...route.fare, source: "api" } : undefined)}/></p>
-                {translateUI(transitLegs.length > 0 && (<div className="mt-2 flex flex-wrap items-center gap-1">
-                    {translateUI(transitLegs.map((s, i) => (<span key={i} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold" style={{ backgroundColor: s.transit?.color ?? "#4F46E5", color: s.transit?.textColor ?? "#fff" }}>
-                        {translateUI(s.transit?.vehicle === "BUS" ? <Bus weight="fill" className="h-3 w-3"/> : <TrainFront weight="fill" className="h-3 w-3"/>)}
-                        {translateUI(s.transit?.line)}
-                      </span>)))}
-                  </div>))}
-              </div>) : (<span className="flex-1 text-sm font-semibold text-ink-muted">{translateUI(routeErrors[mode] ? "경로 서비스를 불러오지 못했어요. 다시 시도해 주세요." : mode === "TRANSIT" ? "지금은 운행 중인 대중교통 경로가 없어요." : "경로를 찾지 못했어요.")}</span>))}
+                {waitSec > 0 && <p className="mt-1.5 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11.5px] font-semibold text-amber-700 ring-1 ring-amber-200/70">{translateUI(`첫 차까지 ${formatDuration(waitSec)} 기다려야 해요`)}</p>}
+                {chain.length > 0 && (<div className="mt-2 flex flex-wrap items-center gap-1">
+                    {chain.map((s, i) => (<span key={i} className="inline-flex items-center gap-1">
+                        {i > 0 && <ChevronRight className="h-3 w-3 text-ink-subtle"/>}
+                        <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold" style={{ backgroundColor: s.transit?.color ?? "#4F46E5", color: s.transit?.textColor ?? "#fff" }}>
+                          {s.transit?.vehicle === "BUS" ? <Bus weight="fill" className="h-3 w-3"/> : <TrainFront weight="fill" className="h-3 w-3"/>}
+                          {translateUI(s.transit?.line)}
+                        </span>
+                      </span>))}
+                  </div>)}
+              </div>);
+            })() : (<span className="flex-1 text-sm font-semibold text-ink-muted">{translateUI(routeErrors[mode] ? "경로 서비스를 불러오지 못했어요. 다시 시도해 주세요." : mode === "TRANSIT" ? "지금은 운행 중인 대중교통 경로가 없어요." : "경로를 찾지 못했어요.")}</span>))}
             <ChevronDown className={cn("h-5 w-5 shrink-0 text-ink-subtle transition-transform", expanded && "rotate-180")}/>
           </button>
 
-          {route?.source === "transitous" && <p className="border-t border-border/70 px-4 py-2 text-xs text-ink-muted">{translateUI("경로 데이터:")} <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="underline">Transitous · © OpenStreetMap</a></p>}
           {translateUI(expanded && route && (<ol className="max-h-[42dvh] overflow-y-auto border-t border-border/70 px-4 py-3">
               {translateUI(route.steps.map((s, i) => (<li key={i} className="relative flex gap-3 pb-4 last:pb-1">
                   <div className="flex w-7 flex-col items-center">
@@ -250,11 +280,11 @@ export function DirectionsPanel({ target, onClose }: {
                     </span>
                     {translateUI(i < route.steps.length - 1 && <span className="mt-1 w-[3px] flex-1 rounded-full" style={{ backgroundColor: s.transit?.color ?? "#E2E8F0" }}/>)}
                   </div>
-                  <div className="min-w-0 flex-1 pt-0.5">
-                    <p className="mb-1 text-xs font-semibold text-primary"><FareLabel fare={s.fare}/></p>
+                  <div className="relative min-w-0 flex-1 pt-0.5">
+                    {s.mode !== "WALK" && <p className="float-right ml-2 mt-0.5 text-[11px] font-medium text-ink-subtle"><FareLabel fare={s.fare}/></p>}
                     {translateUI(s.transit ? (<>
                         <p className="text-[14px] font-bold">
-                          {translateUI(s.transit.departureStop)}{translateUI("승차")}{translateUI(s.transit.departureTime && <span className="ml-1.5 font-semibold text-primary">{translateUI(time(s.transit.departureTime))}</span>)}
+                          {translateUI(stopName(s.transit.departureStop))}{translateUI(" 승차")}{translateUI(s.transit.departureTime && <span className="ml-1.5 font-semibold text-primary">{translateUI(time(s.transit.departureTime))}</span>)}
                         </p>
                         <p className="mt-0.5 text-[12.5px] text-ink-muted">
                           <span className="font-bold" style={{ color: s.transit.color ?? undefined }}>
@@ -263,7 +293,7 @@ export function DirectionsPanel({ target, onClose }: {
                           {translateUI(s.transit.headsign && ` · ${s.transit.headsign} 방면`)}
                           {translateUI(s.transit.stopCount != null && ` · ${s.transit.stopCount}정거장`)} · {translateUI(formatDuration(s.durationSec))}
                         </p>
-                        <p className="mt-1 text-[13px] font-semibold">{translateUI(s.transit.arrivalStop)}{translateUI(" 하차")}</p>
+                        <p className="mt-1 text-[13px] font-semibold">{translateUI(stopName(s.transit.arrivalStop))}{translateUI(" 하차")}</p>
                         {s.transit.departureLocation && (
                           <LiveTransitCard
                             className="mt-2"
@@ -285,6 +315,7 @@ export function DirectionsPanel({ target, onClose }: {
               <li><p className="mb-3 text-xs leading-relaxed text-ink-muted">{translateUI("추정 금액은 거리 기반 참고 범위예요. 실제 운임·환승 할인·패스는 반영되지 않아요. 차량 금액은 택시 기준이며 통행료는 별도예요.")}</p>
                 <a href={googleUrl(from, destination, mode)} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] font-semibold text-ink-muted">
                   <ExternalLink className="h-4 w-4"/>{translateUI("Google 지도 앱에서 열기")}</a>
+                {route.source === "transitous" && <p className="mt-2 text-[10px] text-ink-subtle"><a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous · © OpenStreetMap</a></p>}
               </li>
             </ol>))}
         </div>
