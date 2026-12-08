@@ -4,7 +4,33 @@ import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps";
 import { MarkerClusterer, SuperClusterAlgorithm } from "@googlemaps/markerclusterer";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { MarkerPin } from "@/components/map/marker-pin";
-import type { Marker } from "@/types/db";
+import { CATEGORY_META } from "@/lib/constants";
+import type { Marker, MarkerCategory } from "@/types/db";
+
+/** 클러스터 배지: 안에 든 장소 종류 비율을 색 링으로 보여 주고 가운데에 개수를 쓴다. */
+function clusterBadge(count: number, categories: MarkerCategory[]) {
+  const size = Math.round(40 + Math.min(16, Math.log2(Math.max(count, 2)) * 4));
+  const tally = new Map<MarkerCategory, number>();
+  categories.forEach((c) => tally.set(c, (tally.get(c) ?? 0) + 1));
+  const total = categories.length || 1;
+  let acc = 0;
+  const stops = categories.length
+    ? Array.from(tally).sort((a, b) => b[1] - a[1]).map(([c, n]) => {
+        const from = (acc / total) * 360;
+        acc += n;
+        const color = CATEGORY_META[c]?.color ?? "#6366F1";
+        return `${color} ${from}deg ${(acc / total) * 360}deg`;
+      }).join(",")
+    : "#6366F1 0deg 360deg";
+  const root = document.createElement("div");
+  root.className = "rf-cluster";
+  root.style.cssText = `--s:${size}px;--ring:conic-gradient(${stops})`;
+  const core = document.createElement("span");
+  core.className = "rf-cluster-core";
+  core.textContent = count > 99 ? "99+" : String(count);
+  root.appendChild(core);
+  return root;
+}
 
 type Pin = google.maps.marker.AdvancedMarkerElement;
 type Register = (id: string, pin: Pin | null) => void;
@@ -27,13 +53,16 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, com
   const map = useMap();
   const t = useTranslation();
   const pins = useRef(new Map<string, Pin>());
+  const pinCategory = useRef(new WeakMap<Pin, MarkerCategory>());
+  const categoryById = useRef(new Map<string, MarkerCategory>());
+  categoryById.current = new Map(markers.map((m) => [m.id, m.category]));
   const clusterer = useRef<MarkerClusterer | null>(null);
   const managed = useRef(new Set<Pin>());
   const [revision, setRevision] = useState(0);
   const frame = useRef<number | null>(null);
   const register = useCallback<Register>((id, pin) => {
     if (pins.current.get(id) === pin || (!pin && !pins.current.has(id))) return;
-    if (pin) pins.current.set(id, pin); else pins.current.delete(id);
+    if (pin) { pins.current.set(id, pin); const c = categoryById.current.get(id); if (c) pinCategory.current.set(pin, c); } else pins.current.delete(id);
     // 여러 마커의 마운트/해제를 한 프레임에 모은다.
     if (frame.current === null) frame.current = requestAnimationFrame(() => {
       frame.current = null;
@@ -45,10 +74,9 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, com
     const instance = new MarkerClusterer({
       map,
       algorithm: new SuperClusterAlgorithm({ radius: 70, maxZoom: 17 }),
-      renderer: { render({ count, position }) {
-        const badge = document.createElement("div");
-        badge.className = "flex h-11 min-w-11 items-center justify-center rounded-full border-[3px] border-white bg-primary px-2 text-sm font-extrabold tabular-nums text-white shadow-[0_6px_18px_-4px_rgba(15,18,34,0.4)]";
-        badge.textContent = String(count);
+      renderer: { render({ count, position, markers: members }) {
+        const categories = members.map((m) => pinCategory.current.get(m as Pin)).filter((c): c is MarkerCategory => !!c);
+        const badge = clusterBadge(count, categories);
         return new google.maps.marker.AdvancedMarkerElement({ position, content: badge, title: `${t("장소 모아보기")} · ${count}`, zIndex: 100 });
       } },
     });

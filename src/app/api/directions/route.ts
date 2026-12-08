@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { computeAuto, computeDirections, takeBudget, UpstreamError, type DirectionsMode, type DirectionsRoute } from "@/lib/server/directions";
 import { createClient } from "@/lib/supabase/server";
+import { getServerLanguage } from "@/lib/i18n/server";
+import { koreanizeDeep } from "@/lib/server/koreanize";
+
+/** 한국어 사용자에게는 일본어 역·노선명을 한국어로 바꿔 준다 */
+const localize = <T,>(v: T) => (getServerLanguage() === "ko" ? koreanizeDeep(v) : Promise.resolve(v));
 
 type Point = { lat: number; lng: number };
 type Body = {
@@ -47,7 +52,7 @@ export async function POST(request: Request) {
         }
       })
     );
-    return NextResponse.json({ legs });
+    return NextResponse.json({ legs: await localize(legs) });
   }
 
   if (!valid(body.from) || !valid(body.to)) return NextResponse.json({ error: "출발지와 도착지가 필요해요." }, { status: 400 });
@@ -60,7 +65,7 @@ export async function POST(request: Request) {
       mode === "AUTO"
         ? await computeAuto(body.from, body.to, key, body.departureTime)
         : await computeDirections(body.from, body.to, mode, key, body.departureTime);
-    return NextResponse.json({ route });
+    return NextResponse.json({ route: await localize(route) });
   } catch (e) {
     if (e instanceof UpstreamError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
     throw e;

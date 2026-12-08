@@ -3,9 +3,10 @@ import { responseLanguage } from "@/lib/i18n/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { llm, models } from "@/lib/server/llm";
 import { markerRefs, type TripData } from "@/lib/server/ai/context";
-import { searchPlaces, type FoundPlace } from "@/lib/server/ai/places";
+import { placePhotoUrl, searchPlaces, type FoundPlace } from "@/lib/server/ai/places";
+import type { DailyWeather } from "@/app/api/weather/route";
 import { tripDays } from "@/lib/date";
-import type { AssistantAction, ChatEvent, ChatTurn, PlaceCard, ProposedPlace } from "@/lib/assistant-types";
+import type { AssistantAction, ChatEvent, ChatTurn, InfoCard, PlaceCard, ProposedPlace, ShortcutTarget } from "@/lib/assistant-types";
 
 const MAX_ROUNDS = 4;
 
@@ -50,6 +51,44 @@ const TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ["places"],
+    },
+  },
+  {
+    name: "show_card",
+    description:
+      "답변에 정보 카드를 붙여요. 글보다 카드가 보기 좋을 때 적극적으로 쓰세요 (사용자가 요청하지 않아도 여행에 도움이 되면 1~2개 덧붙여요). " +
+      "weather: 날짜의 예보 카드(dates). day_plan: 그날 일정 타임라인(date). budget: 경비·예산 요약. " +
+      "phrases: 현지어 표현(language, lang, phrases). notice: 주의사항·준비물·에티켓 같은 요점(tone, title, items). " +
+      "steps: 순서가 있는 방법 안내 — 교통카드 사는 법, 공항에서 시내 가는 법 등(title, steps). shortcut: 앱 기능 바로가기(target, note).",
+    input_schema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["weather", "day_plan", "budget", "phrases", "notice", "steps", "shortcut"] },
+        dates: { type: "array", items: { type: "string" }, maxItems: 5, description: "weather: YYYY-MM-DD 목록" },
+        date: { type: "string", description: "day_plan: YYYY-MM-DD" },
+        language: { type: "string", description: "phrases: 언어 이름 (예: 일본어)" },
+        lang: { type: "string", description: "phrases: BCP 47 코드 (예: ja-JP)" },
+        phrases: {
+          type: "array",
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: { local: { type: "string" }, pronunciation: { type: "string", description: "응답 언어 사용자가 읽을 수 있는 발음" }, meaning: { type: "string" } },
+            required: ["local", "meaning"],
+          },
+        },
+        tone: { type: "string", enum: ["info", "warning", "tip"] },
+        title: { type: "string" },
+        items: { type: "array", items: { type: "string" }, maxItems: 6 },
+        steps: {
+          type: "array",
+          maxItems: 6,
+          items: { type: "object", properties: { title: { type: "string" }, detail: { type: "string" } }, required: ["title"] },
+        },
+        target: { type: "string", enum: ["exchange", "transit", "checklist", "flights", "phrases", "tips", "report", "expenses", "schedule", "polls"] },
+        note: { type: "string", description: "shortcut: 왜 이 기능이 도움이 되는지 한 문장" },
+      },
+      required: ["kind"],
     },
   },
   {
@@ -125,6 +164,7 @@ function systemPrompt(context: string) {
 규칙:
 - 아래 여행 정보와 도구 결과에 있는 내용만 사실처럼 말해. 예약 여부, 가격, 영업시간, 평점은 도구 결과에 있을 때만 말하고 없으면 확인이 필요하다고 말해.
 - 모호한 요청에도 여행지·저장한 숙소·일정으로 합리적인 기준점을 정해 먼저 3곳을 제안해. 사용자가 이미 지역이나 음식 종류를 말했으면 다시 묻지 마. 장소 추천은 지도 검색어에 지역명과 음식 종류를 명확히 넣어. 도구 호출 전에는 짧은 상태만 말하고, 도구 결과를 받은 뒤 구체적인 이름·주소·평점이 있는 경우 평점·추천 이유를 안내해.
+- 날씨·하루 일정·경비 질문에는 show_card(weather/day_plan/budget)로 카드를 붙이고 본문은 핵심만 한두 줄로 말해. 현지 표현, 주의사항, 준비물, 이동 방법처럼 정리가 필요한 내용은 phrases/notice/steps 카드로 보여줘. 앱에 관련 기능(환율, 실시간 교통, 체크리스트, 항공권 등)이 있으면 shortcut 카드를 붙여. 한 답변에 카드는 4개 이하로.
 - 장소를 추천할 때는 먼저 search_places로 실제 장소를 찾고, 고른 곳을 show_place_cards로 카드로 보여줘. 카드에 이름·주소·평점과 저장·일정 추가 버튼이 나오니 본문에선 주소·평점을 반복하지 말고 한두 줄로 고른 기준만 말해. 저장된 장소를 말할 땐 이름을 쓰고 P 코드·S 코드는 사용자에게 보여주지 마.
 - 일정·장소·체크리스트를 바꾸자는 요청이면 propose_place / propose_schedule / propose_checklist 도구로 제안 카드를 만들어. 너는 직접 저장할 수 없으니 "추가했어요"라고 하지 말고 "카드에서 적용을 눌러 주세요"라고 안내해. 제안은 한 번에 3개 이하로.
 - 동선 질문에는 장소 좌표를 보고 가까운 순서로 묶어서 설명해. 하루 일정을 통째로 다시 짜는 건 일정 탭의 '자동으로 일정 짜기'에서 미리보고 적용할 수 있다고 알려 줘.
@@ -166,6 +206,7 @@ const validTime = (v: unknown) => (typeof v === "string" && /^([01]\d|2[0-3]):[0
 
 export async function runChat(opts: {
   data: TripData;
+  forecast: DailyWeather[];
   context: string;
   messages: Anthropic.MessageParam[];
   emit: (e: ChatEvent) => void;
@@ -182,6 +223,78 @@ export async function runChat(opts: {
   const searched = new Map<string, FoundPlace>();
   let lastFound: FoundPlace[] = [];
   let cardsShown = false;
+  let infoCards = 0;
+  const dayList = tripDays(data.trip.start_date, data.trip.end_date);
+  const emitPlaces = async (picks: { place: FoundPlace; reason: string | null }[]) => {
+    const photos = await Promise.all(picks.map((c) => placePhotoUrl(c.place.photoName, signal)));
+    emit({ t: "card", v: { kind: "places", places: picks.map((c, i) => ({ ...toCard(c.place, c.reason), photoUrl: photos[i], priceLevel: c.place.priceLevel })) } });
+  };
+  const buildCard = (input: Record<string, unknown>): InfoCard | string => {
+    const strList = (v: unknown, n: number, max = 120) => (Array.isArray(v) ? v : []).map((x) => str(x, max)).filter((x): x is string => !!x).slice(0, n);
+    switch (input.kind) {
+      case "weather": {
+        const wanted = strList(input.dates, 5, 10);
+        const picked = opts.forecast.filter((w) => (wanted.length ? wanted.includes(w.date) : days.has(w.date))).slice(0, 5);
+        if (!picked.length) return "그 날짜의 예보가 아직 없어요. 예보가 없다고 말해 주세요.";
+        return { kind: "weather", days: picked.map((w) => ({ date: w.date, dayIndex: dayList.indexOf(w.date), id: w.id, description: w.description, min: w.min, max: w.max, pop: w.pop, rain: w.rain })) };
+      }
+      case "day_plan": {
+        const date = str(input.date, 10);
+        if (!date || !days.has(date)) return "여행 기간 안의 날짜가 필요해요.";
+        const items = data.schedule
+          .filter((i) => i.date === date)
+          .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99") || a.order_index - b.order_index)
+          .map((i) => ({ time: i.time ? i.time.slice(0, 5) : null, title: data.markers.find((m) => m.id === i.marker_id)?.name ?? i.title ?? "", type: i.type }));
+        return { kind: "day_plan", date, dayIndex: dayList.indexOf(date), items };
+      }
+      case "budget": {
+        const byCurrency = new Map<string, number>();
+        const byCategory = new Map<string, number>();
+        let krw = 0;
+        let known = 0;
+        data.expenses.forEach((e) => {
+          byCurrency.set(e.currency, (byCurrency.get(e.currency) ?? 0) + Number(e.amount));
+          const won = e.currency === "KRW" ? Number(e.amount) : e.amount_krw != null ? Number(e.amount_krw) : null;
+          if (won != null) { krw += won; known++; byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + won); }
+        });
+        return {
+          kind: "budget",
+          count: data.expenses.length,
+          totalKrw: known ? Math.round(krw) : null,
+          byCurrency: Array.from(byCurrency, ([currency, amount]) => ({ currency, amount })),
+          byCategory: Array.from(byCategory, ([category, v]) => ({ category, krw: Math.round(v) })).sort((a, b) => b.krw - a.krw),
+          budget: data.budget ? { amount: Number(data.budget.amount), currency: data.budget.currency } : null,
+        };
+      }
+      case "phrases": {
+        const items = (Array.isArray(input.phrases) ? input.phrases : []).slice(0, 6).map((p) => p as Record<string, unknown>)
+          .map((p) => ({ local: str(p?.local, 120) ?? "", pronunciation: str(p?.pronunciation, 120) ?? "", meaning: str(p?.meaning, 120) ?? "" }))
+          .filter((p) => p.local && p.meaning);
+        if (!items.length) return "표현이 필요해요.";
+        return { kind: "phrases", language: str(input.language, 30) ?? "", lang: str(input.lang, 20) ?? "", items };
+      }
+      case "notice": {
+        const items = strList(input.items, 6, 160);
+        if (!items.length) return "항목이 필요해요.";
+        const tone = (["info", "warning", "tip"] as const).find((t) => t === input.tone) ?? "info";
+        return { kind: "notice", tone, title: str(input.title, 60) ?? "", items };
+      }
+      case "steps": {
+        const items = (Array.isArray(input.steps) ? input.steps : []).slice(0, 6).map((s) => s as Record<string, unknown>)
+          .map((s) => ({ title: str(s?.title, 80) ?? "", detail: str(s?.detail, 200) }))
+          .filter((s) => s.title);
+        if (!items.length) return "단계가 필요해요.";
+        return { kind: "steps", title: str(input.title, 60) ?? "", items };
+      }
+      case "shortcut": {
+        const targets: ShortcutTarget[] = ["exchange", "transit", "checklist", "flights", "phrases", "tips", "report", "expenses", "schedule", "polls"];
+        const target = targets.find((t) => t === input.target);
+        if (!target) return "알 수 없는 바로가기예요.";
+        return { kind: "shortcut", target, note: str(input.note, 120) };
+      }
+    }
+    return "알 수 없는 카드예요.";
+  };
   const toCard = (p: FoundPlace, reason: string | null): PlaceCard => ({
     ...toProposed(p),
     rating: p.rating,
@@ -240,12 +353,20 @@ export async function runChat(opts: {
       const cards = picks
         .map((pick) => ({ place: searched.get(str(pick?.ref, 10) ?? ""), reason: str(pick?.reason) }))
         .filter((c): c is { place: FoundPlace; reason: string | null } => !!c.place && !seen.has(c.place.placeId) && !!seen.add(c.place.placeId))
-        .slice(0, 4)
-        .map((c) => toCard(c.place, c.reason));
+        .slice(0, 4);
       if (!cards.length) return result("올바른 ref가 없어요. search_places 결과의 ref를 쓰세요.", true);
       cardsShown = true;
-      emit({ t: "places", v: cards });
+      await emitPlaces(cards);
       return result(`장소 카드 ${cards.length}개를 보여줬어요. 사용자가 카드에서 저장하거나 일정에 넣을 수 있어요.`);
+    }
+
+    if (block.name === "show_card") {
+      if (infoCards >= 4) return result("이번 답변에서는 카드를 더 붙일 수 없어요.", true);
+      const card = buildCard(input);
+      if (typeof card === "string") return result(card, true);
+      infoCards++;
+      emit({ t: "card", v: card });
+      return result(`${card.kind} 카드를 보여줬어요. 카드 내용을 본문에서 반복하지 마세요.`);
     }
 
     if (proposals >= 5) return result("이번 답변에서는 제안을 더 만들 수 없어요.", true);
@@ -344,5 +465,5 @@ export async function runChat(opts: {
     emit({ t: "status", v: "답변을 정리하고 있어요" });
   }
   // 검색만 하고 카드를 고르지 않았으면 상위 결과를 카드로 붙인다
-  if (!cardsShown && lastFound.length && !signal.aborted) emit({ t: "places", v: lastFound.slice(0, 3).map((p) => toCard(p, null)) });
+  if (!cardsShown && lastFound.length && !signal.aborted) await emitPlaces(lastFound.slice(0, 3).map((place) => ({ place, reason: null })));
 }

@@ -197,9 +197,10 @@ export function ScheduleView({ slots }: {
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>
       </div>
 
-      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
-      <div className="lg:sticky lg:top-[calc(var(--safe-t)+176px)]">{translateUI(slots?.header?.(date))}</div>
-      <div className="min-w-0">
+      {/* 넓은 화면: 왼쪽(날씨·가기로 한 장소·이동 요약) | 오른쪽(타임라인) */}
+      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-8">
+      <div className="lg:col-start-1">{translateUI(slots?.header?.(date))}</div>
+      <div className="min-w-0 lg:col-start-2 lg:row-span-4 lg:row-start-1">
       <div className="mt-4 flex items-center justify-between gap-2 lg:mt-0">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-subtle">{translateUI("타임라인")}</h2>
         <div className="flex items-center gap-1.5">
@@ -224,16 +225,6 @@ export function ScheduleView({ slots }: {
         </SortableContext>
       </DndContext>
 
-      {translateUI(unscheduled.length > 0 && (<section className="mt-4 rounded-2xl bg-brand-soft p-4">
-          <p className="mb-2.5 text-sm font-bold">{translateUI("이 날 가기로 한 장소 ")}<span className="font-medium text-ink-muted">{translateUI("· 눌러서 일정에 추가")}</span></p>
-          <div className="flex flex-wrap gap-2">
-            {translateUI(unscheduled.map((m) => (<Chip key={m.id} onClick={() => quickAdd(m)}>
-                <MapPin weight="fill" className="h-4 w-4" style={{ color: CATEGORY_META[m.category].color }}/>
-                {translateUI(m.name)}
-                <Plus className="h-4 w-4"/>
-              </Chip>)))}
-          </div>
-        </section>))}
 
       <Button variant="outline" size="lg" className="mt-4 w-full border-dashed" onClick={() => {
             setEditing(null);
@@ -242,8 +233,18 @@ export function ScheduleView({ slots }: {
         }}>
         <Plus />{translateUI("일정 추가")}</Button>
 
-      {translateUI(slots?.footer?.(date, items))}
       </div>
+      {translateUI(unscheduled.length > 0 && (<div className="lg:col-start-1">      <section className="mt-4 rounded-2xl bg-brand-soft p-4">
+          <p className="mb-2.5 text-sm font-bold">{translateUI("이 날 가기로 한 장소 ")}<span className="font-medium text-ink-muted">{translateUI("· 눌러서 일정에 추가")}</span></p>
+          <div className="flex flex-wrap gap-2">
+            {translateUI(unscheduled.map((m) => (<Chip key={m.id} onClick={() => quickAdd(m)}>
+                <MapPin weight="fill" className="h-4 w-4" style={{ color: CATEGORY_META[m.category].color }}/>
+                {translateUI(m.name)}
+                <Plus className="h-4 w-4"/>
+              </Chip>)))}
+          </div>
+        </section></div>))}
+      {translateUI(slots?.footer && <div className="lg:col-start-1">{translateUI(slots.footer(date, items))}</div>)}
       </div>
 
       <ScheduleItemSheet open={sheetOpen} onOpenChange={setSheetOpen} date={date} item={editing} suggestedTime={suggestedTime} onSave={saveItem} onDelete={deleteItem} pendingMarkerId={pendingMarkerId} onAddPlace={slots?.addPlace

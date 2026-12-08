@@ -14,6 +14,8 @@ export type FoundPlace = {
   ratingCount: number | null;
   kind: string | null;
   openNow: boolean | null;
+  photoName: string | null;
+  priceLevel: number | null;
 };
 
 type RawPlace = {
@@ -26,7 +28,25 @@ type RawPlace = {
   types?: string[];
   primaryTypeDisplayName?: { text: string };
   currentOpeningHours?: { openNow?: boolean };
+  photos?: { name: string }[];
+  priceLevel?: string;
 };
+
+const PRICE: Record<string, number> = { PRICE_LEVEL_FREE: 0, PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
+
+/** 사진 리소스 이름을 API 키 없이 쓸 수 있는 공개 이미지 URL로 바꾼다. */
+export async function placePhotoUrl(name: string | null, signal?: AbortSignal): Promise<string | null> {
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  if (!key || !name || !/^places\/[^/]+\/photos\/[^/]+$/.test(name)) return null;
+  try {
+    const res = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=640&maxHeightPx=400&skipHttpRedirect=true`, { headers: { "X-Goog-Api-Key": key }, signal, cache: "no-store" });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { photoUri?: string };
+    return body.photoUri?.startsWith("https://") ? body.photoUri : null;
+  } catch {
+    return null;
+  }
+}
 
 const FIELDS = [
   "places.id",
@@ -38,6 +58,8 @@ const FIELDS = [
   "places.types",
   "places.primaryTypeDisplayName",
   "places.currentOpeningHours.openNow",
+  "places.photos.name",
+  "places.priceLevel",
 ].join(",");
 
 export const placesConfigured = () => Boolean(process.env.GOOGLE_MAPS_SERVER_KEY);
@@ -88,6 +110,8 @@ export async function searchPlaces(query: string, near?: { lat: number; lng: num
         ratingCount: p.userRatingCount ?? null,
         kind: p.primaryTypeDisplayName?.text ?? null,
         openNow: p.currentOpeningHours?.openNow ?? null,
+        photoName: p.photos?.[0]?.name ?? null,
+        priceLevel: p.priceLevel != null ? PRICE[p.priceLevel] ?? null : null,
       }));
   } catch (error) {
     if (signal?.aborted) throw error;

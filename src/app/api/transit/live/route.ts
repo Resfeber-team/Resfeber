@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerLanguage, translateServer } from "@/lib/i18n/server";
 import { inJapan, isOdptConfigured, liveBus, liveRail, liveRailNearby, type LiveBus, type LiveRail } from "@/lib/server/odpt";
 import { createClient } from "@/lib/supabase/server";
+import { koreanizeDeep } from "@/lib/server/koreanize";
 
 export type LiveTransitResponse =
   | { configured: false }
@@ -58,11 +59,12 @@ export async function GET(request: Request) {
       // 둘 다 실패면 '역 없음'이 아니라 오류
       if (railResult.status === "rejected" && busResult.status === "rejected") throw new Error("upstream");
       if (rail.length === 0 && !bus) return json({ configured: true, available: false, reason: "not_found" } satisfies LiveTransitResponse);
-      return json({ configured: true, available: true, nearby: { rail, bus } } satisfies LiveTransitResponse);
+      const localized = lang === "ko" ? await koreanizeDeep({ rail, bus }) : { rail, bus };
+      return json({ configured: true, available: true, nearby: localized } satisfies LiveTransitResponse);
     }
     const result = mode === "bus" ? await liveBus(lat, lng, lang) : await liveRail(lat, lng, line, lang);
     if (!result) return json({ configured: true, available: false, reason: "not_found" } satisfies LiveTransitResponse);
-    return json({ configured: true, available: true, data: result } satisfies LiveTransitResponse);
+    return json({ configured: true, available: true, data: lang === "ko" ? await koreanizeDeep(result) : result } satisfies LiveTransitResponse);
   } catch {
     return json({ configured: true, available: false, reason: "error" } satisfies LiveTransitResponse);
   }

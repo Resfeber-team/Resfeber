@@ -44,19 +44,25 @@ export function AssistantPlaceCard({ place }: { place: PlaceCardData }) {
   const today = todayISO();
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}${place.placeId ? `&query_place_id=${place.placeId}` : ""}`;
 
-  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={FADE} className="overflow-hidden rounded-2xl border border-border/80 bg-white text-ink shadow-card">
-      <div className="flex gap-3 p-3.5">
-        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><MapPin weight="fill" className="h-5 w-5"/></span>
-        <div className="min-w-0 flex-1">
-          <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="block truncate font-bold leading-snug">{place.name}</a>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
-            {place.rating != null && <span className="flex items-center gap-0.5 font-semibold text-ink"><Star weight="fill" className="h-3 w-3 text-amber-400"/>{place.rating.toFixed(1)}{place.ratingCount != null && <span className="font-normal text-ink-muted">({place.ratingCount.toLocaleString()})</span>}</span>}
-            {place.kind && <span>{place.kind}</span>}
-            {place.openNow != null && <span className={place.openNow ? "font-semibold text-success" : "text-danger"}>{translateUI(place.openNow ? "영업 중" : "영업 종료")}</span>}
-          </p>
-          {place.address && <p className="mt-0.5 truncate text-xs text-ink-subtle">{place.address}</p>}
-          {place.reason && <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">{place.reason}</p>}
-        </div>
+  const price = place.priceLevel ? "¥".repeat(place.priceLevel) : null;
+  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={FADE} className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-white text-ink shadow-card">
+      <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="relative block aspect-[16/9] w-full shrink-0 overflow-hidden bg-gradient-to-br from-primary/15 via-sky-100 to-fill">
+        {place.photoUrl ? (
+          // 외부 사진(Google)은 next/image 도메인 설정 없이 그대로 쓴다
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={place.photoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-opacity duration-300" onError={(e) => { e.currentTarget.style.opacity = "0"; }}/>
+        ) : (<span className="flex h-full w-full items-center justify-center text-primary/60"><MapPin weight="fill" className="h-8 w-8"/></span>)}
+        {place.rating != null && <span className="absolute left-2.5 top-2.5 flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold shadow-sm"><Star weight="fill" className="h-3 w-3 text-amber-400"/>{place.rating.toFixed(1)}{place.ratingCount != null && <span className="font-medium text-ink-muted">({place.ratingCount.toLocaleString()})</span>}</span>}
+        {place.openNow != null && <span className={`absolute right-2.5 top-2.5 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-sm ${place.openNow ? "bg-success text-white" : "bg-ink/80 text-white"}`}>{translateUI(place.openNow ? "영업 중" : "영업 종료")}</span>}
+      </a>
+      <div className="flex-1 px-3.5 pb-3 pt-3">
+        <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="line-clamp-1 text-[15px] font-bold leading-snug">{place.name}</a>
+        <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-ink-muted">
+          {place.kind && <span className="truncate">{place.kind}</span>}
+          {price && <span className="font-semibold text-ink-subtle">· {price}</span>}
+        </p>
+        {place.reason && <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-ink">{place.reason}</p>}
+        {place.address && <p className="mt-1 truncate text-[11px] text-ink-subtle">{place.address}</p>}
       </div>
       <div className="grid grid-cols-2 border-t border-border/70 text-[13px] font-semibold">
         <button type="button" disabled={saved || busy} onClick={save} className="flex min-h-11 items-center justify-center gap-1.5 text-primary disabled:text-ink-subtle">
