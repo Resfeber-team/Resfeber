@@ -1,3 +1,10 @@
+
+## 협업 방식
+
+- 작업은 Issue 템플릿으로 등록하고, 브랜치는 `feature/#이슈번호-작업명`, `fix/#이슈번호-작업명` 형식으로 만듭니다.
+- 커밋 메시지는 Conventional Commits 형식(`feat`, `fix`, `refactor`, `docs`, `chore`)을 따릅니다.
+- `main`에는 Pull Request로만 반영하고, PR 본문은 `.github/PULL_REQUEST_TEMPLATE.md` 양식을 사용합니다.
+- 병합 전 `npm run lint`와 `npm run build`가 통과하는지 확인합니다.
 # Resfeber
 
 > 스웨덴어로 "여행이 시작되기 전 여행자의 가슴이 두근거리는 그 감정"
