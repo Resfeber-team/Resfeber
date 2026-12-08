@@ -21,7 +21,7 @@ export function ActionBar({ children, className, aboveNav = true }: {
     useEffect(()=>setMounted(true),[]);
     if (!mounted)
         return null;
-    return createPortal(<div style={keyboardInset ? { bottom: keyboardInset + 8 } : undefined} className={cn("pointer-events-none fixed inset-x-0 z-30 mx-auto flex max-w-lg gap-2 px-4 print:hidden [&>*]:pointer-events-auto", aboveNav ? "bottom-nav-offset" : "bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}>
+    return createPortal(<div style={keyboardInset ? { bottom: keyboardInset + 8 } : undefined} className={cn("pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] z-30 mx-auto flex max-w-lg gap-2 px-4 print:hidden [&>*]:pointer-events-auto", aboveNav ? "bottom-nav-offset" : "bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}>
       {translateUI(children)}
     </div>, document.body);
 }

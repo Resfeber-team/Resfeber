@@ -11,6 +11,13 @@
     /* 하단 탭바가 차지하는 높이 (콘텐츠 하단 여백 계산용) */
     --nav-space: calc(var(--nav-h) + max(var(--nav-gap), var(--safe-b)) + 8px);
   }
+  /* 넓은 화면: 하단 탭바 대신 좌측 사이드바 */
+  @media (min-width: 1024px) {
+    :root {
+      --side-w: 248px;
+      --nav-space: 20px;
+    }
+  }
   html,
   body {
     @apply bg-background text-ink antialiased;

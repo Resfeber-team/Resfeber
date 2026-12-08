@@ -43,11 +43,13 @@ export function PageHeader({ title, back, right, subtitle, large, }: {
         </div>))}
     </>);
 }
-export function TabPage({ children, withAction, className }: {
+export function TabPage({ children, withAction, wide, className }: {
     children: React.ReactNode;
     withAction?: boolean;
+    /** 넓은 화면에서 다단 배치를 쓰는 탭 */
+    wide?: boolean;
     className?: string;
 }) {
     const translateUI = useTranslation();
-    return (<main className={cn("mx-auto min-h-dvh max-w-lg px-4", withAction ? "pb-[calc(var(--nav-space)+96px)]" : "pb-nav", className)}>{translateUI(children)}</main>);
+    return (<main className={cn("mx-auto min-h-dvh max-w-lg px-4 md:max-w-2xl", wide ? "lg:max-w-6xl" : "lg:max-w-3xl", withAction ? "pb-[calc(var(--nav-space)+96px)]" : "pb-nav", className)}>{translateUI(children)}</main>);
 }

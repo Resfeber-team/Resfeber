@@ -21,7 +21,7 @@ export function UploadFab({ tripId, uploads, onPick, hidden }: {
     const progress = batch.length ? batch.reduce((a, u) => a + (u.status === "done" ? 1 : u.progress), 0) / batch.length : 0;
     const doneCount = batch.filter((u) => u.status === "done").length;
     const busy = running.length > 0;
-    return (<div className="pointer-events-none fixed inset-x-0 bottom-nav-offset z-20 mx-auto flex max-w-lg flex-col items-end gap-2 px-4">
+    return (<div className="pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-20 mx-auto flex max-w-lg flex-col items-end gap-2 px-4">
       <AnimatePresence>
         {translateUI(!hidden && failed.length > 0 && (<motion.button key="failed" type="button" initial={{ opacity: 0, y: 8, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.9 }} transition={SPRING} onClick={() => retryAllFailed(tripId)} className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-full bg-danger px-4 text-[13px] font-semibold text-white shadow-float active:scale-95">
             <Replay className="h-4 w-4"/>
@@ -51,7 +51,7 @@ export function SelectionBar({ open, count, canDelete, busy, onShare, onDownload
 }) {
     const translateUI = useTranslation();
     return (<AnimatePresence>
-      {translateUI(open && (<motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={SPRING} className="fixed inset-x-0 bottom-nav-offset z-30 mx-auto max-w-lg px-4">
+      {translateUI(open && (<motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={SPRING} className="fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-30 mx-auto max-w-lg px-4">
           <div className="glass flex items-center gap-1 rounded-2xl p-1.5 shadow-float ring-1 ring-black/5">
             <button type="button" onClick={onCancel} aria-label={translateUI("선택 취소")} className="flex h-11 w-11 items-center justify-center rounded-xl text-ink-muted active:bg-fill">
               <X className="h-5 w-5"/>

@@ -1,6 +1,6 @@
 import { translateServer as translateUI } from "@/lib/i18n/server";
 import { notFound, redirect } from "next/navigation";
-import { BottomNav } from "@/components/layout/bottom-nav";
+import { BottomNav, NavShell } from "@/components/layout/bottom-nav";
 import { AssistantFab } from "@/components/assistant/assistant-fab";
 import { LocationSharingProvider } from "@/components/location/location-provider";
 import { NotificationScheduler } from "@/components/notifications/notification-scheduler";
@@ -52,7 +52,7 @@ export default async function TripLayout({ children, params }: {
       <LocationSharingProvider>
         <OfflineBanner />
         <NotificationScheduler />
-        {translateUI(children)}
+        <NavShell>{translateUI(children)}</NavShell>
         <AssistantFab tripId={params.tripId}/>
         <BottomNav tripId={params.tripId}/>
       </LocationSharingProvider>

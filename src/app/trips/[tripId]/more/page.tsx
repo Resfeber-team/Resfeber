@@ -76,8 +76,10 @@ export default function MorePage() {
     const translateUI = useTranslation();
     const { trip } = useTrip();
     const available = useAssistantAvailable();
-    return (<TabPage>
+    return (<TabPage wide>
       <PageHeader title={translateUI("더보기")} back="/trips" large/>
+      <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
+      <div className="lg:sticky lg:top-[calc(var(--safe-t)+72px)]">
       <div className="relative mb-5 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-[0_16px_40px_-16px_rgba(59,130,246,0.7)]">
         <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
           <path d="M-10 100 C 60 40, 110 120, 170 70 S 260 20, 320 50" fill="none" stroke="white" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round"/>
@@ -87,9 +89,10 @@ export default function MorePage() {
         <p className="relative mt-1 text-sm text-white/80">{translateUI(formatRange(trip.start_date, trip.end_date))}</p>
       </div>
       <TravelTipCard className="mb-4"/>
+      </div>
       <ul className="overflow-hidden rounded-3xl bg-white shadow-card">
         {translateUI(MENU.filter((item) => item.href !== "phrases" || available).map(({ href, label, desc, icon: Icon, color }) => (<li key={href} className="border-b border-border/70 last:border-0">
-            <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[68px] items-center gap-3.5 px-4 transition-colors active:bg-fill">
+            <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[68px] items-center gap-3.5 px-4 transition-colors hover:bg-fill/60 active:bg-fill">
               <span className="flex h-10 w-10 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: color }}>
                 <Icon weight="fill" className="h-5 w-5"/>
               </span>
@@ -101,5 +104,6 @@ export default function MorePage() {
             </Link>
           </li>)))}
       </ul>
+      </div>
     </TabPage>);
 }

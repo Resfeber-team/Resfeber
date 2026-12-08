@@ -197,9 +197,10 @@ export function ScheduleView({ slots }: {
         <DayPager days={days} index={index} onChange={setIndex} renderExtra={slots?.dayExtra}/>
       </div>
 
-      {translateUI(slots?.header?.(date))}
-
-      <div className="mt-4 flex items-center justify-between gap-2">
+      <div className="lg:mt-4 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-8">
+      <div className="lg:sticky lg:top-[calc(var(--safe-t)+176px)]">{translateUI(slots?.header?.(date))}</div>
+      <div className="min-w-0">
+      <div className="mt-4 flex items-center justify-between gap-2 lg:mt-0">
         <h2 className="text-[13px] font-bold uppercase tracking-wide text-ink-subtle">{translateUI("타임라인")}</h2>
         <div className="flex items-center gap-1.5">
           {translateUI(slots?.timelineActions?.(date, items))}
@@ -242,6 +243,8 @@ export function ScheduleView({ slots }: {
         <Plus />{translateUI("일정 추가")}</Button>
 
       {translateUI(slots?.footer?.(date, items))}
+      </div>
+      </div>
 
       <ScheduleItemSheet open={sheetOpen} onOpenChange={setSheetOpen} date={date} item={editing} suggestedTime={suggestedTime} onSave={saveItem} onDelete={deleteItem} pendingMarkerId={pendingMarkerId} onAddPlace={slots?.addPlace
             ? (category) => slots.addPlace!({
