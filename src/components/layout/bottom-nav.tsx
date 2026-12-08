@@ -112,12 +112,13 @@ function SideNav({ tripId }: {
 
       <div className="mt-auto">
         <div className={cn("overflow-hidden rounded-[22px] transition-[background-color,box-shadow,padding] duration-300", collapsed ? "p-0" : "bg-white/35 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] ring-1 ring-black/[0.05]")}>
-          <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
-            <UserAvatar id={me.id} name={me.display_name} src={me.avatar_url} size={34}/>
-            <span className={cn("min-w-0", fade)}>
-              <span className="block truncate text-[13px] font-bold">{me.display_name}</span>
-              <span className="block truncate text-[11px] text-ink-subtle">{translateUI("함께하는 여행")}</span>
-            </span>
+          {/* 접힌 상태에선 이름을 빼서 아바타가 메뉴 아이콘과 같은 세로축에 오게 한다 */}
+          <div className={cn("flex items-center", collapsed ? "justify-center" : "gap-2.5")}>
+            <UserAvatar id={me.id} name={me.display_name} src={me.avatar_url} size={collapsed ? 40 : 34}/>
+            {!collapsed && (<span className="min-w-0 animate-fade-in">
+                <span className="block truncate text-[13px] font-bold">{me.display_name}</span>
+                <span className="block truncate text-[11px] text-ink-subtle">{translateUI("함께하는 여행")}</span>
+              </span>)}
           </div>
           <div className={cn("group relative", collapsed ? "mt-2" : "mt-3")}>
             <Link href="/trips" aria-label={translateUI("모든 여행")} className={cn("flex h-10 items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold transition-[filter,background-color]", collapsed ? "mx-auto w-10 bg-white/70 text-ink-muted ring-1 ring-black/5 hover:bg-white hover:text-ink" : "w-full bg-brand text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-110")}>
