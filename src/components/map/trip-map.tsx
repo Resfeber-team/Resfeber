@@ -173,6 +173,25 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             return markers.filter((m) => !m.date_tag);
         return markers.filter((m) => m.date_tag === dateFilter || stopOrder.has(m.id));
     }, [markers, dateFilter, stopOrder]);
+    /** 3D 진입 지점: 선택한 장소 → 화면 중심에서 가장 가까운 보이는 장소 */
+    const focusTarget = useCallback(() => {
+        const picked = visible.find((m) => m.id === selectedId);
+        if (picked)
+            return { lat: picked.lat, lng: picked.lng };
+        const c = map?.getCenter();
+        if (!c || !visible.length)
+            return null;
+        let best = visible[0];
+        let bestD = Infinity;
+        for (const m of visible) {
+            const d = (m.lat - c.lat()) ** 2 + ((m.lng - c.lng()) * Math.cos((c.lat() * Math.PI) / 180)) ** 2;
+            if (d < bestD) {
+                bestD = d;
+                best = m;
+            }
+        }
+        return { lat: best.lat, lng: best.lng };
+    }, [visible, selectedId, map]);
     useEffect(() => {
         if (focusMarkerId) {
             setSelectedId(focusMarkerId);
@@ -282,7 +301,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
 
       {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10 lg:bottom-10"><Suspense fallback={null}><AssistantFab/></Suspense></div>)}
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
-          <MapCameraControls />
+          <MapCameraControls focusTarget={focusTarget}/>
           <MyLocationButton />
           <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
                 setMenuOpen((v) => !v);

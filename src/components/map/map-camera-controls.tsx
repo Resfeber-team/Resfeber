@@ -10,25 +10,30 @@ const MAX_TILT = 67.5;
 const MIN_ZOOM_3D = 17;
 const FADE = { duration: 0.16, ease: [0.32, 0.72, 0, 1] } as const;
 
-type Camera = { tilt?: number; heading?: number; zoom?: number };
+type LatLng = { lat: number; lng: number };
+type Camera = { tilt?: number; heading?: number; zoom?: number; center?: LatLng };
 
 /** 지도의 tilt/heading 을 rAF 로 부드럽게 옮긴다 (moveCamera 는 즉시 이동만 지원). */
-function animateCamera(map: google.maps.Map, to: Camera, duration = 380) {
-  const from = { tilt: map.getTilt() ?? 0, heading: map.getHeading() ?? 0, zoom: map.getZoom() ?? 12 };
+function animateCamera(map: google.maps.Map, to: Camera, duration = to.center ? 900 : 380) {
+  const c = map.getCenter();
+  const from = { tilt: map.getTilt() ?? 0, heading: map.getHeading() ?? 0, zoom: map.getZoom() ?? 12, center: c ? { lat: c.lat(), lng: c.lng() } : null };
   // 가까운 방향으로 회전
   let dh = ((to.heading ?? from.heading) - from.heading) % 360;
   if (dh > 180) dh -= 360;
   if (dh < -180) dh += 360;
-  const target = { tilt: to.tilt ?? from.tilt, zoom: to.zoom ?? from.zoom };
+  const target = { tilt: to.tilt ?? from.tilt, zoom: to.zoom ?? from.zoom, center: to.center ?? from.center };
   const start = performance.now();
   let frame = 0;
   const step = (now: number) => {
     const t = Math.min(1, (now - start) / duration);
     const e = 1 - Math.pow(1 - t, 3);
+    // 이동은 먼저(앞쪽 60%) 끝내고 확대는 끝까지 이어가 멀미 없이 목적지로 내려앉게 한다
+    const ec = 1 - Math.pow(1 - Math.min(1, t / 0.6), 3);
     map.moveCamera({
       tilt: from.tilt + (target.tilt - from.tilt) * e,
       heading: from.heading + dh * e,
       zoom: from.zoom + (target.zoom - from.zoom) * e,
+      ...(from.center && target.center ? { center: { lat: from.center.lat + (target.center.lat - from.center.lat) * ec, lng: from.center.lng + (target.center.lng - from.center.lng) * ec } } : {}),
     });
     if (t < 1) frame = requestAnimationFrame(step);
   };
@@ -90,7 +95,10 @@ function AnglePad({ map, cancel }: { map: google.maps.Map; cancel: () => void })
 }
 
 /** 3D 전환 + 각도 패드·회전 버튼 + 북쪽 정렬 나침반. 두 손가락 회전·기울기(데스크톱은 Shift+드래그)와 함께 동작한다. */
-export function MapCameraControls() {
+export function MapCameraControls({ focusTarget }: {
+  /** 3D로 들어갈 때 확대할 지점 (선택한 장소, 화면 중심에서 가까운 저장 장소 등). 없으면 현재 중심 */
+  focusTarget?: () => LatLng | null;
+}) {
   const translateUI = useTranslation();
   const { map, tilt, heading } = useCameraAngles();
   const anim = useRef<(() => void) | null>(null);
@@ -126,7 +134,12 @@ export function MapCameraControls() {
       <button type="button" aria-label={translateUI(is3D ? "2D 지도로 보기" : "3D 지도로 보기")} aria-pressed={is3D} className={`${BTN} text-[13px] font-extrabold ${is3D ? "text-brand" : "text-primary"}`} onClick={() => {
           if (!map) return;
           if (is3D) run({ tilt: 0 });
-          else run({ tilt: TILT_3D, zoom: Math.max(map.getZoom() ?? 12, MIN_ZOOM_3D) });
+          else {
+            const zoom = map.getZoom() ?? 12;
+            // 멀리서 보고 있을 땐 빈 바다·들판 위로 확대되지 않게 의미 있는 장소로 날아간다
+            const center = zoom < 15 ? focusTarget?.() ?? undefined : undefined;
+            run({ tilt: TILT_3D, zoom: Math.max(zoom, MIN_ZOOM_3D), center });
+          }
         }}>
         {is3D ? "2D" : "3D"}
       </button>
