@@ -78,7 +78,7 @@ function SideNav({ tripId }: {
     const onMap = pathname === `/trips/${tripId}/map`;
     const fade = cn("whitespace-nowrap transition-opacity duration-200", collapsed ? "pointer-events-none opacity-0" : "opacity-100 delay-75");
     const tip = cn("pointer-events-none absolute left-full top-1/2 z-40 ml-4 -translate-y-1/2 whitespace-nowrap rounded-xl bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-ink opacity-0 shadow-float ring-1 ring-black/5 backdrop-blur-xl transition-opacity duration-150", collapsed && "group-hover:opacity-100 group-focus-within:opacity-100");
-    return (<nav aria-label={translateUI("여행방 메뉴")} className={cn("fixed left-3 top-3 z-30 hidden w-[calc(var(--side-w)-24px)] flex-col transition-[bottom] duration-300", onMap ? "bottom-9" : "bottom-3", " rounded-[28px] bg-white/45 px-3 pb-3 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.06),0_10px_30px_-18px_rgba(15,23,42,0.25)] ring-1 ring-black/[0.06] backdrop-blur-2xl backdrop-saturate-150 lg:flex")}>
+    return (<nav aria-label={translateUI("여행방 메뉴")} className={cn("fixed left-3 top-3 z-30 hidden w-[calc(var(--side-w)-24px)] flex-col transition-[bottom] duration-300", onMap ? "bottom-9" : "bottom-3", " glass-panel rounded-[28px] px-3 pb-3 pt-4 lg:flex")}>
       {/* 헤더: 펼침이면 오른쪽에, 접힘이면 배지 아래에 접기 버튼 */}
       <div className={cn("flex px-1.5 py-1", collapsed ? "flex-col items-center gap-2 px-0" : "items-center gap-3")}>
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#3B82F6] text-[17px] font-extrabold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">{trip.name.trim().charAt(0)}</span>

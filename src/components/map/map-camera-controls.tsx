@@ -57,7 +57,7 @@ function useCameraAngles() {
   return { map, ...angles };
 }
 
-const BTN = "glass press flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-float ring-1 ring-black/5";
+const BTN = "glass-panel press flex h-[52px] w-[52px] items-center justify-center rounded-full";
 const clampTilt = (t: number) => Math.max(0, Math.min(MAX_TILT, t));
 
 /** 각도 조절 모드: 켜져 있는 동안 지도를 드래그하면 좌우로 회전, 위아래로 기울어진다. */
