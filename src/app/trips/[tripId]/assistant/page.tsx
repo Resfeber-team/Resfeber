@@ -7,15 +7,18 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import { Send, Sparkles, Check, Loader2, ChevronLeft, X } from "@/components/icons";
+import { Send, Sparkles, Check, ChevronLeft, X } from "@/components/icons";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useAssistantAvailable } from "@/hooks/use-assistant";
 import { applyAssistantAction } from "@/lib/assistant-actions";
-import type { AssistantAction, ChatEvent } from "@/lib/assistant-types";
+import type { AssistantAction, ChatEvent, PlaceCard } from "@/lib/assistant-types";
+import { RichText } from "@/components/assistant/rich-text";
+import { AssistantPlaceCard } from "@/components/assistant/place-card";
 type Turn = {
     id: string;
     role: "user" | "assistant";
     text: string;
+    places?: PlaceCard[];
     actions: {
         action: AssistantAction;
         applied: boolean;
@@ -98,6 +101,8 @@ export default function AssistantPage() {
                 buffered+=e.v;
                 if(!textFrame.current)textFrame.current=requestAnimationFrame(flush);
             }
+            if (e.t === "places")
+                setTurns((p) => p.map((t) => t.id === answerId ? { ...t, places: [...(t.places ?? []), ...e.v] } : t));
             if (e.t === "action")
                 setTurns((p) => p.map((t) => t.id === answerId
                     ? {
@@ -194,9 +199,10 @@ export default function AssistantPage() {
         {!turns.length&&<div className="mx-auto flex max-w-sm flex-col gap-5 py-8"><div><p className="text-2xl font-bold leading-snug">{translateUI("어떤 여행을 계획할까요?")}</p><p className="mt-2 text-sm leading-relaxed text-ink-muted">{translateUI("저장한 장소와 일정으로 함께 계획해요. 변경은 확인한 뒤 적용해요.")}</p></div><div className="grid grid-cols-2 gap-2">{STARTERS.map(text=><button type="button" key={text} disabled={!available} onClick={()=>send(text)} className="min-h-20 rounded-2xl border border-border/80 bg-white p-3 text-left text-sm font-medium leading-relaxed disabled:opacity-50">{translateUI(text)}</button>)}</div></div>}
         <div className="space-y-6">{turns.map(turn=><article key={turn.id} className={turn.role==="user"?"ml-auto w-fit max-w-[85%] rounded-[20px] rounded-br-md bg-primary px-4 py-3 text-white":"mr-2 min-w-0"}>
           {turn.role==="assistant"&&<p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted"><Sparkles className="h-3.5 w-3.5 text-primary"/>{translateUI("여행 비서")}</p>}
-          {turn.text&&<p className="whitespace-pre-wrap break-words text-[15px] leading-7">{turn.text}</p>}
+          {busy&&turn.id===turns[turns.length-1]?.id&&!turn.text&&!turn.actions.length&&!turn.places?.length?<ThinkingSkeleton status={translateUI(status||"답변 중이에요")}/>:turn.text&&<div className="animate-fade-in"><RichText text={turn.text} trailing={busy&&turn.id===turns[turns.length-1]?.id?<span aria-hidden className="ml-1 inline-block h-3 w-3 translate-y-px animate-pulse rounded-full bg-ink/70"/>:null}/></div>}
+          {!!turn.places?.length&&<div className="mt-3 space-y-2.5">{turn.places.map(p=><AssistantPlaceCard key={p.placeId??p.name} place={p}/>)}</div>}
           {turn.actions.map(item=><ActionCard key={item.action.id} item={item} apply={()=>apply(turn.id,item)} busy={applying===item.action.id}/>)}</article>)}
-          {busy&&<p role="status" className="flex items-center gap-2 text-xs text-ink-muted"><Loader2 className="h-3.5 w-3.5 animate-spin"/>{translateUI(status||"답변 중이에요")}</p>}
+          {busy&&status&&(turns[turns.length-1]?.text||turns[turns.length-1]?.places?.length)&&<p role="status" className="text-xs"><ShimmerText>{translateUI(status)}</ShimmerText></p>}
           {error&&<div role="alert" className="rounded-2xl bg-danger/5 p-4 text-sm text-danger"><p>{translateUI(error)}</p><button className="mt-2 min-h-11 font-semibold underline" disabled={busy} onClick={()=>{const last=[...turns].reverse().find(t=>t.role==="user");if(last)send(last.text);}}>{translateUI("다시 시도")}</button></div>}
         </div>
       </div>
@@ -209,4 +215,17 @@ export default function AssistantPage() {
         <p className="mt-2 text-center text-[10px] text-ink-subtle">{translateUI("화면을 나가면 대화가 사라져요.")}</p>
       </footer>
     </main>;
+}
+
+/** 답변 대기 중 텍스트 위를 빛이 훑고 지나가는 효과 */
+function ShimmerText({children}:{children:React.ReactNode}){
+    return <span className="bg-[linear-gradient(90deg,#94a3b8_0%,#94a3b8_35%,#1e293b_50%,#94a3b8_65%,#94a3b8_100%)] bg-[length:200%_100%] bg-clip-text font-medium text-transparent animate-text-shimmer motion-reduce:animate-none motion-reduce:text-ink-muted">{children}</span>;
+}
+/** 첫 토큰 전까지 보여주는 스켈레톤 */
+function ThinkingSkeleton({status}:{status:string}){
+    const bar="h-3 rounded-full bg-[linear-gradient(90deg,#e2e8f0_0%,#f1f5f9_50%,#e2e8f0_100%)] bg-[length:200%_100%] animate-skeleton-wave motion-reduce:animate-none";
+    return <div role="status" aria-live="polite" className="animate-fade-in space-y-3">
+      <p className="text-[15px] leading-7"><ShimmerText>{status}</ShimmerText></p>
+      <div className="space-y-2.5" aria-hidden><div className={`${bar} w-[92%]`}/><div className={`${bar} w-[78%] [animation-delay:120ms]`}/><div className={`${bar} w-[55%] [animation-delay:240ms]`}/></div>
+    </div>;
 }

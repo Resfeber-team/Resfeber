@@ -9,7 +9,7 @@ import { ChevronLeft, LocateFixed, Play, Plus, Search, Settings, X } from "@/com
 import { BottomSheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { SearchPlaceSheet } from "@/components/map/search-place-sheet";
-import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
+import { AssistantFabInline } from "@/components/assistant/assistant-fab";
 import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { DateFilter } from "@/components/map/date-filter";
@@ -73,7 +73,7 @@ function MyLocationButton() {
     const translateUI = useTranslation();
     const map = useMap();
     const [busy, setBusy] = useState(false);
-    return (<button type="button" aria-label={translateUI("내 위치")} className="glass press flex h-12 w-12 items-center justify-center rounded-full text-primary shadow-float ring-1 ring-black/5" onClick={() => {
+    return (<button type="button" aria-label={translateUI("내 위치")} className="glass press flex h-[52px] w-[52px] items-center justify-center rounded-full text-primary shadow-float ring-1 ring-black/5" onClick={() => {
             setBusy(true);
             navigator.geolocation?.getCurrentPosition((pos) => {
                 map?.panTo({ lat: pos.coords.latitude, lng: pos.coords.longitude });
@@ -280,13 +280,14 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
           </motion.div>)}
       </AnimatePresence>
 
+      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10"><AssistantFabInline tripId={trip.id}/></div>)}
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
           <MapCameraControls />
           <MyLocationButton />
-          <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-14 w-14 items-center justify-center rounded-[20px] bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
+          <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
                 setMenuOpen((v) => !v);
             }}>
-            {translateUI(menuOpen ? <X className="h-7 w-7"/> : <Plus className="h-7 w-7"/>)}
+            {translateUI(menuOpen ? <X className="h-6 w-6"/> : <Plus className="h-6 w-6"/>)}
           </button>
         </div>))}
 
@@ -337,7 +338,6 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
           {translateUI(extensions?.floating)}
           <button type="button" className="flex items-center gap-3" onClick={() => setLayersOpen(true)}><Settings className="h-5 w-5 text-primary"/>{translateUI("지도 스타일 · 레이어")}</button>
         </div>
-        <div className="mt-4 border-t border-border pt-4"><AssistantLauncher /></div>
       </BottomSheet>
       <BottomSheet open={layersOpen} onOpenChange={setLayersOpen} title={translateUI("지도 스타일 · 레이어")}>
         <p className="mb-2 text-sm font-semibold">{translateUI("지도 스타일")}</p>

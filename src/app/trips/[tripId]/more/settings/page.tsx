@@ -8,6 +8,7 @@ import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LocationSection } from "@/components/settings/location-section";
+import { TipsSection } from "@/components/settings/tips-section";
 import { MembersSection } from "@/components/settings/members-section";
 import { NotificationSection } from "@/components/settings/notification-section";
 import { OfflineSection } from "@/components/settings/offline-section";
@@ -54,6 +55,11 @@ export default function SettingsPage() {
         <section>
           <h2 className="mb-2 text-sm font-bold text-ink-muted">{translateUI("위치 공유")}</h2>
           <LocationSection />
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-ink-muted">{translateUI("여행 꿀팁")}</h2>
+          <TipsSection />
         </section>
 
         <section>
