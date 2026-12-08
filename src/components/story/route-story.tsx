@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AdvancedMarker, ColorScheme, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { Bus, Car, Check, ChevronLeft, Clock, Footprints, Loader2, Pause, Play, Replay, TrainFront } from "@/components/icons";
 import { MapPolyline } from "@/components/map/polyline";
+import { routeSegments } from "@/lib/route-segments";
 import { useTrip } from "@/components/trip/trip-provider";
 import { useScheduleItems } from "@/hooks/use-trip-data";
 import { useTripPhotos } from "@/hooks/use-trip-photos";
@@ -344,7 +345,7 @@ export function RouteStory({ initialScope }: {
     })();
     return (<div className="relative h-dvh w-full overflow-hidden bg-night text-white">
       <Map mapId={GOOGLE_MAPS_MAP_ID} colorScheme={ColorScheme.DARK} defaultCenter={trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : { lat: 35.68, lng: 139.76 }} defaultZoom={12} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onDragstart={() => setPlaying(false)}>
-        {translateUI(futureLegs.map((l, i) => (<MapPolyline key={`f${i}`} path={l.path} color={l.color} weight={3} opacity={0.28} zIndex={2} dashed/>)))}
+        {futureLegs.flatMap((l, i) => routeSegments(l.route, l.path).map((seg, j) => (<MapPolyline key={`f${i}-${j}`} path={seg.path} color={seg.mode === "TRANSIT" ? (seg.lineColor ?? l.color) : l.color} weight={seg.mode === "TRANSIT" ? 4 : 3} opacity={seg.mode === "WALK" || seg.mode === "ESTIMATE" ? 0.35 : 0.3} zIndex={2} dashed={seg.mode === "WALK" || seg.mode === "ESTIMATE"}/>)))}
         {translateUI(pastLegs.map((l, i) => (<PastGlow key={`p${i}`} path={l.path} color={l.color}/>)))}
         {translateUI(allStops.map((s) => {
             const visited = s.seq < currentStopSeq || !Number.isFinite(visitedUntil);

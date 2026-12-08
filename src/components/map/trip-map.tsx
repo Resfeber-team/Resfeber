@@ -1,6 +1,6 @@
 "use client";
 import { useLanguage, useTranslation } from "@/components/i18n/language-provider";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AdvancedMarker, APIProvider, ColorScheme, Map, RenderingType, useMap } from "@vis.gl/react-google-maps";
@@ -9,7 +9,7 @@ import { ChevronLeft, LocateFixed, Play, Plus, Search, Settings, X } from "@/com
 import { BottomSheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { SearchPlaceSheet } from "@/components/map/search-place-sheet";
-import { AssistantFabInline } from "@/components/assistant/assistant-fab";
+import { AssistantFab } from "@/components/assistant/assistant-fab";
 import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { DateFilter } from "@/components/map/date-filter";
@@ -280,7 +280,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
           </motion.div>)}
       </AnimatePresence>
 
-      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10"><AssistantFabInline tripId={trip.id}/></div>)}
+      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10 lg:bottom-10"><Suspense fallback={null}><AssistantFab/></Suspense></div>)}
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
           <MapCameraControls />
           <MyLocationButton />

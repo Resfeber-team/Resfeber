@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       try {
         await runChat({
           data,
+          forecast,
           context: tripContext(data, forecast, new Date().toISOString().slice(0, 10)),
           messages,
           emit,
