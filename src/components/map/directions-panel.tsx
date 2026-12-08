@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FareLabel } from "@/components/transport/fare-label";
 import { Input, Segmented } from "@/components/ui/input";
 import { fetchDirections, type DirectionsMode, type DirectionsRoute } from "@/hooks/use-route";
-import { decodePolyline, formatDistance, formatDuration, type LatLng } from "@/lib/geo";
+import { decodePolyline, formatDistance, formatDuration, mapLeftInset, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 import { LiveTransitCard } from "@/components/transit/live-transit-card";
 export type DirectionsTarget = {
@@ -156,7 +156,7 @@ export function DirectionsPanel({ target, onClose }: {
             return;
         const b = new google.maps.LatLngBounds();
         full.forEach((p) => b.extend(p));
-        map.fitBounds(b, { top: 170, bottom: 300, left: 40, right: 40 });
+        map.fitBounds(b, { top: 170, bottom: 300, left: 40 + mapLeftInset(), right: 40 });
     }, [map, full]);
     const transitLegs = (route?.steps ?? []).filter((s) => s.transit);
     const choose = (point: DirectionsTarget) => { if (picker === "origin") {
@@ -166,7 +166,7 @@ export function DirectionsPanel({ target, onClose }: {
     else
         setDestination(point); setPicker(null); };
     if (mapPicking)
-        return <><div className="pointer-events-none fixed left-1/2 top-1/2 z-30 lg:left-[calc(50%+var(--side-w)/2)] -translate-x-1/2 -translate-y-full text-primary"><MapPin weight="fill" className="h-10 w-10"/></div><div className="fixed inset-x-3 bottom-nav-offset lg:left-[calc(var(--side-w)+0.75rem)] z-30 mx-auto max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-float"><p className="text-sm font-semibold">{translateUI("지도를 움직여 ")}{translateUI(mapPicking === "origin" ? "출발지" : "도착지")}{translateUI("를 골라 주세요")}</p><div className="flex gap-2"><Button variant="outline" onClick={() => setMapPicking(null)}>{translateUI("취소")}</Button><Button className="flex-1" onClick={() => { const center = map?.getCenter(); if (!center)
+        return <><div className="pointer-events-none fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full text-primary"><MapPin weight="fill" className="h-10 w-10"/></div><div className="fixed inset-x-3 bottom-nav-offset lg:left-[calc(var(--side-w)+0.75rem)] z-30 mx-auto max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-float"><p className="text-sm font-semibold">{translateUI("지도를 움직여 ")}{translateUI(mapPicking === "origin" ? "출발지" : "도착지")}{translateUI("를 골라 주세요")}</p><div className="flex gap-2"><Button variant="outline" onClick={() => setMapPicking(null)}>{translateUI("취소")}</Button><Button className="flex-1" onClick={() => { const center = map?.getCenter(); if (!center)
             return; const point = { name: "지도에서 선택한 지점", lat: center.lat(), lng: center.lng() }; if (mapPicking === "origin") {
             setCustomOrigin(point);
             setOriginKey("custom");

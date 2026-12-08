@@ -26,7 +26,7 @@ import { useScheduleItems } from "@/hooks/use-trip-data";
 import { dayStops } from "@/hooks/use-route";
 import { tripDays } from "@/lib/date";
 import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID } from "@/lib/env";
-import { dayColor } from "@/lib/geo";
+import { dayColor, mapLeftInset } from "@/lib/geo";
 import { guessCategory } from "@/lib/place-category";
 import type { Marker } from "@/types/db";
 import { MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
@@ -45,11 +45,12 @@ function FitToMarkers({ markers, trigger }: {
         if (markers.length === 1) {
             map.panTo({ lat: markers[0].lat, lng: markers[0].lng });
             map.setZoom(15);
+            map.panBy(-mapLeftInset() / 2, 0);
             return;
         }
         const bounds = new google.maps.LatLngBounds();
         markers.forEach((m) => bounds.extend({ lat: m.lat, lng: m.lng }));
-        map.fitBounds(bounds, { top: 170, bottom: 160, left: 48, right: 48 });
+        map.fitBounds(bounds, { top: 170, bottom: 160, left: 48 + mapLeftInset(), right: 48 });
     }, [map, markers, trigger]);
     return null;
 }
@@ -66,7 +67,7 @@ function usePanAbove() {
             map.setZoom(minZoom);
         map.panTo(p);
         const h = map.getDiv().clientHeight;
-        setTimeout(() => map.panBy(0, Math.round(h * 0.18)), 60);
+        setTimeout(() => map.panBy(-Math.round(mapLeftInset() / 2), Math.round(h * 0.18)), 60);
     }, [map]);
 }
 function MyLocationButton() {
@@ -251,7 +252,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1] lg:left-[var(--side-w)]" data-map-root>
+    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
@@ -270,7 +271,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <FitToMarkers markers={visible} trigger={`${trip.id}:${dateFilter ?? "all"}`}/>
 
       <AnimatePresence>
-        {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-safe">
+        {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-safe lg:pl-[var(--side-w)]">
             <div className="pointer-events-auto mt-2 flex items-center gap-2">
               <Link href="/trips" aria-label={translateUI("여행 목록")} className="glass press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl shadow-float ring-1 ring-black/5 lg:hidden">
                 <ChevronLeft className="h-5 w-5"/>
@@ -299,7 +300,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
           </motion.div>)}
       </AnimatePresence>
 
-      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10 lg:bottom-10"><Suspense fallback={null}><AssistantFab/></Suspense></div>)}
+      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10 lg:bottom-10 lg:left-[var(--side-w)]"><Suspense fallback={null}><AssistantFab/></Suspense></div>)}
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
           <MapCameraControls focusTarget={focusTarget}/>
           <MyLocationButton />
@@ -330,7 +331,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             if (places.length > 1 && map) {
                 const b = new google.maps.LatLngBounds();
                 places.forEach((p) => b.extend(p));
-                map.fitBounds(b, { top: 150, bottom: 260, left: 40, right: 40 });
+                map.fitBounds(b, { top: 150, bottom: 260, left: 40 + mapLeftInset(), right: 40 });
             }
         }} onPickMarker={(id) => {
             setResults(null);

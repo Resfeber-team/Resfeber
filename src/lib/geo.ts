@@ -110,3 +110,9 @@ export function formatDuration(sec: number) {
 /** 날짜별 경로 색 (어두운 지도에서 잘 보이는 네온 톤) */
 export const DAY_COLORS = ["#4ADE80", "#60A5FA", "#FB923C", "#F472B6", "#A78BFA", "#22D3EE", "#FACC15", "#F87171"];
 export const dayColor = (i: number) => DAY_COLORS[((i % DAY_COLORS.length) + DAY_COLORS.length) % DAY_COLORS.length];
+
+/** PC 사이드바가 지도 위에 떠 있을 때 왼쪽에서 가리는 폭(px). 모바일은 0 */
+export function mapLeftInset() {
+  if (typeof window === "undefined" || !window.matchMedia("(min-width: 1024px)").matches) return 0;
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--side-w")) || 0;
+}

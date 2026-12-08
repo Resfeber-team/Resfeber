@@ -74,9 +74,11 @@ function SideNav({ tripId }: {
     const router = useRouter();
     const { trip, me } = useTrip();
     const [collapsed, setCollapsed] = useSideCollapsed();
+    // 지도 화면에서는 사이드바가 지도 위에 떠 있으므로 아래 Google 로고가 가려지지 않게 띄운다
+    const onMap = pathname === `/trips/${tripId}/map`;
     const fade = cn("whitespace-nowrap transition-opacity duration-200", collapsed ? "pointer-events-none opacity-0" : "opacity-100 delay-75");
     const tip = cn("pointer-events-none absolute left-full top-1/2 z-40 ml-4 -translate-y-1/2 whitespace-nowrap rounded-xl bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-ink opacity-0 shadow-float ring-1 ring-black/5 backdrop-blur-xl transition-opacity duration-150", collapsed && "group-hover:opacity-100 group-focus-within:opacity-100");
-    return (<nav aria-label={translateUI("여행방 메뉴")} className="fixed bottom-3 left-3 top-3 z-30 hidden w-[calc(var(--side-w)-24px)] flex-col rounded-[28px] bg-white/55 px-3 pb-3 pt-4 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-white/70 backdrop-blur-2xl backdrop-saturate-150 lg:flex">
+    return (<nav aria-label={translateUI("여행방 메뉴")} className={cn("fixed left-3 top-3 z-30 hidden w-[calc(var(--side-w)-24px)] flex-col transition-[bottom] duration-300", onMap ? "bottom-9" : "bottom-3", " rounded-[28px] bg-white/55 px-3 pb-3 pt-4 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-white/70 backdrop-blur-2xl backdrop-saturate-150 lg:flex")}>
       {/* 가장자리에 걸친 접기 버튼 */}
       <button type="button" onClick={() => setCollapsed((v) => !v)} aria-expanded={!collapsed} aria-label={translateUI(collapsed ? "사이드바 펼치기" : "사이드바 접기")} className="absolute -right-3 top-[34px] z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-ink-muted shadow-[0_4px_12px_-4px_rgba(15,23,42,0.35)] ring-1 ring-black/5 backdrop-blur transition-colors hover:text-primary">
         <ChevronLeft className={cn("h-3.5 w-3.5 transition-transform duration-300", collapsed && "rotate-180")}/>

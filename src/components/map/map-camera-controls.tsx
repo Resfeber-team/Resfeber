@@ -64,7 +64,7 @@ const clampTilt = (t: number) => Math.max(0, Math.min(MAX_TILT, t));
 function AngleOverlay({ map, cancel }: { map: google.maps.Map; cancel: () => void }) {
   const translateUI = useTranslation();
   const drag = useRef<{ x: number; y: number; tilt: number; heading: number } | null>(null);
-  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="fixed inset-0 z-[5] cursor-grab touch-none select-none active:cursor-grabbing lg:left-[var(--side-w)]"
+  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="fixed inset-0 z-[5] cursor-grab touch-none select-none active:cursor-grabbing"
       onPointerDown={(e) => {
         cancel();
         e.currentTarget.setPointerCapture(e.pointerId);
