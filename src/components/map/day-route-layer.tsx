@@ -31,6 +31,6 @@ export function DayRouteLayer({ stops, color }: {
         return null;
     return (<>
       {segments.map(({ seg, key }) => <Segment key={key} k={key} seg={seg} color={color}/>)}
-      {legs.some((leg) => leg.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-[calc(var(--nav-space)+4px)] left-[148px] z-10 rounded-sm bg-white/70 lg:bottom-[3px] lg:left-[72px] px-1 text-[9px] leading-[14px] text-ink-subtle">Transitous · © OpenStreetMap</a>}
+      {legs.some((leg) => leg.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-[calc(var(--nav-space)+4px)] left-3 z-10 rounded-sm bg-white/70 lg:bottom-[3px] lg:left-[72px] px-1 text-[9px] leading-[14px] text-ink-subtle">Transitous · © OpenStreetMap</a>}
     </>);
 }

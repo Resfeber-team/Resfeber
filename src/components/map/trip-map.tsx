@@ -300,8 +300,8 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
           </motion.div>)}
       </AnimatePresence>
 
-      {!inDirections && !results && (<div className="absolute bottom-nav-offset left-3 z-10 lg:bottom-10 lg:left-[var(--side-w)]"><Suspense fallback={null}><AssistantFab/></Suspense></div>)}
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
+          <Suspense fallback={null}><AssistantFab/></Suspense>
           <MapCameraControls focusTarget={focusTarget}/>
           <MyLocationButton />
           <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
