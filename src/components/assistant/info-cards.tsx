@@ -176,8 +176,10 @@ function ShortcutCard({ card }: { card: Extract<InfoCard, { kind: "shortcut" }> 
 
 function PlacesCard({ card }: { card: Extract<InfoCard, { kind: "places" }> }) {
   if (card.places.length === 1) return <AssistantPlaceCard place={card.places[0]}/>;
-  return (<div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1">
+  // 스냅 위치가 패딩을 무시하고 끝에 붙지 않도록 scroll-padding과 끝 여백을 함께 준다
+  return (<div className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 pt-0.5">
       {card.places.map((p) => <div key={p.placeId ?? p.name} className="w-[78%] max-w-[300px] shrink-0 snap-start"><AssistantPlaceCard place={p}/></div>)}
+      <div aria-hidden className="w-2 shrink-0"/>
     </div>);
 }
 
