@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMap } from "@vis.gl/react-google-maps";
 import { Move, Navigation } from "@/components/icons";
@@ -61,10 +62,19 @@ const BTN = "glass-panel press flex h-[52px] w-[52px] items-center justify-cente
 const clampTilt = (t: number) => Math.max(0, Math.min(MAX_TILT, t));
 
 /** 각도 조절 모드: 켜져 있는 동안 지도를 드래그하면 좌우로 회전, 위아래로 기울어진다. */
-function AngleOverlay({ map, cancel }: { map: google.maps.Map; cancel: () => void }) {
+function AngleOverlay({ map, cancel, onExit }: { map: google.maps.Map; cancel: () => void; onExit: () => void }) {
   const translateUI = useTranslation();
   const drag = useRef<{ x: number; y: number; tilt: number; heading: number } | null>(null);
-  return (<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="fixed inset-0 z-[5] cursor-grab touch-none select-none active:cursor-grabbing"
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onExit(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onExit]);
+  // 지도 컨테이너에 직접 붙여 z-10인 버튼·검색창 아래에 깔리게 한다.
+  // (버튼 묶음 안에 두면 버튼 위를 덮어 끄기 버튼까지 회전으로 처리됐다)
+  const root = map.getDiv().closest("[data-map-root]");
+  if (!root) return null;
+  return createPortal(<motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} className="absolute inset-0 z-[5] cursor-grab touch-none select-none active:cursor-grabbing"
       onPointerDown={(e) => {
         cancel();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -78,7 +88,7 @@ function AngleOverlay({ map, cancel }: { map: google.maps.Map; cancel: () => voi
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}>
       <span className="pointer-events-none absolute left-1/2 top-[132px] -translate-x-1/2 rounded-full bg-night/80 px-3.5 py-1.5 text-xs font-semibold text-white shadow-float">{translateUI("드래그해서 회전 · 기울이기")}</span>
-    </motion.div>);
+    </motion.div>, root);
 }
 
 /** 3D 전환 + 각도 패드·회전 버튼 + 북쪽 정렬 나침반. 두 손가락 회전·기울기(데스크톱은 Shift+드래그)와 함께 동작한다. */
@@ -93,6 +103,7 @@ export function MapCameraControls({ focusTarget }: {
   const [angleMode, setAngleMode] = useState(false);
   // 2D로 돌아가면 각도 조절 모드도 끈다
   useEffect(() => { if (!is3D) setAngleMode(false); }, [is3D]);
+  const exitAngle = useCallback(() => setAngleMode(false), []);
   const h = ((heading % 360) + 360) % 360;
   const rotated = h > 1 && h < 359;
 
@@ -115,7 +126,7 @@ export function MapCameraControls({ focusTarget }: {
             <Move className="h-5 w-5"/>
           </motion.button>)}
       </AnimatePresence>
-      <AnimatePresence>{is3D && angleMode && map && <AngleOverlay key="angle-overlay" map={map} cancel={stop}/>}</AnimatePresence>
+      <AnimatePresence>{is3D && angleMode && map && <AngleOverlay key="angle-overlay" map={map} cancel={stop} onExit={exitAngle}/>}</AnimatePresence>
       <button type="button" aria-label={translateUI(is3D ? "2D 지도로 보기" : "3D 지도로 보기")} aria-pressed={is3D} className={`${BTN} text-[13px] font-extrabold ${is3D ? "text-brand" : "text-primary"}`} onClick={() => {
           if (!map) return;
           if (is3D) run({ tilt: 0 });
