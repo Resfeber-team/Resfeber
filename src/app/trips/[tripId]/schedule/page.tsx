@@ -61,7 +61,7 @@ function ScheduleWithoutMaps() {
 }
 export default function SchedulePage() {
     const translateUI = useTranslation();
-    return (<TabPage>
+    return (<TabPage wide>
       {translateUI(hasMapsKey ? (<MapsProvider>
           <ScheduleWithMaps />
         </MapsProvider>) : (<ScheduleWithoutMaps />))}

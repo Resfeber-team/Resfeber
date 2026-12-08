@@ -191,7 +191,7 @@ export default function AlbumPage() {
     const selecting = selection !== null;
     const empty = !loading && photos.length === 0 && pending.length === 0;
     const multiMember = members.length > 1;
-    return (<TabPage withAction>
+    return (<TabPage withAction wide>
       <PageHeader title={translateUI("앨범")} large subtitle={translateUI(photos.length > 0 ? (<span className="flex items-center gap-2">
               {translateUI(multiMember && (<span className="flex -space-x-1.5">
                   {translateUI(contributors.slice(0, 4).map((c) => (<UserAvatar key={c.id} id={c.id} name={c.profile?.display_name} src={c.profile?.avatar_url} size={22}/>)))}

@@ -232,7 +232,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
+    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1] lg:left-[var(--side-w)]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>

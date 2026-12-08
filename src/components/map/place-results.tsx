@@ -54,7 +54,7 @@ export function PlaceResults({ origin, places, label, active, onActive, onClose,
       },100);
     };
     const center = map?.getCenter();
-    return (<motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 36 }} className="pointer-events-none fixed inset-x-0 bottom-nav-offset z-20 mx-auto max-w-lg">
+    return (<motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 36 }} className="pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-20 mx-auto max-w-lg">
       <div className="pointer-events-auto mb-2 flex items-center justify-between px-4">
         <span className="glass rounded-full px-3 py-1.5 text-[13px] font-bold shadow-float ring-1 ring-black/5">
           {translateUI(places.length > 1 ? `'${label}' ${places.length}곳` : label)}

@@ -56,7 +56,7 @@ export function AssistantFab({ tripId }: { tripId: string }) {
   const parts = pathname.split("/");
   const visible = available && parts.length === 4 && SHOWN.includes(parts[3]) && !hidden;
   return (<AnimatePresence>
-      {visible && (<motion.div key="assistant-fab" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} transition={FADE} className="pointer-events-none fixed inset-x-0 bottom-nav-offset z-20 mx-auto flex max-w-lg justify-end px-4 pb-2 print:hidden">
+      {visible && (<motion.div key="assistant-fab" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.92 }} transition={FADE} className="pointer-events-none fixed inset-x-0 lg:left-[var(--side-w)] bottom-nav-offset z-20 mx-auto flex max-w-lg justify-end px-4 pb-2 md:max-w-2xl lg:max-w-6xl print:hidden">
           <FabButton tripId={tripId} className="pointer-events-auto"/>
         </motion.div>)}
     </AnimatePresence>);
