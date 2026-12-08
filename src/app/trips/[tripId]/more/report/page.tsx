@@ -107,7 +107,7 @@ export default function ReportPage() {
                 return;
             const a = document.createElement("a");
             a.href = url;
-            a.download = `resfeber-${trip.name}.png`;
+            a.download = `masil-${trip.name}.png`;
             a.click();
         }
         catch {
@@ -125,7 +125,7 @@ export default function ReportPage() {
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
             if (!cardRef.current)
                 return;
-            await saveReportPdf({ card: cardRef.current, detail: detailRef.current, fileName: `resfeber-${trip.name}.pdf` });
+            await saveReportPdf({ card: cardRef.current, detail: detailRef.current, fileName: `masil-${trip.name}.pdf` });
         }
         catch {
             toast.error(translateUI("PDF를 만들지 못했어요."));
@@ -142,14 +142,14 @@ export default function ReportPage() {
             if (!url)
                 return;
             const blob = await (await fetch(url)).blob();
-            const file = new File([blob], `resfeber-${trip.id.slice(0, 8)}.png`, {
+            const file = new File([blob], `masil-${trip.id.slice(0, 8)}.png`, {
                 type: "image/png",
             });
             if (navigator.canShare?.({ files: [file] })) {
                 await navigator.share({
                     files: [file],
                     title: trip.name,
-                    text: translateUI(`${trip.name} 여행 리포트 · Resfeber`),
+                    text: translateUI(`${trip.name} 여행 리포트 · 마실`),
                 });
             }
             else {
@@ -180,7 +180,7 @@ export default function ReportPage() {
             </>))}
           <div className="relative flex items-center gap-2">
             <BrandMark className="h-7 w-7"/>
-            <span className="text-sm font-bold tracking-wide text-light">Resfeber</span>
+            <span className="text-sm font-bold tracking-wide text-light">{translateUI("마실")}</span>
           </div>
           <div className={cn("relative mt-auto", cover ? "pt-24" : "pt-10")}>
             {translateUI(coverMarker && <p className="text-xs text-light">📸 {translateUI(coverMarker.name)}</p>)}

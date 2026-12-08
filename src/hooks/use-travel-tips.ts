@@ -2,7 +2,9 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 type TipPrefs = { enabled: boolean; dismissed: string[] };
-const KEY = "resfeber:travel-tips";
+const KEY = "masil:travel-tips";
+/** 이름 변경 전 키 (기존 설정을 이어받는다) */
+const LEGACY_KEY = "resfeber:travel-tips";
 const DEFAULT: TipPrefs = { enabled: true, dismissed: [] };
 const listeners = new Set<() => void>();
 let cache: TipPrefs | null = null;
@@ -10,7 +12,7 @@ let cache: TipPrefs | null = null;
 function read(): TipPrefs {
   if (cache) return cache;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     cache = raw ? { ...DEFAULT, ...JSON.parse(raw) } : DEFAULT;
   } catch {
     cache = DEFAULT;

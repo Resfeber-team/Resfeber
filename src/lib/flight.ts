@@ -348,11 +348,11 @@ export function flightToIcs(flight: Flight) {
   const body = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Resfeber//Flight//KO",
+    "PRODID:-//Masil//Flight//KO",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "BEGIN:VEVENT",
-    `UID:flight-${flight.id}@resfeber`,
+    `UID:flight-${flight.id}@masil`,
     `DTSTAMP:${icsDate(new Date())}`,
     `DTSTART:${icsDate(dep)}`,
     `DTEND:${icsDate(new Date(flight.arrival_time))}`,

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `Resfeber · ${translateServer("친구와 함께 만드는 여행 지도")}`,
-    short_name: "Resfeber",
+    name: `${translateServer("마실")} · ${translateServer("친구와 함께 만드는 여행 지도")}`,
+    short_name: translateServer("마실"),
     description: translateServer("친구와 함께 만드는 여행 지도"),
     start_url: "/trips",
     display: "standalone",

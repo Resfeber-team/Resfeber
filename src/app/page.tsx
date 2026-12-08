@@ -26,8 +26,8 @@ export default async function Home() {
       <section className="flex flex-1 flex-col justify-center gap-6 py-12">
         <BrandMark className="h-14 w-14"/>
         <div>
-          <p className="text-sm font-semibold text-secondary">{translateUI("여행 전 설렘과 두근거림")}</p>
-          <h1 className="mt-1 text-4xl font-bold leading-tight text-primary">Resfeber</h1>
+          <p className="text-sm font-semibold text-secondary">{translateUI("마실 가듯 가볍게, 함께 떠나는 여행")}</p>
+          <h1 className="mt-1 text-4xl font-bold leading-tight text-primary">{translateUI("마실")}</h1>
           <p className="mt-2 text-lg text-ink-muted">{translateUI("친구와 함께 만드는 여행 지도")}</p>
         </div>
         <ul className="grid grid-cols-2 gap-3">

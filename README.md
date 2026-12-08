@@ -1,6 +1,6 @@
-# Resfeber
+# 마실 (masil)
 
-> 스웨덴어로 "여행이 시작되기 전 여행자의 가슴이 두근거리는 그 감정"
+> 마실: 이웃집에 놀러 가듯 가볍게 나서는 나들이
 
 **친구와 함께 만드는 여행 지도.** 여행 장소·교통·항공편을 Google Maps 위에서 실시간으로 공유하는 모바일 웹 서비스입니다.
 
@@ -65,7 +65,7 @@ npx supabase status         # API URL, anon key 확인
 2. **Authentication → Providers → Google** 활성화 후 Google Cloud OAuth 클라이언트 ID/Secret 입력
    - Google Cloud 승인된 리디렉션 URI: `https://<project-ref>.supabase.co/auth/v1/callback`
 3. **Authentication → URL Configuration**
-   - Site URL: 배포 주소 (예: `https://resfeber.vercel.app`)
+   - Site URL: 배포 주소 (예: `https://masil.vercel.app`)
    - Redirect URLs: `https://<배포 주소>/auth/callback`, `http://localhost:3000/auth/callback`
 4. Storage 버킷 `marker-photos`는 마이그레이션에서 생성됩니다.
 

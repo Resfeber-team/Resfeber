@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   try {
     const res = await fetch(new URL("/api/v1/audio/tts", base).toString(), {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Codyssey-Session-Id": "resfeber-tts" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Codyssey-Session-Id": "masil-tts" },
       body: JSON.stringify({ model, input: text, voice, format: "mp3", response_format: "b64_json" }),
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",

@@ -15,10 +15,10 @@ const jakarta = localFont({
 });
 
 export function generateMetadata():Metadata { return {
-  title: { default: "Resfeber", template: "%s · Resfeber" },
+  title: { default: translateServer("마실"), template: `%s · ${translateServer("마실")}` },
   description: translateServer("친구와 함께 만드는 여행 지도"),
-  applicationName: "Resfeber",
-  appleWebApp: { capable: true, title: "Resfeber", statusBarStyle: "black-translucent" },
+  applicationName: translateServer("마실"),
+  appleWebApp: { capable: true, title: translateServer("마실"), statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { apple: "/icons/apple-touch-icon.png" },
 }; }
