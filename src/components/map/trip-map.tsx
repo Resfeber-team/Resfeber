@@ -3,7 +3,8 @@ import { useLanguage, useTranslation } from "@/components/i18n/language-provider
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { AdvancedMarker, APIProvider, ColorScheme, Map, useMap } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, APIProvider, ColorScheme, Map, RenderingType, useMap } from "@vis.gl/react-google-maps";
+import { MapCameraControls } from "@/components/map/map-camera-controls";
 import { ChevronLeft, LocateFixed, Play, Plus, Search, Settings, X } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
@@ -141,7 +142,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const [menuOpen, setMenuOpen] = useState(false);
     const [layersOpen, setLayersOpen] = useState(false);
     const [showRoute, setShowRoute] = useState(true);
-    const camera = useRef<{center: google.maps.LatLngLiteral; zoom: number} | null>(null);
+    const camera = useRef<{center: google.maps.LatLngLiteral; zoom: number; tilt: number; heading: number} | null>(null);
     const [mapStyle, setMapStyle] = useState("standard");
     useEffect(() => { try {
         const saved=localStorage.getItem("rf:map-style");
@@ -232,7 +233,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         setAdding(true);
     };
     return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
-      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom}; }} gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
+      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
         {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} />}
@@ -280,6 +281,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       </AnimatePresence>
 
       {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
+          <MapCameraControls />
           <MyLocationButton />
           <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-14 w-14 items-center justify-center rounded-[20px] bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
                 setMenuOpen((v) => !v);

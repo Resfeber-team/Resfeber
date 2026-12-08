@@ -1653,5 +1653,8 @@
   "혼잡도를 불러오지 못했어요.": "Couldn't load busyness.",
   "시간대별 혼잡도": "Hourly busyness",
   "PDF를 만들지 못했어요.": "Couldn't create the PDF.",
-  "지출 요약": "Spending summary"
+  "지출 요약": "Spending summary",
+  "북쪽으로 정렬": "Reset to north",
+  "2D 지도로 보기": "Switch to 2D map",
+  "3D 지도로 보기": "Switch to 3D map"
 }
