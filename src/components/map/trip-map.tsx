@@ -255,7 +255,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
-        {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} />}
+        {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} clusterStops={zoomedOut}/>}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
                     setActiveResult(i);
