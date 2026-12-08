@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AutoPlanButton } from "@/components/assistant/feature-tools";
 import { Play } from "@/components/icons";
 import { TabPage } from "@/components/layout/page-header";
+import { TravelTipCard } from "@/components/tips/travel-tip-card";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { MapsProvider, hasMapsKey } from "@/components/map/trip-map";
 import { ScheduleView, type ScheduleSlots } from "@/components/schedule/schedule-view";
@@ -20,7 +21,7 @@ function useBaseSlots(): ScheduleSlots {
     const router = useRouter();
     const { trip } = useTrip();
     return {
-        header: (date) => <ScheduleWeather date={date}/>,
+        header: (date) => <><TravelTipCard className="mb-3"/><ScheduleWeather date={date}/></>,
         dayExtra: (date) => <DayWeatherMini date={date}/>,
         itemAside: (item, date) => <ItemWeatherHint item={item} date={date}/>,
         footer: (date, items) => <TransportSummaryCard date={date} items={items}/>,

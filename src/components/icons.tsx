@@ -65,6 +65,9 @@ import {
   ImageSquare as PImageSquare,
   Images as PImages,
   Info as PInfo,
+  ArrowsOutCardinal as PArrowsOutCardinal,
+  ArrowClockwise as PArrowClockwise,
+  Lightbulb as PLightbulb,
   Keyboard as PKeyboard,
   ListChecks as PListChecks,
   LockSimple as PLockSimple,
@@ -230,6 +233,9 @@ export const Timer = /*#__PURE__*/ icon(PTimer);
 export const Door = /*#__PURE__*/ icon(PDoor);
 export const Warning = /*#__PURE__*/ icon(PWarning);
 export const Info = /*#__PURE__*/ icon(PInfo);
+export const Move = /*#__PURE__*/ icon(PArrowsOutCardinal, { weight: "bold" });
+export const RotateCw = /*#__PURE__*/ icon(PArrowClockwise, { weight: "bold" });
+export const Lightbulb = /*#__PURE__*/ icon(PLightbulb, { weight: "fill" });
 export const Compass = /*#__PURE__*/ icon(PCompass);
 export const Thermometer = /*#__PURE__*/ icon(PThermometer);
 export const Drop = /*#__PURE__*/ icon(PDrop);

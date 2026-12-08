@@ -5,7 +5,7 @@ import { llm, models } from "@/lib/server/llm";
 import { markerRefs, type TripData } from "@/lib/server/ai/context";
 import { searchPlaces, type FoundPlace } from "@/lib/server/ai/places";
 import { tripDays } from "@/lib/date";
-import type { AssistantAction, ChatEvent, ChatTurn, ProposedPlace } from "@/lib/assistant-types";
+import type { AssistantAction, ChatEvent, ChatTurn, PlaceCard, ProposedPlace } from "@/lib/assistant-types";
 
 const MAX_ROUNDS = 4;
 
@@ -27,6 +27,29 @@ const TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ["query"],
+    },
+  },
+  {
+    name: "show_place_cards",
+    description:
+      "search_places 결과 중 추천할 장소를 카드로 보여줘요. 카드에 이름·주소·평점이 나오고 사용자가 바로 저장하거나 일정에 넣을 수 있어요. 장소를 추천할 땐 반드시 이 도구로 보여주세요.",
+    input_schema: {
+      type: "object",
+      properties: {
+        places: {
+          type: "array",
+          maxItems: 4,
+          items: {
+            type: "object",
+            properties: {
+              ref: { type: "string", description: "search_places 결과의 ref (예: S2)" },
+              reason: { type: "string", description: "추천 이유 한 문장 (응답 언어로)" },
+            },
+            required: ["ref"],
+          },
+        },
+      },
+      required: ["places"],
     },
   },
   {
@@ -102,7 +125,7 @@ function systemPrompt(context: string) {
 규칙:
 - 아래 여행 정보와 도구 결과에 있는 내용만 사실처럼 말해. 예약 여부, 가격, 영업시간, 평점은 도구 결과에 있을 때만 말하고 없으면 확인이 필요하다고 말해.
 - 모호한 요청에도 여행지·저장한 숙소·일정으로 합리적인 기준점을 정해 먼저 3곳을 제안해. 사용자가 이미 지역이나 음식 종류를 말했으면 다시 묻지 마. 장소 추천은 지도 검색어에 지역명과 음식 종류를 명확히 넣어. 도구 호출 전에는 짧은 상태만 말하고, 도구 결과를 받은 뒤 구체적인 이름·주소·평점이 있는 경우 평점·추천 이유를 안내해.
-- 장소를 추천할 때는 먼저 search_places로 실제 장소를 찾아서 그 이름을 써. 저장된 장소를 말할 땐 이름을 쓰고 P 코드는 사용자에게 보여주지 마.
+- 장소를 추천할 때는 먼저 search_places로 실제 장소를 찾고, 고른 곳을 show_place_cards로 카드로 보여줘. 카드에 이름·주소·평점과 저장·일정 추가 버튼이 나오니 본문에선 주소·평점을 반복하지 말고 한두 줄로 고른 기준만 말해. 저장된 장소를 말할 땐 이름을 쓰고 P 코드·S 코드는 사용자에게 보여주지 마.
 - 일정·장소·체크리스트를 바꾸자는 요청이면 propose_place / propose_schedule / propose_checklist 도구로 제안 카드를 만들어. 너는 직접 저장할 수 없으니 "추가했어요"라고 하지 말고 "카드에서 적용을 눌러 주세요"라고 안내해. 제안은 한 번에 3개 이하로.
 - 동선 질문에는 장소 좌표를 보고 가까운 순서로 묶어서 설명해. 하루 일정을 통째로 다시 짜는 건 일정 탭의 '자동으로 일정 짜기'에서 미리보고 적용할 수 있다고 알려 줘.
 - 날씨 질문은 예보에 있는 날짜만 답하고, 예보가 없는 날짜는 아직 예보가 없다고 말해.
@@ -155,6 +178,19 @@ export async function runChat(opts: {
   const messages = [...opts.messages];
   let wrote = false;
   let proposals = 0;
+  // search_places 결과를 S 코드로 기억해 카드로 보여줄 때 쓴다
+  const searched = new Map<string, FoundPlace>();
+  let lastFound: FoundPlace[] = [];
+  let cardsShown = false;
+  const toCard = (p: FoundPlace, reason: string | null): PlaceCard => ({
+    ...toProposed(p),
+    rating: p.rating,
+    ratingCount: p.ratingCount,
+    kind: p.kind,
+    openNow: p.openNow,
+    markerId: data.markers.find((m) => m.place_id === p.placeId)?.id ?? null,
+    reason,
+  });
 
   const runTool = async (block: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> => {
     const input = (block.input ?? {}) as Record<string, unknown>;
@@ -177,9 +213,14 @@ export async function runChat(opts: {
       const near = refs.marker(str(input.near_ref, 10)) ?? center;
       const found = await searchPlaces(query, near, 6, signal);
       if (!found.length) return result("검색 결과가 없어요. 다른 검색어를 쓰거나, 찾지 못했다고 솔직히 말해 주세요.");
+      lastFound = found;
       return result(
         JSON.stringify(
-          found.map((p) => ({
+          found.map((p) => {
+            const ref = `S${searched.size + 1}`;
+            searched.set(ref, p);
+            return {
+            ref,
             name: p.name,
             kind: p.kind,
             address: p.address,
@@ -188,9 +229,23 @@ export async function runChat(opts: {
             open_now: p.openNow,
             lat: +p.lat.toFixed(4),
             lng: +p.lng.toFixed(4),
-          })),
+          };}),
         ),
       );
+    }
+
+    if (block.name === "show_place_cards") {
+      const picks = (Array.isArray(input.places) ? input.places : []) as Record<string, unknown>[];
+      const seen = new Set<string>();
+      const cards = picks
+        .map((pick) => ({ place: searched.get(str(pick?.ref, 10) ?? ""), reason: str(pick?.reason) }))
+        .filter((c): c is { place: FoundPlace; reason: string | null } => !!c.place && !seen.has(c.place.placeId) && !!seen.add(c.place.placeId))
+        .slice(0, 4)
+        .map((c) => toCard(c.place, c.reason));
+      if (!cards.length) return result("올바른 ref가 없어요. search_places 결과의 ref를 쓰세요.", true);
+      cardsShown = true;
+      emit({ t: "places", v: cards });
+      return result(`장소 카드 ${cards.length}개를 보여줬어요. 사용자가 카드에서 저장하거나 일정에 넣을 수 있어요.`);
     }
 
     if (proposals >= 5) return result("이번 답변에서는 제안을 더 만들 수 없어요.", true);
@@ -288,4 +343,6 @@ export async function runChat(opts: {
     messages.push({ role: "assistant", content: msg.content }, { role: "user", content: results });
     emit({ t: "status", v: "답변을 정리하고 있어요" });
   }
+  // 검색만 하고 카드를 고르지 않았으면 상위 결과를 카드로 붙인다
+  if (!cardsShown && lastFound.length && !signal.aborted) emit({ t: "places", v: lastFound.slice(0, 3).map((p) => toCard(p, null)) });
 }

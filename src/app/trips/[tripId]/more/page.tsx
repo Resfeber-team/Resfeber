@@ -1,9 +1,9 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { useAssistantAvailable } from "@/hooks/use-assistant";
-import { AssistantLauncher } from "@/components/assistant/assistant-launcher";
 import Link from "next/link";
-import { BarChart3, ChevronRight, TrainFront, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
+import { TravelTipCard } from "@/components/tips/travel-tip-card";
+import { BarChart3, ChevronRight, Lightbulb, TrainFront, CircleDollarSign, ListChecks, Plane, Settings, Vote } from "@/components/icons";
 import { PageHeader, TabPage } from "@/components/layout/page-header";
 import { useTrip } from "@/components/trip/trip-provider";
 import { formatRange } from "@/lib/date";
@@ -58,6 +58,13 @@ const MENU = [
         color: "#F43F5E",
     },
     {
+        href: "tips",
+        label: "여행 꿀팁",
+        desc: "처음 가는 여행자를 위한 준비 · 현지 팁",
+        icon: Lightbulb,
+        color: "#D97706",
+    },
+    {
         href: "settings",
         label: "설정",
         desc: "여행방 관리 · 위치 공유 · 오프라인",
@@ -79,9 +86,7 @@ export default function MorePage() {
         <p className="relative mt-1 text-[22px] font-extrabold tracking-tight">{trip.name}</p>
         <p className="relative mt-1 text-sm text-white/80">{translateUI(formatRange(trip.start_date, trip.end_date))}</p>
       </div>
-      <div className="mb-4">
-        <AssistantLauncher />
-      </div>
+      <TravelTipCard className="mb-4"/>
       <ul className="overflow-hidden rounded-3xl bg-white shadow-card">
         {translateUI(MENU.filter((item) => item.href !== "phrases" || available).map(({ href, label, desc, icon: Icon, color }) => (<li key={href} className="border-b border-border/70 last:border-0">
             <Link href={`/trips/${trip.id}/more/${href}`} className="flex min-h-[68px] items-center gap-3.5 px-4 transition-colors active:bg-fill">
