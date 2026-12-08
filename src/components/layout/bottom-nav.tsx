@@ -4,7 +4,8 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronLeft, NavIcons, SidebarSimple } from "@/components/icons";
+import { ChevronLeft, NavIcons } from "@/components/icons";
+import { UserAvatar } from "@/components/user-avatar";
 import { cn } from "@/lib/utils";
 import { useTrip } from "@/components/trip/trip-provider";
 export const TABS = [
@@ -64,41 +65,65 @@ function useSideCollapsed() {
     useEffect(() => () => { delete document.documentElement.dataset.side; }, []);
     return [collapsed, setCollapsed] as const;
 }
-/** 넓은 화면(lg 이상)에서 하단 탭바 대신 쓰는 좌측 사이드바. 접으면 아이콘만 남는다. */
+/** 넓은 화면(lg 이상)에서 하단 탭바 대신 쓰는 플로팅 글래스 사이드바. 접으면 아이콘만 남고 툴팁으로 이름을 보여 준다. */
 function SideNav({ tripId }: {
     tripId: string;
 }) {
     const translateUI = useTranslation();
     const pathname = usePathname();
     const router = useRouter();
-    const { trip } = useTrip();
+    const { trip, me } = useTrip();
     const [collapsed, setCollapsed] = useSideCollapsed();
-    const label = cn("whitespace-nowrap transition-[opacity,transform] duration-200", collapsed ? "pointer-events-none -translate-x-1 opacity-0" : "opacity-100");
-    return (<nav aria-label={translateUI("여행방 메뉴")} className="fixed inset-y-0 left-0 z-30 hidden w-[var(--side-w)] flex-col overflow-hidden border-r border-border/70 bg-white/80 px-3 pb-4 pt-5 backdrop-blur-xl lg:flex">
-      <Link href="/trips" title={translateUI("모든 여행")} className="group mb-5 flex items-center gap-2 rounded-2xl px-2.5 py-2 transition-colors hover:bg-fill">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform group-hover:-translate-x-0.5"><ChevronLeft className="h-[18px] w-[18px]"/></span>
-        <span className={cn("min-w-0", label)}>
-          <span className="block text-[11px] font-bold text-ink-subtle">{translateUI("모든 여행")}</span>
-          <span className="block truncate text-[16px] font-extrabold leading-tight tracking-tight">{trip.name}</span>
+    const fade = cn("whitespace-nowrap transition-opacity duration-200", collapsed ? "pointer-events-none opacity-0" : "opacity-100 delay-75");
+    const tip = cn("pointer-events-none absolute left-full top-1/2 z-40 ml-4 -translate-y-1/2 whitespace-nowrap rounded-xl bg-white/85 px-3 py-1.5 text-[13px] font-semibold text-ink opacity-0 shadow-float ring-1 ring-black/5 backdrop-blur-xl transition-opacity duration-150", collapsed && "group-hover:opacity-100 group-focus-within:opacity-100");
+    return (<nav aria-label={translateUI("여행방 메뉴")} className="fixed bottom-3 left-3 top-3 z-30 hidden w-[calc(var(--side-w)-24px)] flex-col rounded-[28px] bg-white/55 px-3 pb-3 pt-4 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-white/70 backdrop-blur-2xl backdrop-saturate-150 lg:flex">
+      {/* 가장자리에 걸친 접기 버튼 */}
+      <button type="button" onClick={() => setCollapsed((v) => !v)} aria-expanded={!collapsed} aria-label={translateUI(collapsed ? "사이드바 펼치기" : "사이드바 접기")} className="absolute -right-3 top-[34px] z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-ink-muted shadow-[0_4px_12px_-4px_rgba(15,23,42,0.35)] ring-1 ring-black/5 backdrop-blur transition-colors hover:text-primary">
+        <ChevronLeft className={cn("h-3.5 w-3.5 transition-transform duration-300", collapsed && "rotate-180")}/>
+      </button>
+
+      <div className="flex items-center gap-3 px-1.5 py-1">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366F1] to-[#3B82F6] text-[17px] font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(79,70,229,0.8)]">{trip.name.trim().charAt(0)}</span>
+        <span className={cn("min-w-0", fade)}>
+          <span className="block truncate text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-subtle">{trip.destination ?? translateUI("여행지 미정")}</span>
+          <span className="block truncate text-[15px] font-extrabold tracking-tight">{trip.name}</span>
         </span>
-      </Link>
+      </div>
+
+      <p className={cn("mb-1.5 mt-6 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-subtle", fade)}>{translateUI("메뉴")}</p>
       <ul className="flex flex-col gap-1">
         {translateUI(TABS.map(({ href, label: text, icon: Icon }) => {
             const full = `/trips/${tripId}/${href}`;
             const active = pathname === full || pathname.startsWith(`${full}/`);
-            return (<li key={href} className="relative">
-              <Link href={full} prefetch={false} title={collapsed ? translateUI(text) : undefined} onPointerEnter={()=>router.prefetch(full)} onFocus={()=>router.prefetch(full)} aria-current={active ? "page" : undefined} className={cn("relative flex h-12 items-center gap-3 rounded-2xl px-[15px] text-[15px] font-semibold transition-colors duration-150", active ? "text-primary" : "text-ink-muted hover:bg-fill hover:text-ink")}>
-                {translateUI(active && (<motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl bg-primary/[0.09]" transition={{ type: "spring", stiffness: 520, damping: 38 }}/>))}
-                <Icon size={22} weight={active ? "fill" : "regular"} className="relative shrink-0"/>
-                <span className={cn("relative", label)}>{translateUI(text)}</span>
+            return (<li key={href} className="group relative">
+              <Link href={full} prefetch={false} onPointerEnter={()=>router.prefetch(full)} onFocus={()=>router.prefetch(full)} aria-current={active ? "page" : undefined} aria-label={collapsed ? translateUI(text) : undefined} className={cn("relative flex h-11 items-center gap-3 rounded-2xl px-[15px] text-[14.5px] font-semibold transition-colors duration-150", active ? "text-ink" : "text-ink-muted hover:bg-white/50 hover:text-ink")}>
+                {translateUI(active && (<motion.span layoutId="side-pill" className="absolute inset-0 rounded-2xl bg-white/80 shadow-[0_6px_16px_-8px_rgba(15,23,42,0.25)] ring-1 ring-black/[0.04]" transition={{ type: "spring", stiffness: 520, damping: 38 }}/>))}
+                <Icon size={21} weight={active ? "fill" : "regular"} className={cn("relative shrink-0", active && "text-primary")}/>
+                <span className={cn("relative", fade)}>{translateUI(text)}</span>
               </Link>
+              <span role="tooltip" className={tip}>{translateUI(text)}</span>
             </li>);
         }))}
       </ul>
-      <button type="button" onClick={() => setCollapsed((v) => !v)} aria-expanded={!collapsed} aria-label={translateUI(collapsed ? "사이드바 펼치기" : "사이드바 접기")} title={translateUI(collapsed ? "사이드바 펼치기" : "사이드바 접기")} className="mt-auto flex h-11 items-center gap-3 rounded-2xl px-[15px] text-sm font-semibold text-ink-muted transition-colors hover:bg-fill hover:text-ink">
-        <SidebarSimple size={22} className={cn("shrink-0 transition-transform duration-300", collapsed && "rotate-180")}/>
-        <span className={label}>{translateUI("사이드바 접기")}</span>
-      </button>
+
+      <div className="mt-auto">
+        <div className={cn("overflow-hidden rounded-[22px] transition-[background-color,box-shadow,padding] duration-300", collapsed ? "p-0" : "bg-white/55 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] ring-1 ring-black/[0.04]")}>
+          <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
+            <UserAvatar id={me.id} name={me.display_name} src={me.avatar_url} size={34}/>
+            <span className={cn("min-w-0", fade)}>
+              <span className="block truncate text-[13px] font-bold">{me.display_name}</span>
+              <span className="block truncate text-[11px] text-ink-subtle">{translateUI("함께하는 여행")}</span>
+            </span>
+          </div>
+          <div className={cn("group relative", collapsed ? "mt-2" : "mt-3")}>
+            <Link href="/trips" aria-label={translateUI("모든 여행")} className={cn("flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-brand text-[13px] font-bold text-white shadow-[0_8px_18px_-8px_rgba(59,130,246,0.8)] transition-[filter] hover:brightness-110", collapsed ? "mx-auto w-10" : "w-full")}>
+              <ChevronLeft className="h-4 w-4 shrink-0"/>
+              {!collapsed && <span className="whitespace-nowrap">{translateUI("모든 여행")}</span>}
+            </Link>
+            <span role="tooltip" className={tip}>{translateUI("모든 여행")}</span>
+          </div>
+        </div>
+      </div>
     </nav>);
 }
 /** 사이드바가 보이는 화면에서만 본문을 사이드바 폭만큼 민다 */
