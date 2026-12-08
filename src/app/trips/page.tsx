@@ -12,6 +12,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { tripStatus } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import type { Trip } from "@/types/db";
+import { BRAND } from "@/lib/brand";
 export const metadata = { title: "내 여행" };
 export const dynamic = "force-dynamic";
 export default async function TripsPage() {
@@ -38,7 +39,7 @@ export default async function TripsPage() {
       <header className="flex items-center justify-between py-4">
         <div className="flex items-center gap-2">
           <BrandMark className="h-9 w-9"/>
-          <span className="text-xl font-extrabold tracking-tight">{translateUI("마실")}</span>
+          <span className="text-xl font-extrabold tracking-tight">{BRAND}</span>
         </div>
         <div className="flex items-center gap-1">
           <UserAvatar id={user.id} name={profile?.display_name} src={profile?.avatar_url} size={36}/>

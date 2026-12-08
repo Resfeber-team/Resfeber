@@ -24,6 +24,7 @@ import { saveReportPdf } from "@/lib/report-pdf";
 import { distanceKm } from "@/lib/transport-passes";
 import { cn } from "@/lib/utils";
 import type { ExpenseCategory, Marker } from "@/types/db";
+import { BRAND } from "@/lib/brand";
 type Ratio = "feed" | "story";
 function compactKrw(v: number) {
     if (v >= 10000)
@@ -149,7 +150,7 @@ export default function ReportPage() {
                 await navigator.share({
                     files: [file],
                     title: trip.name,
-                    text: translateUI(`${trip.name} 여행 리포트 · 마실`),
+                    text: translateUI(`${trip.name} 여행 리포트 · Masil`),
                 });
             }
             else {
@@ -180,7 +181,7 @@ export default function ReportPage() {
             </>))}
           <div className="relative flex items-center gap-2">
             <BrandMark className="h-7 w-7"/>
-            <span className="text-sm font-bold tracking-wide text-light">{translateUI("마실")}</span>
+            <span className="text-sm font-bold tracking-wide text-light">{BRAND}</span>
           </div>
           <div className={cn("relative mt-auto", cover ? "pt-24" : "pt-10")}>
             {translateUI(coverMarker && <p className="text-xs text-light">📸 {translateUI(coverMarker.name)}</p>)}

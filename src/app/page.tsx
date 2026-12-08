@@ -7,6 +7,7 @@ import { LegalLinks } from "@/components/legal/legal-page";
 import { Button } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { BRAND } from "@/lib/brand";
 const FEATURES = [
     { icon: MapPinned, title: "함께 찍는 지도", desc: "친구가 추가한 장소가 바로 내 지도에" },
     { icon: CalendarDays, title: "날짜별 일정", desc: "항공편·숙소·식사까지 한 타임라인" },
@@ -26,8 +27,7 @@ export default async function Home() {
       <section className="flex flex-1 flex-col justify-center gap-6 py-12">
         <BrandMark className="h-14 w-14"/>
         <div>
-          <p className="text-sm font-semibold text-secondary">{translateUI("마실 가듯 가볍게, 함께 떠나는 여행")}</p>
-          <h1 className="mt-1 text-4xl font-bold leading-tight text-primary">{translateUI("마실")}</h1>
+          <h1 className="text-4xl font-bold leading-tight text-primary">{BRAND}</h1>
           <p className="mt-2 text-lg text-ink-muted">{translateUI("친구와 함께 만드는 여행 지도")}</p>
         </div>
         <ul className="grid grid-cols-2 gap-3">

@@ -7,7 +7,7 @@ export default function TermsPage() {
     return (<LegalPage title={translateUI("이용약관")} updated="2026년 11월 7일">
       <section>
         <h2>{translateUI("1. 목적")}</h2>
-        <p>{translateUI("이 약관은 마실(이하 &quot;서비스&quot;)의 이용 조건과 이용자·운영자의 권리와 의무를 정합니다.")}</p>
+        <p>{translateUI("이 약관은 Masil(이하 &quot;서비스&quot;)의 이용 조건과 이용자·운영자의 권리와 의무를 정합니다.")}</p>
       </section>
       <section>
         <h2>{translateUI("2. 서비스 내용")}</h2>

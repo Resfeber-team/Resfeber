@@ -1,10 +1,11 @@
+import { BRAND } from "@/lib/brand";
 import {getServerLanguage,translateServer} from "@/lib/i18n/server";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${translateServer("마실")} · ${translateServer("친구와 함께 만드는 여행 지도")}`,
-    short_name: translateServer("마실"),
+    name: BRAND,
+    short_name: BRAND,
     description: translateServer("친구와 함께 만드는 여행 지도"),
     start_url: "/trips",
     display: "standalone",

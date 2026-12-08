@@ -23,7 +23,7 @@ export function MembersSection() {
     const share = async () => {
         if (navigator.share) {
             try {
-                await navigator.share({ title: translateUI(`${trip.name} 여행방 초대`), text: translateUI(`마실에서 '${trip.name}' 여행을 함께 준비해요!`), url: inviteUrl });
+                await navigator.share({ title: translateUI(`${trip.name} 여행방 초대`), text: translateUI(`Masil에서 '${trip.name}' 여행을 함께 준비해요!`), url: inviteUrl });
                 return;
             }
             catch {
