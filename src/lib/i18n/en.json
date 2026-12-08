@@ -1753,5 +1753,10 @@
   "{0} 출발": "Departs {0}",
   "첫 차까지 {0} 기다려야 해요": "{0} wait until the first train",
   "메뉴": "Menu",
-  "함께하는 여행": "Traveling together"
+  "함께하는 여행": "Traveling together",
+  "재생 중": "Playing",
+  "음성 서비스가 설정되지 않았어요.": "The voice service isn't configured.",
+  "읽을 문장을 확인해 주세요.": "Check the text to read.",
+  "음성을 만들지 못했어요.": "Couldn't create the audio.",
+  "음성 서비스에 연결하지 못했어요.": "Couldn't connect to the voice service."
 }
