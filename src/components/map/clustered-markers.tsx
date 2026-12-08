@@ -42,9 +42,11 @@ const SavedPin = memo(function SavedPin({ marker, selected, order, compact, dimm
   </AdvancedMarker>;
 });
 
-export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, compact, dimmed }: {
+export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, compact, dimmed, clusterStops = false }: {
   markers: Marker[]; selectedId: string | null; stopOrder: Map<string, number>;
   onSelect: (id: string) => void; compact: boolean; dimmed: boolean;
+  /** 멀리서 볼 때는 일정 순서 핀도 클러스터로 묶어 겹치지 않게 한다 */
+  clusterStops?: boolean;
 }) {
   const map = useMap();
   const t = useTranslation();
@@ -93,7 +95,7 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, com
     if (removed.length || added.length) instance.render();
   }, [revision, map, t]);
   useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); frame.current = null; }, []);
-  const rendered = useMemo(() => markers.map(marker => ({ marker, excluded: marker.id === selectedId || stopOrder.has(marker.id) })), [markers, selectedId, stopOrder]);
+  const rendered = useMemo(() => markers.map(marker => ({ marker, excluded: marker.id === selectedId || (!clusterStops && stopOrder.has(marker.id)) })), [markers, selectedId, stopOrder, clusterStops]);
   return <>{rendered.map(({ marker, excluded }) => <SavedPin
     // 관리 대상이 바뀌면 인스턴스를 분리해 이전 클러스터의 정리가 선택 마커를 숨기지 않게 한다.
     key={`${marker.id}:${excluded ? "visible" : "cluster"}:${marker.lat}:${marker.lng}`}
