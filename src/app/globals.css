@@ -21,12 +21,12 @@
   /* 넓은 화면: 하단 탭바 대신 좌측 사이드바 */
   @media (min-width: 1024px) {
     :root {
-      --side-w: 248px;
+      --side-w: 272px;
       --nav-space: 20px;
       transition: --side-w 260ms cubic-bezier(0.32, 0.72, 0, 1);
     }
     :root[data-side="collapsed"] {
-      --side-w: 76px;
+      --side-w: 100px;
     }
   }
   html,

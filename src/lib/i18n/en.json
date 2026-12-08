@@ -1751,5 +1751,7 @@
   "각도 조절 끄기": "Turn off angle control",
   "각도 조절 켜기": "Turn on angle control",
   "{0} 출발": "Departs {0}",
-  "첫 차까지 {0} 기다려야 해요": "{0} wait until the first train"
+  "첫 차까지 {0} 기다려야 해요": "{0} wait until the first train",
+  "메뉴": "Menu",
+  "함께하는 여행": "Traveling together"
 }
