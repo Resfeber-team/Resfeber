@@ -30,20 +30,22 @@ function clusterBadge(count: number, categories: MarkerCategory[]) {
 
 type Pin = google.maps.marker.AdvancedMarkerElement;
 type Register = (id: string, pin: Pin | null) => void;
-const SavedPin = memo(function SavedPin({ marker, selected, order, compact, dimmed, register, onSelect }: {
-  marker: Marker; selected: boolean; order: number | null; compact: boolean; dimmed: boolean;
+const SavedPin = memo(function SavedPin({ marker, selected, order, tint, compact, dimmed, register, onSelect }: {
+  marker: Marker; selected: boolean; order: number | null; tint?: string; compact: boolean; dimmed: boolean;
   register?: Register; onSelect: (id: string) => void;
 }) {
   const t = useTranslation();
   const ref = useCallback((pin: Pin | null) => register?.(marker.id, pin), [register, marker.id]);
   return <AdvancedMarker ref={ref} position={{ lat: marker.lat, lng: marker.lng }} title={marker.name}
-    zIndex={selected ? 1000 : order !== null ? 500 : undefined} onClick={() => onSelect(marker.id)}>
-    <MarkerPin category={marker.category} selected={selected} label={t(marker.name)} order={order} compact={compact} dimmed={dimmed}/>
+    zIndex={selected ? 1000 : order !== null ? 600 - order : undefined} onClick={() => onSelect(marker.id)}>
+    <MarkerPin category={marker.category} selected={selected} label={t(marker.name)} order={order} tint={tint} compact={compact} dimmed={dimmed}/>
   </AdvancedMarker>;
 });
 
-export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, compact, dimmed, clusterStops = false }: {
+export function ClusteredMarkers({ markers, selectedId, stopOrder, orderColor, onSelect, compact, dimmed, clusterStops = false }: {
   markers: Marker[]; selectedId: string | null; stopOrder: Map<string, number>;
+  /** 일정 순번 핀 색 */
+  orderColor?: string;
   onSelect: (id: string) => void; compact: boolean; dimmed: boolean;
   /** 멀리서 볼 때는 일정 순서 핀도 클러스터로 묶어 겹치지 않게 한다 */
   clusterStops?: boolean;
@@ -99,7 +101,7 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, onSelect, com
   return <>{rendered.map(({ marker, excluded }) => <SavedPin
     // 관리 대상이 바뀌면 인스턴스를 분리해 이전 클러스터의 정리가 선택 마커를 숨기지 않게 한다.
     key={`${marker.id}:${excluded ? "visible" : "cluster"}:${marker.lat}:${marker.lng}`}
-    marker={marker} selected={marker.id === selectedId} order={stopOrder.get(marker.id) ?? null}
+    marker={marker} selected={marker.id === selectedId} order={stopOrder.get(marker.id) ?? null} tint={orderColor}
     compact={compact} dimmed={dimmed} register={excluded ? undefined : register} onSelect={onSelect}
   />)}</>;
 }
