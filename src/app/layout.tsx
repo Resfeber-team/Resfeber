@@ -20,9 +20,8 @@ export function generateMetadata():Metadata { return {
   title: { default: BRAND, template: `%s · ${BRAND}` },
   description: translateServer("친구와 함께 만드는 여행 지도"),
   applicationName: BRAND,
-  // 반투명(black-translucent)이면 iOS가 상태 표시줄 아래 콘텐츠를 흐리게 덮어 제목·검색창 글자가 흐려진다.
-  // 불투명으로 두고 콘텐츠를 상태 표시줄 아래에서 시작한다.
-  appleWebApp: { capable: true, title: BRAND, statusBarStyle: "default" },
+  // 지도가 상태 표시줄 뒤까지 깔리도록 반투명으로 둔다
+  appleWebApp: { capable: true, title: BRAND, statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   icons: { apple: "/icons/apple-touch-icon.png" },
 }; }

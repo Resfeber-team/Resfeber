@@ -320,7 +320,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed-screen overflow-hidden bg-[#f4f4f1]" data-map-root>
+    return (<div className="fixed-screen map-root overflow-hidden bg-[#f4f4f1]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
@@ -338,8 +338,6 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       </Map>
       <FitToMarkers markers={visible} trigger={`${trip.id}:${dateFilter ?? "all"}`}/>
 
-      {/* 상태 표시줄 뒤를 단색으로 덮는다. 지도가 비치면 iOS 상단 흐림 때문에 뿌옇게 보인다 (불투명 상태 표시줄이면 높이 0) */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-[#F5F6FA] lg:hidden" style={{ height: "env(safe-area-inset-top)" }}/>
       <AnimatePresence>
         {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-map-top lg:pl-[var(--side-w)]">
             <div className="pointer-events-auto mt-2 flex items-center gap-2 lg:mt-3">

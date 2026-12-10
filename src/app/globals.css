@@ -139,6 +139,14 @@
     right: 0;
     height: var(--app-h);
   }
+  /* iOS Safari는 화면 위 끝에 붙은 고정 요소의 배경색으로 상태 표시줄 영역을 칠하고 그 아래를 흐리게 만든다.
+     지도 루트 상자 자체는 숨겨 그 판단에서 빠지게 하고, 안의 지도·버튼은 그대로 보이게 한다 */
+  .map-root {
+    visibility: hidden;
+  }
+  .map-root > * {
+    visibility: visible;
+  }
   .bottom-nav-offset {
     bottom: calc(var(--nav-space) + 4px);
   }
