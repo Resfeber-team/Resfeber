@@ -85,7 +85,7 @@ export function DayFollow({ stops, legs, index, color, dayNumber, nextDayNumber,
         {next ? (<>
             <ModeIcon route={leg?.route ?? null} className="h-4 w-4 shrink-0" />
             <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-muted">
-              {legs ? t(legLabel(leg?.route ?? null)) : t("경로 찾는 중")}
+              {!legs || leg?.pending ? t("경로 찾는 중") : t(legLabel(leg?.route ?? null))}
             </p>
             {fare && <span className="shrink-0 text-[12px] font-bold text-ink">{t(fare)}</span>}
           </>) : (<p className="text-[12.5px] font-semibold text-ink-muted">{t("오늘 일정의 마지막 장소예요")}</p>)}

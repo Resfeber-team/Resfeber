@@ -50,7 +50,9 @@ export function mapTransitousRoute(itinerary: Itinerary, destination: LatLng, re
     else if (leg.from?.lat != null && leg.from.lon != null && leg.to?.lat != null && leg.to.lon != null)
       path.push({ lat: leg.from.lat, lng: leg.from.lon }, { lat: leg.to.lat, lng: leg.to.lon });
     const short = leg.routeShortName?.trim();
-    const line = short && !/^\d+$/.test(short) ? short : leg.routeLongName || leg.agencyName || "대중교통";
+    const long = leg.routeLongName?.trim();
+    // "JJ", "Z" 같은 노선 기호만으로는 알아보기 어려워 긴 이름(조반선, 한조몬선)을 우선한다
+    const line = long && (!short || /^\d+$/.test(short) || /^[A-Za-z]{1,3}$/.test(short)) ? long : short && !/^\d+$/.test(short) ? short : leg.agencyName || "대중교통";
     const type = transit ? vehicle(leg.mode ?? "") : null;
     const distanceM = leg.distance ?? (points.length > 1 ? Math.round(points.slice(1).reduce((sum, point, i) => sum + pointDistance(points[i], point), 0)) : !transit && leg.from?.lat != null && leg.from.lon != null && leg.to?.lat != null && leg.to.lon != null ? Math.round(pointDistance({ lat: leg.from.lat, lng: leg.from.lon }, { lat: leg.to.lat, lng: leg.to.lon })) : -1);
     return {
@@ -89,7 +91,7 @@ export async function requestTransitous(from: LatLng, to: LatLng, departure?: st
   url.search = new URLSearchParams({ fromPlace: `${from.lat},${from.lng}`, toPlace: `${to.lat},${to.lng}`, time: searchTime, directModes: "" }).toString();
   const response = await fetch(url, {
     headers: { "User-Agent": "Masil/0.1.0 (+https://github.com/masilapp/masil)" },
-    cache: "no-store", signal: AbortSignal.timeout(10_000),
+    cache: "no-store", signal: AbortSignal.timeout(7_000),
   });
   if (!response.ok) throw new Error(`Transitous ${response.status}`);
   const data = await response.json() as { itineraries?: Itinerary[] };
