@@ -54,7 +54,7 @@ export function DayFollow({ stops, legs, index, color, dayNumber, nextDayNumber,
     const time = stop.item.time?.slice(0, 5);
     const fare = legFare(leg?.route ?? null);
 
-    return (<motion.section role="region" aria-label={t("일정 따라가기")} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }} className="glass-panel pointer-events-auto absolute inset-x-3 bottom-nav-offset z-20 rounded-[26px] p-4 lg:inset-x-auto lg:bottom-6 lg:left-[calc(var(--side-w)+12px)] lg:w-[400px]">
+    return (<motion.section role="region" aria-label={t("일정 따라가기")} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }} className="glass-panel pointer-events-auto absolute inset-x-3 bottom-nav-offset z-20 rounded-[26px] p-4 lg:inset-x-auto lg:bottom-9 lg:left-[calc(var(--side-w)+12px)] lg:w-[400px]">
       <div className="flex items-start gap-3">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-extrabold text-night shadow-[0_6px_14px_-6px_rgba(15,18,34,0.5)]" style={{ backgroundColor: color }}>{stop.order}</span>
         <div className="min-w-0 flex-1">

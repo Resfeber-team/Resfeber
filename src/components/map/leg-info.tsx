@@ -19,7 +19,8 @@ export function ModeIcon({ route, className }: {
 export function legLabel(route: DirectionsRoute | null) {
     if (!route)
         return "이동";
-    const lines = route.steps.filter((s) => s.transit).map((s) => s.transit!.line);
+    // 같은 노선을 이어 타면(직통 운행 등) 한 번만 쓴다
+    const lines = route.steps.filter((s) => s.transit).map((s) => s.transit!.line).filter((line, i, all) => line !== all[i - 1]);
     const mode = route.mode === "WALK" ? "도보" : route.mode === "DRIVE" ? "차량" : "대중교통";
     return `${mode} ${formatDuration(route.durationSec)}${lines.length ? ` · ${lines.slice(0, 2).join(" → ")}` : ""}`;
 }

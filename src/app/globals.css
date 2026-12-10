@@ -29,7 +29,8 @@
   @media (min-width: 1024px) {
     :root {
       --side-w: 272px;
-      --nav-space: 20px;
+      /* 지도 위 하단 요소를 사이드바 아래 끝(bottom-9)과 맞춘다 */
+      --nav-space: 32px;
       transition: --side-w 260ms cubic-bezier(0.32, 0.72, 0, 1);
     }
     :root[data-side="collapsed"] {
