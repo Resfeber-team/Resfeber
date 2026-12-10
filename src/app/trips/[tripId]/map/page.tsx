@@ -49,7 +49,7 @@ function OfflineScreen() {
         };
     }, [region]);
     if (file === undefined)
-        return <div className="fixed inset-0 animate-pulse bg-[#f4f4f1]"/>;
+        return <div className="fixed-screen animate-pulse bg-[#f4f4f1]"/>;
     if (!file || !region)
         return <MarkerListView notice="오프라인 상태라 지도 대신 저장된 장소 목록을 보여드려요. 지도 스타일 · 레이어에서 오프라인 지도를 미리 받아 두면 지도로 볼 수 있어요."/>;
     return <OfflineMap region={region} file={file}/>;
@@ -123,6 +123,11 @@ function MapScreen() {
 }
 export default function MapPage() {
     const online = useOnline();
+    // 지도는 브라우저에서만 그려지므로 서버에서는 화면을 미리 만들지 않는다 (HTML 응답이 0.3~0.5초 빨라진다)
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+    if (!mounted)
+        return <div className="fixed-screen bg-[#f4f4f1]"/>;
     if (!hasMapsKey)
         return <MarkerListView notice="Google Maps API 키가 설정되지 않아 장소 목록으로 보여드려요."/>;
     if (!online)
