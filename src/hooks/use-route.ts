@@ -2,7 +2,7 @@
 import {FARE_MODEL_VERSION} from "@/lib/transport-fares";
 import { getClientLanguage } from "@/lib/i18n/client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { DirectionsMode, DirectionsRoute } from "@/lib/server/directions";
 import { arcPath, decodePolyline, type LatLng } from "@/lib/geo";
 import { sortItems } from "@/lib/schedule";
@@ -113,15 +113,41 @@ export function dayStops(items: ScheduleItem[], markers: Marker[], date: string)
   return out;
 }
 
-export type RouteLeg = { from: Stop; to: Stop; path: LatLng[]; route: DirectionsRoute | null };
+export type RouteLeg = { from: Stop; to: Stop; path: LatLng[]; route: DirectionsRoute | null; pending?: boolean };
 
-/** 정류장 사이 실제 이동 경로 (실패한 구간은 곡선으로 대체) */
+const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
+const HANGUL = /[가-힣]/;
+/** 한 구간 경로 저장: 대중교통은 시간표가 바뀌므로 30분, 도보·차량은 하루 */
+function legStoreKey(from: LatLng, to: LatLng) {
+  return `rf:leg:v1:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}`;
+}
+function legStoreGet(key: string): DirectionsRoute | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return undefined;
+    const { at, v } = JSON.parse(raw) as { at: number; v: DirectionsRoute };
+    const ttl = v.mode === "TRANSIT" ? 30 * 60e3 : 864e5;
+    return Date.now() - at < ttl ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function legStoreSet(key: string, route: DirectionsRoute) {
+  // 한국어 번역이 덜 끝난 응답은 저장하지 않고 다음에 다시 받는다
+  const names = route.steps.flatMap((s) => (s.transit ? [s.transit.line, s.transit.departureStop ?? "", s.transit.arrivalStop ?? ""] : []));
+  if (getClientLanguage() === "ko" && names.some((n) => JAPANESE.test(n) && !HANGUL.test(n))) return;
+  storageSet(key, route);
+}
+
+/**
+ * 정류장 사이 실제 이동 경로.
+ * 처음엔 추정 곡선으로 바로 그리고, 구간마다 따로 받아 도착하는 대로 실제 경로로 바꾼다.
+ * 실패한 구간은 곡선으로 남는다.
+ */
 export function useDayLegs(stops: Stop[], enabled = true) {
   const [legs, setLegs] = useState<RouteLeg[] | null>(null);
   const [loading, setLoading] = useState(false);
   const signature = stops.map((s) => `${s.marker.id}@${r5(s.marker)}`).join("|");
-
-  const points = useMemo(() => stops.map((s) => ({ lat: s.marker.lat, lng: s.marker.lng })), [signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!enabled || stops.length < 2) {
@@ -129,21 +155,32 @@ export function useDayLegs(stops: Stop[], enabled = true) {
       return;
     }
     let alive = true;
-    setLoading(true);
-    const fallback = () => stops.slice(1).map((to, i) => ({ from: stops[i], to, path: arcPath(stops[i].marker, to.marker), route: null }));
-    fetchLegs(points)
-      .then((routes) => {
-        if (!alive) return;
-        setLegs(
-          stops.slice(1).map((to, i) => {
-            const route = routes[i] ?? null;
-            const path = route?.polyline ? decodePolyline(route.polyline) : arcPath(stops[i].marker, to.marker);
-            return { from: stops[i], to, path, route };
-          })
-        );
-      })
-      .catch(() => alive && setLegs(fallback()))
-      .finally(() => alive && setLoading(false));
+    const pairs = stops.slice(1).map((to, i) => ({ from: stops[i], to }));
+    const initial: RouteLeg[] = pairs.map(({ from, to }) => {
+      const cached = legStoreGet(legStoreKey(from.marker, to.marker));
+      return cached
+        ? { from, to, route: cached, path: cached.polyline ? decodePolyline(cached.polyline) : arcPath(from.marker, to.marker) }
+        : { from, to, route: null, path: arcPath(from.marker, to.marker), pending: true };
+    });
+    setLegs(initial);
+    let left = initial.filter((l) => l.pending).length;
+    setLoading(left > 0);
+    initial.forEach((leg, i) => {
+      if (!leg.pending) return;
+      const a = { lat: leg.from.marker.lat, lng: leg.from.marker.lng };
+      const b = { lat: leg.to.marker.lat, lng: leg.to.marker.lng };
+      fetchDirections(a, b, "AUTO")
+        .then((route) => {
+          if (route) legStoreSet(legStoreKey(a, b), route);
+          return route;
+        })
+        .catch(() => null)
+        .then((route) => {
+          if (!alive) return;
+          setLegs((prev) => prev && prev.map((l, j) => (j === i ? { ...l, route, path: route?.polyline ? decodePolyline(route.polyline) : l.path, pending: false } : l)));
+          if (--left === 0) setLoading(false);
+        });
+    });
     return () => {
       alive = false;
     };

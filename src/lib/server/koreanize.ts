@@ -36,11 +36,15 @@ async function translateBatch(texts: string[]): Promise<void> {
 }
 
 /** 문자열 목록 → 한국어 대응표 (번역 못 한 건 원문) */
-export async function koreanize(texts: string[]): Promise<Map<string, string>> {
+export async function koreanize(texts: string[], maxWaitMs = 2500): Promise<Map<string, string>> {
   const unique = Array.from(new Set(texts.filter(needsKoreanize)));
   const missing = unique.filter((t) => !cache.has(t));
   if (missing.length && isLlmConfigured()) {
-    for (let i = 0; i < missing.length; i += 60) await translateBatch(missing.slice(i, i + 60)).catch(() => undefined);
+    const work = (async () => {
+      for (let i = 0; i < missing.length; i += 60) await translateBatch(missing.slice(i, i + 60)).catch(() => undefined);
+    })();
+    // 번역이 늦어도 경로 응답은 오래 붙잡지 않는다. 늦게 끝난 번역은 캐시에 남아 다음 요청부터 쓰인다.
+    await Promise.race([work, new Promise((r) => setTimeout(r, maxWaitMs))]);
   }
   return new Map(unique.map((t) => [t, cache.get(t) ?? t]));
 }
