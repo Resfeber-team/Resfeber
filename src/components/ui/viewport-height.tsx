@@ -26,6 +26,7 @@ export function ViewportHeight() {
       const screenH = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
       root.style.setProperty("--app-h", `${Math.max(screenH, window.innerHeight)}px`);
     };
+    root.dataset.appHeight = "screen";
     update();
     const onVisible = () => document.visibilityState === "visible" && update();
     window.addEventListener("resize", update);
@@ -37,6 +38,7 @@ export function ViewportHeight() {
       window.removeEventListener("orientationchange", update);
       window.removeEventListener("pageshow", update);
       document.removeEventListener("visibilitychange", onVisible);
+      delete root.dataset.appHeight;
     };
   }, []);
   return null;
