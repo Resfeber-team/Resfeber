@@ -339,7 +339,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <FitToMarkers markers={visible} trigger={`${trip.id}:${dateFilter ?? "all"}`}/>
 
       <AnimatePresence>
-        {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-safe lg:pl-[var(--side-w)]">
+        {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-map-top lg:pl-[var(--side-w)]">
             <div className="pointer-events-auto mt-2 flex items-center gap-2 lg:mt-3">
               <Link href="/trips" aria-label={translateUI("여행 목록")} className="glass-panel press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl lg:hidden">
                 <ChevronLeft className="h-5 w-5"/>

@@ -199,7 +199,7 @@ export function DirectionsPanel({ target, onClose }: {
       </AdvancedMarker>
 
       {/* 상단 출발/도착 카드 */}
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }} className="fixed inset-x-0 lg:left-[var(--side-w)] top-0 z-30 mx-auto max-w-lg px-3 pt-safe">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }} className="fixed inset-x-0 lg:left-[var(--side-w)] top-0 z-30 mx-auto max-w-lg px-3 pt-map-top">
         <div className="mt-2 rounded-3xl bg-white p-3 shadow-float ring-1 ring-black/5">
           <div className="flex items-center gap-2">
             <div className="flex flex-col items-center gap-1 px-1">
