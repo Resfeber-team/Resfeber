@@ -1,4 +1,5 @@
 import { DragScroll } from "@/components/ui/drag-scroll";
+import { ViewportHeight } from "@/components/ui/viewport-height";
 import { LanguageProvider } from "@/components/i18n/language-provider";
 import { getServerLanguage, serverDictionary, translateServer } from "@/lib/i18n/server";
 import type { Metadata, Viewport } from "next";
@@ -37,9 +38,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const language = getServerLanguage();
   return (
     <html lang={language} className={jakarta.variable}>
+      <head>
+        {/* 지도 스크립트·타일 서버에 미리 연결해 지도가 뜨는 시간을 줄인다 */}
+        <link rel="preconnect" href="https://maps.googleapis.com" />
+        <link rel="preconnect" href="https://maps.gstatic.com" crossOrigin="anonymous" />
+      </head>
       <body className="min-h-dvh font-sans">
         <LanguageProvider initialLanguage={language} dictionary={serverDictionary(language)}>{children}</LanguageProvider>
         <DragScroll />
+        <ViewportHeight />
         <Toaster position="top-center" offset="calc(env(safe-area-inset-top) + 12px)" toastOptions={{ className: "!rounded-2xl !shadow-float !font-sans" }} />
       </body>
     </html>

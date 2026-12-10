@@ -146,6 +146,17 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const [showRoute, setShowRoute] = useState(true);
     const camera = useRef<{center: google.maps.LatLngLiteral; zoom: number; tilt: number; heading: number} | null>(null);
     const [mapStyle, setMapStyle] = useState("standard");
+    // 지도 화면에서는 문서가 스크롤되지 않게 고정한다. 다른 탭의 스크롤 위치가 남아 있으면
+    // iOS 웹앱이 상태 표시줄 아래를 흐리게 덮고 화면 높이도 어긋난다.
+    useEffect(() => {
+        const html = document.documentElement;
+        const prev = html.style.overflow;
+        window.scrollTo(0, 0);
+        html.style.overflow = "hidden";
+        return () => {
+            html.style.overflow = prev;
+        };
+    }, []);
     useEffect(() => { try {
         const saved=localStorage.getItem("rf:map-style");
         const resolved = normalizeMapStyle(saved);
@@ -316,7 +327,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed inset-0 overflow-hidden bg-[#f4f4f1]" data-map-root>
+    return (<div className="fixed-screen overflow-hidden bg-[#f4f4f1]" data-map-root>
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>

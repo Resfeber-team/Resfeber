@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
-import type { Icon as PhosphorIcon, IconProps } from "@phosphor-icons/react";
+import type { IconProps, IconWeight } from "@phosphor-icons/react";
 import {
+  /* phosphor:start */
   Airplane as PAirplane,
   AirplaneLanding as PAirplaneLanding,
   AirplaneTakeoff as PAirplaneTakeoff,
@@ -127,15 +128,28 @@ import {
   Backspace as PBackspace,
   Minus as PMinus,
   ClockCounterClockwise as PClockCounterClockwise,
-} from "@phosphor-icons/react/dist/ssr";
+  /* phosphor:end */
+} from "@/components/icon-data";
 
 export type { IconProps };
 export type AppIcon = React.ForwardRefExoticComponent<IconProps & React.RefAttributes<SVGSVGElement>>;
 
-/** 앱 공통 아이콘: 기본 24px, regular 두께 */
-function icon(Base: PhosphorIcon, defaults: IconProps = {}): AppIcon {
-  const C = forwardRef<SVGSVGElement, IconProps>((props, ref) => <Base ref={ref} size={24} weight="regular" {...defaults} {...props} />);
-  C.displayName = Base.displayName ?? "Icon";
+/**
+ * 앱 공통 아이콘: 기본 24px, regular 두께.
+ * 모양 데이터는 쓰는 두께만 담은 icon-data.ts (scripts/gen-icons.cjs 로 생성)를 쓴다.
+ */
+function icon(weights: Map<IconWeight, React.ReactElement>, defaults: IconProps = {}): AppIcon {
+  const C = forwardRef<SVGSVGElement, IconProps>((props, ref) => {
+    const { alt, color = "currentColor", size = 24, weight = "regular", mirrored = false, children, ...rest } = { ...defaults, ...props };
+    return (
+      <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} fill={color} viewBox="0 0 256 256" transform={mirrored ? "scale(-1, 1)" : undefined} {...rest}>
+        {!!alt && <title>{alt}</title>}
+        {children}
+        {weights.get(weight) ?? weights.get("regular")}
+      </svg>
+    );
+  });
+  C.displayName = "Icon";
   return C;
 }
 
@@ -275,9 +289,9 @@ export const History = /*#__PURE__*/ icon(PClockCounterClockwise);
 
 /** 탭바처럼 활성 상태에 채움 아이콘이 필요한 곳에서 사용 */
 export const NavIcons = {
-  map: PMapTrifold,
-  schedule: PCalendarDots,
-  album: PImages,
-  expenses: PWallet,
-  more: PDotsThreeOutline,
+  map: icon(PMapTrifold),
+  schedule: icon(PCalendarDots),
+  album: icon(PImages),
+  expenses: icon(PWallet),
+  more: icon(PDotsThreeOutline),
 } as const;

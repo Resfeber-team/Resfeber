@@ -1,10 +1,11 @@
 "use client";
 import { useTranslation } from "@/components/i18n/language-provider";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { useLiveQuery, unwrap } from "@/hooks/use-live-query";
+import { seedLiveQuery, useLiveQuery, unwrap } from "@/hooks/use-live-query";
+import { tripQueries } from "@/hooks/use-trip-data";
 import { CURRENCIES } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
-import type { Marker, Profile, Trip, TripMember } from "@/types/db";
+import type { Marker, Profile, ScheduleItem, Trip, TripMember } from "@/types/db";
 type TripContextValue = {
     displayCurrency: string;
     setDisplayCurrency: (currency: string) => void;
@@ -25,14 +26,26 @@ type TripContextValue = {
     setFocusMarkerId: (id: string | null) => void;
 };
 const TripContext = createContext<TripContextValue | null>(null);
-export function TripProvider({ initialTrip, me, initialMembers, children, }: {
+export function TripProvider({ initialTrip, me, initialMembers, initialMarkers = null, initialSchedule = null, children, }: {
     initialTrip: Trip;
     me: Profile;
     initialMembers: TripMember[];
+    /** 서버가 함께 조회한 장소·일정 (있으면 첫 화면에서 다시 조회하지 않는다) */
+    initialMarkers?: Marker[] | null;
+    initialSchedule?: ScheduleItem[] | null;
     children: React.ReactNode;
 }) {
     const translateUI = useTranslation();
     const tripId = initialTrip.id;
+    useState(() => {
+        seedLiveQuery(`trip:${tripId}`, initialTrip);
+        seedLiveQuery(`members:${tripId}`, initialMembers);
+        if (initialMarkers)
+            seedLiveQuery(`markers:${tripId}`, initialMarkers);
+        if (initialSchedule)
+            seedLiveQuery(tripQueries.schedule(tripId).key, initialSchedule);
+        return null;
+    });
     const supabase = createClient();
     const { data: trip, refresh: refreshTrip } = useLiveQuery<Trip>(`trip:${tripId}`, async () => {
         const { data, error } = await supabase.from("trips").select("*").eq("id", tripId).single();

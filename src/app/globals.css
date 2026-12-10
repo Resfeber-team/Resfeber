@@ -17,6 +17,13 @@
     --safe-t: env(safe-area-inset-top, 0px);
     /* 하단 탭바가 차지하는 높이 (콘텐츠 하단 여백 계산용) */
     --nav-space: calc(var(--nav-h) + max(var(--nav-gap), var(--safe-b)) + 8px);
+    /* 화면 전체 높이. 홈 화면 웹앱에서는 ViewportHeight 가 기기 화면 높이로 덮어쓴다 */
+    --app-h: 100vh;
+  }
+  @supports (height: 100lvh) {
+    :root {
+      --app-h: 100lvh;
+    }
   }
   /* 넓은 화면: 하단 탭바 대신 좌측 사이드바 */
   @media (min-width: 1024px) {
@@ -113,6 +120,14 @@
   }
   .pb-nav {
     padding-bottom: calc(var(--nav-space) + 16px);
+  }
+  /* 화면 전체를 덮는 고정 레이어: bottom:0 대신 위에서부터 화면 높이만큼 (iOS 웹앱 높이 버그 회피) */
+  .fixed-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--app-h);
   }
   .bottom-nav-offset {
     bottom: calc(var(--nav-space) + 4px);
