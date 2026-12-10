@@ -241,6 +241,19 @@ export async function unwrap<T>(promise: PromiseLike<{ data: T | null; error: un
   return (data ?? []) as T;
 }
 
+/**
+ * 서버가 방금 조회해 넘겨준 값을 저장소에 넣는다.
+ * 첫 화면에서 같은 데이터를 브라우저가 다시 조회하지 않고, 지도·일정이 데이터 로딩을 기다리지 않게 한다.
+ */
+export function seedLiveQuery<T>(key: string, data: T) {
+  if (typeof window === "undefined") return;
+  const e = getEntry(key, () => Promise.resolve(data), data);
+  if (e.fetchedAt && Date.now() - e.fetchedAt < FRESH_MS) return;
+  e.fetchedAt = Date.now();
+  setEntry(e, { data, hasData: true, loading: false, error: null, fetchedAt: e.fetchedAt });
+  persistCache(key, data);
+}
+
 /** 저장 후 공유 화면을 갱신한다. */
 export function invalidate(key: string) {
   const e = store.get(key);
