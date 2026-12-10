@@ -119,15 +119,9 @@
   .pt-safe {
     padding-top: env(safe-area-inset-top);
   }
-  /* 지도 위 상단 컨트롤 여백. 홈 화면 웹앱(iOS 26 이후)은 상태 표시줄 아래 약 50pt를 시스템이 흐리게 덮어
-     검색창·날씨 글자가 가려지므로, 웹앱에서만 그 띠 아래로 내린다 */
+  /* 지도 위 상단 컨트롤 여백 */
   .pt-map-top {
     padding-top: env(safe-area-inset-top);
-  }
-  @media (display-mode: standalone) and (max-width: 1023px) {
-    .pt-map-top {
-      padding-top: calc(env(safe-area-inset-top) + 30px);
-    }
   }
   .pb-nav {
     padding-bottom: calc(var(--nav-space) + 16px);
