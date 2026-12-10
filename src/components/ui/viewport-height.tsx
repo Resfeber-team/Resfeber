@@ -7,19 +7,13 @@ import { useEffect } from "react";
  * 불투명 상태 표시줄(현재 설정)로 설치하면 웹 화면 높이가 그대로 맞으므로 손대지 않는다.
  * (--app-h 기본값은 globals.css 의 100lvh)
  */
-function safeTop() {
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
-  document.body.appendChild(probe);
-  const h = probe.getBoundingClientRect().height;
-  probe.remove();
-  return h;
-}
 export function ViewportHeight() {
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    // 콘텐츠가 상태 표시줄 밑까지 그려지는(반투명) 설치본에서만 보정한다
-    if (!standalone || safeTop() < 20) return;
+    // 상태 표시줄이 반투명이면(콘텐츠가 상태 표시줄 밑까지) 보정한다.
+    // 안전 영역 값은 앱 시작 직후 0으로 잡히는 경우가 있어 판단에 쓰지 않는다 (그게 바로 이 버그의 증상)
+    const translucent = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute("content") === "black-translucent";
+    if (!standalone || !translucent) return;
     const root = document.documentElement;
     const update = () => {
       const landscape = window.matchMedia("(orientation: landscape)").matches;

@@ -320,8 +320,8 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         });
         setAdding(true);
     };
-    return (<div className="fixed-screen overflow-hidden bg-[#f4f4f1]" data-map-root>
-      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
+    return (<div className="map-screen bg-[#f4f4f1]" data-map-root>
+      <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="map-canvas" onClick={() => {
             setSelectedId(null);
         }}>
         {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={stopOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={stops.length ? zoomedOut : compact} expanded={followExpanded} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}

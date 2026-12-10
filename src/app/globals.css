@@ -137,6 +137,33 @@
     position: fixed;
     inset: 0;
   }
+  /* 지도 화면 (모바일).
+     화면 끝에 고정(fixed)된 상자가 있으면 Safari가 상단·하단 툴바 자리를 단색으로 칠한다.
+     그래서 지도 상자는 고정하지 않고 보이는 높이(dvh)로 두고, 지도 그림만 툴바 뒤(lvh)까지 늘린다.
+     버튼·카드는 보이는 높이 기준이라 툴바에 가리지 않는다. */
+  .map-screen {
+    position: relative;
+    height: 100dvh;
+  }
+  .map-canvas {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 100lvh;
+  }
+  @media (min-width: 1024px) {
+    .map-screen {
+      position: fixed;
+      inset: 0;
+      height: auto;
+      overflow: hidden;
+    }
+    .map-canvas {
+      inset: 0;
+      height: auto;
+    }
+  }
   /* 하단 탭바 위치 */
   .nav-dock {
     bottom: max(var(--nav-gap), env(safe-area-inset-bottom));
@@ -144,6 +171,10 @@
   /* 홈 화면 웹앱(iOS)이 화면 높이를 작게 잡는 경우에만: 위에서부터 기기 화면 높이로 배치 (ViewportHeight 가 켠다) */
   :root[data-app-height="screen"] .fixed-screen {
     bottom: auto;
+    height: var(--app-h);
+  }
+  :root[data-app-height="screen"] .map-screen,
+  :root[data-app-height="screen"] .map-canvas {
     height: var(--app-h);
   }
   :root[data-app-height="screen"] .nav-dock {
