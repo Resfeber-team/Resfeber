@@ -34,6 +34,9 @@ function vehicle(mode: string): string {
   return "COMMUTER_TRAIN";
 }
 
+/** 전각 숫자·기호(都０５－１)를 반각(都05-1)으로. 번역 단계에서 숫자가 깨지는 것을 막는다 */
+const norm = (v?: string) => v?.normalize("NFKC").trim();
+
 function color(value?: string): string | null {
   const hex = value?.replace(/^#/, "");
   return hex && /^[0-9a-f]{6}$/i.test(hex) ? `#${hex}` : null;
@@ -49,9 +52,10 @@ export function mapTransitousRoute(itinerary: Itinerary, destination: LatLng, re
     if (points.length) path.push(...points);
     else if (leg.from?.lat != null && leg.from.lon != null && leg.to?.lat != null && leg.to.lon != null)
       path.push({ lat: leg.from.lat, lng: leg.from.lon }, { lat: leg.to.lat, lng: leg.to.lon });
-    const short = leg.routeShortName?.trim();
+    // "都08(T08)"처럼 괄호 안에 같은 노선의 다른 표기가 붙으면 떼어 낸다
+    const short = norm(leg.routeShortName)?.replace(/\s*\([A-Za-z0-9-]+\)$/, "");
     // "東京メトロ半蔵門線 Tokyo Metro Hanzōmon Line"처럼 현지어와 영어가 같이 오면 현지어 부분만 쓴다
-    const rawLong = leg.routeLongName?.trim();
+    const rawLong = norm(leg.routeLongName);
     const long = rawLong && /[぀-ヿ㐀-鿿]/.test(rawLong) ? rawLong.replace(/\s+[A-Za-z][\x20-\x7E\u00C0-\u024F]*$/, "").trim() || rawLong : rawLong;
     // "JJ", "Z" 같은 노선 기호만으로는 알아보기 어려워 긴 이름(조반선, 한조몬선)을 우선한다
     const line = long && (!short || /^\d+$/.test(short) || /^[A-Za-z]{1,3}$/.test(short)) ? long : short && !/^\d+$/.test(short) ? short : leg.agencyName || "대중교통";
@@ -64,12 +68,12 @@ export function mapTransitousRoute(itinerary: Itinerary, destination: LatLng, re
       polyline: points.length ? encodePolyline(points) : null,
       instruction: null,
       transit: transit ? {
-        line, lineName: leg.routeLongName || leg.agencyName || null,
+        line, lineName: rawLong || leg.agencyName || null,
         color: color(leg.routeColor), textColor: color(leg.routeTextColor), vehicle: type,
-        vehicleName: leg.agencyName ?? null, vehicleIcon: null, headsign: leg.headsign ?? null,
-        departureStop: leg.from?.name ?? null,
+        vehicleName: leg.agencyName ?? null, vehicleIcon: null, headsign: norm(leg.headsign) ?? null,
+        departureStop: norm(leg.from?.name) ?? null,
         departureLocation: leg.from?.lat != null && leg.from.lon != null ? { lat: leg.from.lat, lng: leg.from.lon } : null,
-        arrivalStop: leg.to?.name ?? null, departureTime: leg.startTime ?? null, arrivalTime: leg.endTime ?? null,
+        arrivalStop: norm(leg.to?.name) ?? null, departureTime: leg.startTime ?? null, arrivalTime: leg.endTime ?? null,
         stopCount: leg.intermediateStops ? leg.intermediateStops.length + 1 : null,
       } : null,
       fare: estimateStepFare(transit ? "TRANSIT" : "WALK", Math.max(0, distanceM), currency, type, { ...destination, line: leg.routeLongName || leg.agencyName }),
@@ -98,9 +102,12 @@ export async function requestTransitous(from: LatLng, to: LatLng, departure?: st
   if (!response.ok) throw new Error(`Transitous ${response.status}`);
   const data = await response.json() as { itineraries?: Itinerary[] };
   if (!Array.isArray(data.itineraries)) throw new Error("Invalid Transitous response");
-  // 가장 빨리 출발하는 경로가 아니라 가장 빨리 도착하는 경로를 고른다 (심야에는 첫 경로가 훨씬 늦게 도착하기도 한다)
+  // 가장 빨리 도착하는 경로를 고르되(심야엔 첫 경로가 훨씬 늦게 도착하기도 한다) 갈아탈 때마다 6분씩 불리하게 본다.
+  // 몇 분 빠르다고 세 번 갈아타는 경로보다 한 번에 가는 버스가 여행자에게 낫다.
   const arrival = (it: Itinerary) => (it.endTime && Number.isFinite(Date.parse(it.endTime)) ? Date.parse(it.endTime) : Infinity);
-  const itinerary = data.itineraries.reduce<Itinerary | undefined>((best, it) => (!best || arrival(it) < arrival(best) ? it : best), undefined);
+  const transfers = (it: Itinerary) => Math.max(0, (it.legs ?? []).filter((leg) => leg.mode && leg.mode !== "WALK").length - 1);
+  const score = (it: Itinerary) => arrival(it) + transfers(it) * 6 * 60_000;
+  const itinerary = data.itineraries.reduce<Itinerary | undefined>((best, it) => (!best || score(it) < score(best) ? it : best), undefined);
   if (itinerary?.startTime && Date.parse(itinerary.startTime) < Date.parse(requestedTime)) throw new Error("Transitous itinerary starts before requested time");
   return itinerary ? mapTransitousRoute(itinerary, to, requestedTime) : null;
 }

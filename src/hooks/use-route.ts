@@ -5,6 +5,7 @@ import { getClientLanguage } from "@/lib/i18n/client";
 import { useEffect, useState } from "react";
 import type { DirectionsMode, DirectionsRoute } from "@/lib/server/directions";
 import { arcPath, decodePolyline, type LatLng } from "@/lib/geo";
+import { legDeparture } from "@/lib/leg-time";
 import { sortItems } from "@/lib/schedule";
 import type { Marker, ScheduleItem } from "@/types/db";
 
@@ -47,23 +48,26 @@ async function post<T>(body: unknown): Promise<T> {
   return data as T;
 }
 
-export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string): Promise<DirectionsRoute | null> {
+export function fetchDirections(from: LatLng, to: LatLng, mode: DirectionsMode | "AUTO", departureTime?: string, opts: { fresh?: boolean; quick?: boolean } = {}): Promise<DirectionsRoute | null> {
+  const { fresh = false, quick = false } = opts;
   // 대중교통은 출발 시각(지정 없으면 현재 15분 단위)에 따라 결과가 달라진다
   const slot = mode === "TRANSIT" || mode === "AUTO" ? Math.floor(new Date(departureTime ?? Date.now()).getTime() / (15 * 60e3)) : 0;
   const key = `rf:dir:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}:${mode}:${slot}${departureTime && (mode === "TRANSIT" || mode === "AUTO") ? `:${departureTime}` : ""}`;
   const timeless = mode === "WALK" || mode === "DRIVE";
-  const stored = timeless ? storageGet<DirectionsRoute | null>(key) : undefined;
+  const stored = timeless && !fresh ? storageGet<DirectionsRoute | null>(key) : undefined;
   if (stored) return Promise.resolve(stored);
-  const hit = memoGet(key);
+  const hit = fresh ? undefined : memoGet(key);
   if (hit) return (hit as Promise<DirectionsRoute | null>).then((route) => {
     const requested = departureTime ? Date.parse(departureTime) : Date.now();
     if (route?.source === "transitous" && route.departureTime && Date.parse(route.departureTime) < requested) { memo.delete(key); return fetchDirections(from, to, mode, departureTime); }
     if (route?.source === "transitous" && route.arrivalTime && Number.isFinite(Date.parse(route.arrivalTime))) return { ...route, durationSec: Math.max(0, Math.round((Date.parse(route.arrivalTime) - requested) / 1000)) };
     return route;
   });
-  const p = post<{ route: DirectionsRoute | null }>({ from, to, mode, departureTime })
+  const p = post<{ route: DirectionsRoute | null }>({ from, to, mode, departureTime, quick })
     .then((d) => {
       if (timeless && d.route) storageSet(key, d.route);
+      // 번역을 기다리지 않은 응답은 다른 화면(길찾기)에 재사용하지 않는다
+      if (quick && d.route && untranslated(d.route)) memo.delete(key);
       return d.route;
     })
     .catch((e) => {
@@ -113,29 +117,34 @@ export function dayStops(items: ScheduleItem[], markers: Marker[], date: string)
   return out;
 }
 
-export type RouteLeg = { from: Stop; to: Stop; path: LatLng[]; route: DirectionsRoute | null; pending?: boolean };
+export type RouteLeg = { from: Stop; to: Stop; path: LatLng[]; route: DirectionsRoute | null; pending?: boolean; /** 경로 계산에 쓴 출발 시각 */ departure?: string };
 
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 const HANGUL = /[가-힣]/;
-/** 한 구간 경로 저장: 대중교통은 시간표가 바뀌므로 30분, 도보·차량은 하루 */
-function legStoreKey(from: LatLng, to: LatLng) {
-  return `rf:leg:v1:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}`;
+/** 한 구간 경로 저장: 일정 시각 기준이라 대중교통도 반나절, 도보·차량은 하루 */
+function legStoreKey(from: LatLng, to: LatLng, departure?: string) {
+  return `rf:leg:v2:${FARE_MODEL_VERSION}:${getClientLanguage()}:${r5(from)}>${r5(to)}@${departure ?? ""}`;
 }
 function legStoreGet(key: string): DirectionsRoute | undefined {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return undefined;
     const { at, v } = JSON.parse(raw) as { at: number; v: DirectionsRoute };
-    const ttl = v.mode === "TRANSIT" ? 30 * 60e3 : 864e5;
+    const ttl = v.mode === "TRANSIT" ? 12 * 36e5 : 864e5;
     return Date.now() - at < ttl ? v : undefined;
   } catch {
     return undefined;
   }
 }
-function legStoreSet(key: string, route: DirectionsRoute) {
-  // 한국어 번역이 덜 끝난 응답은 저장하지 않고 다음에 다시 받는다
+/** 한국어 화면인데 역·노선 이름이 아직 일본어로 남아 있는지 */
+function untranslated(route: DirectionsRoute) {
+  if (getClientLanguage() !== "ko") return false;
   const names = route.steps.flatMap((s) => (s.transit ? [s.transit.line, s.transit.departureStop ?? "", s.transit.arrivalStop ?? ""] : []));
-  if (getClientLanguage() === "ko" && names.some((n) => JAPANESE.test(n) && !HANGUL.test(n))) return;
+  return names.some((n) => JAPANESE.test(n) && !HANGUL.test(n));
+}
+function legStoreSet(key: string, route: DirectionsRoute) {
+  // 번역이 덜 끝난 응답은 저장하지 않고 다음에 다시 받는다
+  if (untranslated(route)) return;
   storageSet(key, route);
 }
 
@@ -155,12 +164,16 @@ export function useDayLegs(stops: Stop[], enabled = true) {
       return;
     }
     let alive = true;
-    const pairs = stops.slice(1).map((to, i) => ({ from: stops[i], to }));
-    const initial: RouteLeg[] = pairs.map(({ from, to }) => {
-      const cached = legStoreGet(legStoreKey(from.marker, to.marker));
+    // 지금 시각이 아니라 일정 시각 기준으로 계산한다 (밤에 보면 첫차 대기 시간이 붙는 문제)
+    const pairs = stops.slice(1).map((to, i) => {
+      const from = stops[i];
+      return { from, to, departure: legDeparture(from.marker, from.item.date, from.item.time, to.item.date === from.item.date ? to.item.time : null) };
+    });
+    const initial: RouteLeg[] = pairs.map(({ from, to, departure }) => {
+      const cached = legStoreGet(legStoreKey(from.marker, to.marker, departure));
       return cached
-        ? { from, to, route: cached, path: cached.polyline ? decodePolyline(cached.polyline) : arcPath(from.marker, to.marker) }
-        : { from, to, route: null, path: arcPath(from.marker, to.marker), pending: true };
+        ? { from, to, departure, route: cached, path: cached.polyline ? decodePolyline(cached.polyline) : arcPath(from.marker, to.marker) }
+        : { from, to, departure, route: null, path: arcPath(from.marker, to.marker), pending: true };
     });
     setLegs(initial);
     let left = initial.filter((l) => l.pending).length;
@@ -169,16 +182,28 @@ export function useDayLegs(stops: Stop[], enabled = true) {
       if (!leg.pending) return;
       const a = { lat: leg.from.marker.lat, lng: leg.from.marker.lng };
       const b = { lat: leg.to.marker.lat, lng: leg.to.marker.lng };
-      fetchDirections(a, b, "AUTO")
-        .then((route) => {
-          if (route) legStoreSet(legStoreKey(a, b), route);
-          return route;
-        })
+      const key = legStoreKey(a, b, leg.departure);
+      const apply = (route: DirectionsRoute | null) =>
+        setLegs((prev) => prev && prev.map((l, j) => (j === i ? { ...l, route, path: route?.polyline ? decodePolyline(route.polyline) : l.path, pending: false } : l)));
+      fetchDirections(a, b, "AUTO", leg.departure, { quick: true })
         .catch(() => null)
         .then((route) => {
           if (!alive) return;
-          setLegs((prev) => prev && prev.map((l, j) => (j === i ? { ...l, route, path: route?.polyline ? decodePolyline(route.polyline) : l.path, pending: false } : l)));
+          if (route) legStoreSet(key, route);
+          apply(route);
           if (--left === 0) setLoading(false);
+          // 서버가 번역을 기다리지 않고 먼저 돌려준 경우, 번역이 끝날 즈음 한 번 더 받아 이름만 바꾼다
+          if (route && untranslated(route))
+            setTimeout(() => {
+              if (!alive) return;
+              fetchDirections(a, b, "AUTO", leg.departure, { fresh: true })
+                .then((next) => {
+                  if (!alive || !next) return;
+                  legStoreSet(key, next);
+                  apply(next);
+                })
+                .catch(() => undefined);
+            }, 3500);
         });
     });
     return () => {

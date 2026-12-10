@@ -35,6 +35,18 @@ async function translateBatch(texts: string[]): Promise<void> {
   while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value as string);
 }
 
+/** 응답을 보낸 뒤에도 번역이 끝날 때까지 함수가 살아 있게 한다 (Vercel 요청 컨텍스트가 있을 때만) */
+function keepAlive(work: Promise<unknown>) {
+  const ctx = (globalThis as { [k: symbol]: { get?: () => { waitUntil?: (p: Promise<unknown>) => void } | undefined } | undefined })[
+    Symbol.for("@vercel/request-context")
+  ];
+  try {
+    ctx?.get?.()?.waitUntil?.(work);
+  } catch {
+    // 컨텍스트가 없으면(로컬) 그냥 둔다
+  }
+}
+
 /** 문자열 목록 → 한국어 대응표 (번역 못 한 건 원문) */
 export async function koreanize(texts: string[], maxWaitMs = 2500): Promise<Map<string, string>> {
   const unique = Array.from(new Set(texts.filter(needsKoreanize)));
@@ -44,6 +56,7 @@ export async function koreanize(texts: string[], maxWaitMs = 2500): Promise<Map<
       for (let i = 0; i < missing.length; i += 60) await translateBatch(missing.slice(i, i + 60)).catch(() => undefined);
     })();
     // 번역이 늦어도 경로 응답은 오래 붙잡지 않는다. 늦게 끝난 번역은 캐시에 남아 다음 요청부터 쓰인다.
+    keepAlive(work);
     await Promise.race([work, new Promise((r) => setTimeout(r, maxWaitMs))]);
   }
   return new Map(unique.map((t) => [t, cache.get(t) ?? t]));
@@ -52,7 +65,7 @@ export async function koreanize(texts: string[], maxWaitMs = 2500): Promise<Map<
 const SKIP_KEY = /(^id$|Id$|^code$|Uri$|url$|Url$|polyline$|color$|Color$|time$|Time$|At$)/;
 
 /** 응답 객체 안의 일본어 문자열을 한국어로 바꾼 사본을 돌려준다 (id·코드·URL 등은 건드리지 않는다). */
-export async function koreanizeDeep<T>(value: T): Promise<T> {
+export async function koreanizeDeep<T>(value: T, maxWaitMs?: number): Promise<T> {
   const found: string[] = [];
   const collect = (v: unknown, key: string) => {
     if (typeof v === "string") { if (!SKIP_KEY.test(key) && needsKoreanize(v)) found.push(v); return; }
@@ -61,7 +74,7 @@ export async function koreanizeDeep<T>(value: T): Promise<T> {
   };
   collect(value, "");
   if (!found.length) return value;
-  const map = await koreanize(found);
+  const map = await koreanize(found, maxWaitMs);
   const replace = (v: unknown, key: string): unknown => {
     if (typeof v === "string") return SKIP_KEY.test(key) ? v : map.get(v) ?? v;
     if (Array.isArray(v)) return v.map((x) => replace(x, key));
