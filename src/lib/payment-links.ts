@@ -79,6 +79,31 @@ export function normalizeAccount(value: string) {
   return /^[0-9]{6,20}$/.test(digits) ? digits : null;
 }
 
+/** 휴대폰 번호 숫자만 (010·011·016~019, 10~11자리) */
+export function normalizePhone(value: string) {
+  const digits = value.replace(/[^0-9]/g, "");
+  return /^01[016789][0-9]{7,8}$/.test(digits) ? digits : null;
+}
+
+/** 01012345678 → 010-1234-5678 */
+export function formatPhone(digits: string) {
+  return digits.length === 11 ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}` : `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
+/** 토스뱅크 외화통장에서 주고받을 수 있는 통화 (엔화·달러 등 주요 통화만) */
+export const TOSS_FX_CURRENCIES = ["JPY", "USD", "EUR", "GBP", "CNY", "HKD", "AUD", "CAD", "CHF", "SGD", "NZD", "THB", "VND"] as const;
+
+/** 외화 보내기 통화 이름 */
+export function fxCurrencyName(currency: string) {
+  const names: Record<string, string> = { JPY: "엔화", USD: "달러", EUR: "유로", GBP: "파운드", CNY: "위안화", HKD: "홍콩달러", AUD: "호주달러", CAD: "캐나다달러", CHF: "스위스프랑", SGD: "싱가포르달러", NZD: "뉴질랜드달러", THB: "바트", VND: "동" };
+  return names[currency] ?? currency;
+}
+
+/** 외화 금액을 송금 앱에 붙여 넣을 문자열로 (엔·동은 정수, 나머지는 소수 둘째 자리) */
+export function fxAmountText(amount: number, currency: string) {
+  return currency === "JPY" || currency === "VND" ? String(Math.round(amount)) : (Math.round(amount * 100) / 100).toFixed(2);
+}
+
 /** 계좌번호 가리기: 앞 3자리·뒤 3자리만 */
 export function maskAccount(account: string) {
   return account.length <= 6 ? account : `${account.slice(0, 3)}${"•".repeat(Math.min(6, account.length - 6))}${account.slice(-3)}`;

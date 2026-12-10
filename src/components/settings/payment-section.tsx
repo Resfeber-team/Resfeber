@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { invalidate } from "@/hooks/use-live-query";
-import { TOSS_BANKS, maskAccount, normalizeAccount, openPaymentApp, parsePaymentLink, paymentStoreUrl } from "@/lib/payment-links";
+import { TOSS_BANKS, formatPhone, maskAccount, normalizeAccount, normalizePhone, openPaymentApp, parsePaymentLink, paymentStoreUrl } from "@/lib/payment-links";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type Provider = "toss" | "kakao";
+type Provider = "toss" | "kakao" | "fx";
 
 const KAKAO_STEPS = [
   "카카오톡이 열리면 아래 '더보기(…)' 탭으로 가요.",
@@ -24,10 +24,10 @@ const KAKAO_STEPS = [
 function Logo({ provider }: { provider: Provider }) {
   return (
     <span
-      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold", provider === "toss" ? "bg-[#0064ff] text-white" : "bg-[#ffeb00] text-[#191919]")}
+      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold", provider === "kakao" ? "bg-[#ffeb00] text-[#191919]" : "bg-[#0064ff] text-white")}
       aria-hidden
     >
-      {provider === "toss" ? "toss" : "pay"}
+      {provider === "toss" ? "toss" : provider === "fx" ? "¥$" : "pay"}
     </span>
   );
 }
@@ -38,10 +38,12 @@ export function PaymentSection() {
   const profile = members.find((m) => m.user_id === me.id)?.profile ?? me;
   const [toss, setToss] = useState({ bank: profile.toss_bank ?? null, account: profile.toss_account ?? null });
   const [kakao, setKakao] = useState(profile.kakaopay_code ?? null);
+  const [fxPhone, setFxPhone] = useState(profile.tossbank_fx_phone ?? null);
   const legacyTossId = profile.toss_id && !toss.account ? profile.toss_id : null;
   // 다른 기기·화면에서 바뀐 등록 상태 반영
   useEffect(() => setToss({ bank: profile.toss_bank ?? null, account: profile.toss_account ?? null }), [profile.toss_bank, profile.toss_account]);
   useEffect(() => setKakao(profile.kakaopay_code ?? null), [profile.kakaopay_code]);
+  useEffect(() => setFxPhone(profile.tossbank_fx_phone ?? null), [profile.tossbank_fx_phone]);
 
   const [active, setActive] = useState<Provider | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,6 +93,29 @@ export function PaymentSection() {
               onSave={async (bank, account) => {
                 const ok = await update({ toss_bank: bank, toss_account: account, toss_id: null }, "토스 송금 계좌를 등록했어요.");
                 if (ok) setToss({ bank, account });
+              }}
+            />
+          )}
+        </div>
+
+        {/* 토스뱅크 외화통장: 휴대폰 번호로 엔화 등 외화 받기 */}
+        <div className="py-3">
+          <Row
+            provider="fx"
+            label={t("토스뱅크 외화통장")}
+            status={fxPhone ? formatPhone(fxPhone) : null}
+            open={active === "fx"}
+            busy={busy}
+            onToggle={() => setActive(active === "fx" ? null : "fx")}
+            onRemove={fxPhone ? () => update({ tossbank_fx_phone: null }, "연결을 해제했어요.").then((ok) => ok && setFxPhone(null)) : undefined}
+          />
+          {active === "fx" && (
+            <FxForm
+              busy={busy}
+              initial={fxPhone}
+              onSave={async (phone) => {
+                const ok = await update({ tossbank_fx_phone: phone }, "외화 받을 번호를 등록했어요.");
+                if (ok) setFxPhone(phone);
               }}
             />
           )}
@@ -195,6 +220,36 @@ function TossForm({ busy, initial, onSave }: { busy: boolean; initial: { bank: s
       <Button className="mt-3 w-full" disabled={busy || !bank || !digits} onClick={() => digits && onSave(bank, digits)}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         {t("토스 송금 계좌 저장")}
+      </Button>
+    </div>
+  );
+}
+
+function FxForm({ busy, initial, onSave }: { busy: boolean; initial: string | null; onSave: (phone: string) => void }) {
+  const t = useTranslation();
+  const [phone, setPhone] = useState(initial ? formatPhone(initial) : "");
+  const digits = normalizePhone(phone);
+  return (
+    <div className="mt-2 rounded-2xl bg-fill p-3">
+      <p className="text-[12.5px] leading-relaxed text-ink-muted">{t("토스뱅크 외화통장이 있으면 친구가 정산할 때 엔화 같은 외화로 바로 보낼 수 있어요. 토스뱅크 외화통장끼리는 휴대폰 번호로 수수료 없이 보내져요.")}</p>
+      <label className="mb-1.5 mt-3 block text-xs font-semibold text-ink" htmlFor="fx-phone">
+        {t("토스에 등록된 휴대폰 번호")}
+      </label>
+      <Input
+        id="fx-phone"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="010-0000-0000"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value.replace(/[^0-9-]/g, "").slice(0, 13))}
+        className="h-11 bg-white text-base tabular"
+      />
+      {phone && !digits && <p className="mt-1 text-xs text-danger">{t("휴대폰 번호를 확인해 주세요.")}</p>}
+      <p className="mt-2 text-[11.5px] leading-relaxed text-ink-subtle">{t("같은 여행 멤버에게만 보여요.")}</p>
+      <Button className="mt-3 w-full" disabled={busy || !digits} onClick={() => digits && onSave(digits)}>
+        {busy ? <Loader2 className="animate-spin" /> : null}
+        {t("외화 받을 번호 저장")}
       </Button>
     </div>
   );
