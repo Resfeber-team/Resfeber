@@ -33,6 +33,17 @@ import type { Marker } from "@/types/db";
 import { MAP_STYLES, mapTypeForStyle, normalizeMapStyle } from "@/lib/map-styles";
 import { OfflineMapPanel } from "@/components/map/offline-map-panel";
 const DEFAULT_CENTER = { lat: 35.681236, lng: 139.767125 };
+let scrollLocks = 0;
+/** 문서 스크롤 잠금. 마지막 잠금이 풀리면 반드시 원래대로 돌려놓는다 */
+function lockDocumentScroll() {
+    scrollLocks += 1;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+        scrollLocks = Math.max(0, scrollLocks - 1);
+        if (scrollLocks === 0)
+            document.documentElement.style.removeProperty("overflow");
+    };
+}
 function FitToMarkers({ markers, trigger }: {
     markers: Marker[];
     trigger: string;
@@ -148,14 +159,10 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const [mapStyle, setMapStyle] = useState("standard");
     // 지도 화면에서는 문서가 스크롤되지 않게 고정한다. 다른 탭의 스크롤 위치가 남아 있으면
     // iOS 웹앱이 상태 표시줄 아래를 흐리게 덮고 화면 높이도 어긋난다.
+    // 화면 전환 중 지도가 잠깐 두 개 겹쳐 마운트될 수 있어, 이전 값을 되돌리지 않고 개수로 잠금을 관리한다.
     useEffect(() => {
-        const html = document.documentElement;
-        const prev = html.style.overflow;
         window.scrollTo(0, 0);
-        html.style.overflow = "hidden";
-        return () => {
-            html.style.overflow = prev;
-        };
+        return lockDocumentScroll();
     }, []);
     useEffect(() => { try {
         const saved=localStorage.getItem("rf:map-style");

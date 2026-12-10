@@ -30,7 +30,7 @@ export function BottomNav({ tripId }: {
         return null;
     return (<>
     <SideNav tripId={tripId}/>
-    <nav aria-label={translateUI("여행방 메뉴")} className="fixed-screen pointer-events-none z-30 flex flex-col items-center justify-end px-4 lg:hidden" style={{ paddingBottom: "max(var(--nav-gap), env(safe-area-inset-bottom))" }}>
+    <nav aria-label={translateUI("여행방 메뉴")} className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4 lg:hidden" style={{ top: "calc(var(--app-h) - var(--nav-h) - max(var(--nav-gap), env(safe-area-inset-bottom)))" }}>
       <ul className="glass pointer-events-auto flex h-[var(--nav-h)] w-full max-w-[420px] items-center justify-between rounded-[26px] px-1.5 shadow-float ring-1 ring-black/[0.06]">
         {translateUI(TABS.map(({ href, label, icon: Icon }) => {
             const full = `/trips/${tripId}/${href}`;
