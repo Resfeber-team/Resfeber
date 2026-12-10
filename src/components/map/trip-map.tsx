@@ -274,6 +274,8 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         const order = selectedId ? stopOrder.get(selectedId) : undefined;
         return order ? [order - 2, order - 1].filter((i) => i >= 0 && i < stops.length - 1) : null;
     }, [following, follow, selectedId, stopOrder, stops.length]);
+    /** 따라가기 중엔 지금·다음 장소만 이름을 펼쳐 가까운 핀끼리 겹치지 않게 한다 */
+    const followExpanded = useMemo(() => (following ? new Set([stops[follow!]?.marker.id, stops[follow! + 1]?.marker.id].filter((id): id is string => !!id)) : null), [following, follow, stops]);
     const pickMarker = useCallback((id: string) => {
         const order = stopOrder.get(id);
         if (follow !== null && order)
@@ -318,7 +320,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
-        {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={stopOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={compact && !stops.length} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}
+        {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={stopOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={stops.length ? zoomedOut : compact} expanded={followExpanded} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
                     setActiveResult(i);
