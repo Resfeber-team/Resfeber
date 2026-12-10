@@ -127,7 +127,7 @@ export default function MapPage() {
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
     if (!mounted)
-        return <div className="fixed-screen bg-[#f4f4f1]"/>;
+        return <div className="map-screen bg-[#f4f4f1]"/>;
     if (!hasMapsKey)
         return <MarkerListView notice="Google Maps API 키가 설정되지 않아 장소 목록으로 보여드려요."/>;
     if (!online)
