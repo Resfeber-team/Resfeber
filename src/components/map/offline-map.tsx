@@ -87,7 +87,7 @@ export default function OfflineMap({ region, file }: { region: OfflineRegion; fi
   }, [visible]);
 
   return (
-    <div className="fixed-screen map-root overflow-hidden bg-[#f4f4f1]" data-map-root>
+    <div className="fixed-screen overflow-hidden bg-[#f4f4f1]" data-map-root>
       <div ref={box} className="h-full w-full" onClick={() => setSelected(null)} />
       <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] flex justify-center px-4">
         <span className="glass rounded-full px-4 py-2 text-xs font-semibold shadow-float ring-1 ring-black/5">

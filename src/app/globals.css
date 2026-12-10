@@ -20,9 +20,10 @@
     /* 화면 전체 높이. 홈 화면 웹앱에서는 ViewportHeight 가 기기 화면 높이로 덮어쓴다 */
     --app-h: 100vh;
   }
-  @supports (height: 100lvh) {
+  /* 일반 브라우저는 실제 보이는 높이(dvh). lvh는 툴바가 접혔을 때 기준이라 하단 탭바가 툴바 뒤로 숨는다 */
+  @supports (height: 100dvh) {
     :root {
-      --app-h: 100lvh;
+      --app-h: 100dvh;
     }
   }
   /* 넓은 화면: 하단 탭바 대신 좌측 사이드바 */
@@ -138,14 +139,6 @@
     left: 0;
     right: 0;
     height: var(--app-h);
-  }
-  /* iOS Safari는 화면 위 끝에 붙은 고정 요소의 배경색으로 상태 표시줄 영역을 칠하고 그 아래를 흐리게 만든다.
-     지도 루트 상자 자체는 숨겨 그 판단에서 빠지게 하고, 안의 지도·버튼은 그대로 보이게 한다 */
-  .map-root {
-    visibility: hidden;
-  }
-  .map-root > * {
-    visibility: visible;
   }
   .bottom-nav-offset {
     bottom: calc(var(--nav-space) + 4px);
