@@ -132,13 +132,23 @@
   .pb-nav {
     padding-bottom: calc(var(--nav-space) + 16px);
   }
-  /* 화면 전체를 덮는 고정 레이어: bottom:0 대신 위에서부터 화면 높이만큼 (iOS 웹앱 높이 버그 회피) */
+  /* 화면 전체를 덮는 고정 레이어. 일반 브라우저는 화면 전체(Safari 툴바 뒤까지 깔림) */
   .fixed-screen {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
+    inset: 0;
+  }
+  /* 하단 탭바 위치 */
+  .nav-dock {
+    bottom: max(var(--nav-gap), env(safe-area-inset-bottom));
+  }
+  /* 홈 화면 웹앱(iOS)이 화면 높이를 작게 잡는 경우에만: 위에서부터 기기 화면 높이로 배치 (ViewportHeight 가 켠다) */
+  :root[data-app-height="screen"] .fixed-screen {
+    bottom: auto;
     height: var(--app-h);
+  }
+  :root[data-app-height="screen"] .nav-dock {
+    bottom: auto;
+    top: calc(var(--app-h) - var(--nav-h) - max(var(--nav-gap), env(safe-area-inset-bottom)));
   }
   .bottom-nav-offset {
     bottom: calc(var(--nav-space) + 4px);
