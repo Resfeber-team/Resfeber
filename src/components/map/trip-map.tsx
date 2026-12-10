@@ -252,7 +252,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             return;
         const next = stops[follow + 1];
         const wide = window.matchMedia("(min-width: 1024px)").matches;
-        const padding = { top: 200, bottom: wide ? 260 : 330, left: 40 + mapLeftInset(), right: wide ? 96 : 40 };
+        const padding = { top: wide ? 190 : 260, bottom: wide ? 260 : 340, left: 40 + mapLeftInset(), right: wide ? 96 : 40 };
         if (!next) {
             const h = map.getDiv().clientHeight;
             map.panTo({ lat: cur.marker.lat, lng: cur.marker.lng });
