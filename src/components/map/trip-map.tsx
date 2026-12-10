@@ -338,13 +338,15 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       </Map>
       <FitToMarkers markers={visible} trigger={`${trip.id}:${dateFilter ?? "all"}`}/>
 
+      {/* 상태 표시줄 뒤를 단색으로 덮는다. 지도가 비치면 iOS 상단 흐림 때문에 뿌옇게 보인다 (불투명 상태 표시줄이면 높이 0) */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-[#F5F6FA] lg:hidden" style={{ height: "env(safe-area-inset-top)" }}/>
       <AnimatePresence>
         {!inDirections && (<motion.div key="top" initial={{ y: -16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -16, opacity: 0 }} className="pointer-events-none absolute inset-x-0 top-0 z-10 px-3 pt-map-top lg:pl-[var(--side-w)]">
             <div className="pointer-events-auto mt-2 flex items-center gap-2 lg:mt-3">
-              <Link href="/trips" aria-label={translateUI("여행 목록")} className="glass-panel press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl lg:hidden">
+              <Link href="/trips" aria-label={translateUI("여행 목록")} className="solid-panel press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl lg:hidden">
                 <ChevronLeft className="h-5 w-5"/>
               </Link>
-              <button type="button" onClick={() => setSearching(true)} className="glass-panel press flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-4 text-left">
+              <button type="button" onClick={() => setSearching(true)} className="solid-panel lg:glass-panel press flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-4 text-left">
                 <Search weight="bold" className="h-5 w-5 shrink-0 text-primary"/>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold text-ink-muted">{translateUI("장소·맛집 검색")}</span>

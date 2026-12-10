@@ -99,6 +99,11 @@
     @apply bg-white/55 backdrop-blur-2xl backdrop-saturate-150;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.06), 0 10px 30px -18px rgba(15, 23, 42, 0.25);
   }
+  /* 지도 위 상단 컨트롤(모바일): 반투명이면 지도와 iOS 상단 흐림이 비쳐 글자가 흐려 보여 불투명하게 */
+  .solid-panel {
+    @apply bg-white;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 2px 8px -2px rgba(15, 23, 42, 0.12), 0 10px 24px -16px rgba(15, 23, 42, 0.3);
+  }
   /* 글래스 위에서 선택된 항목 */
   .glass-active {
     @apply bg-white/85 backdrop-blur-md;

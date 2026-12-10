@@ -6,8 +6,8 @@ import { dayColor } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 const base = "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition-all duration-200 active:scale-95";
 /** 사이드바와 같은 글래스 톤: 미선택은 반투명, 선택은 밝은 유리 + 테두리 색으로 구분 */
-const idle = "glass-panel text-ink-muted hover:text-ink";
-const on = "glass-active text-ink";
+const idle = "solid-panel lg:glass-panel text-ink-muted hover:text-ink";
+const on = "solid-panel lg:glass-active text-ink";
 export function DateFilter() {
     const translateUI = useTranslation();
     const { trip, dateFilter, setDateFilter } = useTrip();
