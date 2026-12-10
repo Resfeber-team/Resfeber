@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AdvancedMarker, APIProvider, ColorScheme, Map, RenderingType, useMap } from "@vis.gl/react-google-maps";
 import { MapCameraControls } from "@/components/map/map-camera-controls";
-import { ChevronLeft, LocateFixed, Play, Plus, Search, Settings, X } from "@/components/icons";
+import { ChevronLeft, Footprints, LocateFixed, Play, Plus, Search, Settings, X } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { SearchPlaceSheet } from "@/components/map/search-place-sheet";
@@ -14,6 +14,7 @@ import { useTrip } from "@/components/trip/trip-provider";
 import { AddPlaceSheet, type AddPlacePreset } from "@/components/map/add-place-sheet";
 import { DateFilter } from "@/components/map/date-filter";
 import { DayRouteLayer } from "@/components/map/day-route-layer";
+import { DayFollow } from "@/components/map/day-follow";
 import dynamic from "next/dynamic";
 import type {DirectionsTarget} from "@/components/map/directions-panel";
 const DirectionsPanel=dynamic(()=>import("@/components/map/directions-panel").then(m=>m.DirectionsPanel),{ssr:false});
@@ -23,7 +24,7 @@ import { MarkerSheet } from "@/components/map/marker-sheet";
 import { PlaceResults } from "@/components/map/place-results";
 import { PlaceSearch, type FoundPlace } from "@/components/map/place-search";
 import { useScheduleItems } from "@/hooks/use-trip-data";
-import { dayStops } from "@/hooks/use-route";
+import { dayStops, useDayLegs } from "@/hooks/use-route";
 import { tripDays } from "@/lib/date";
 import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID } from "@/lib/env";
 import { dayColor, mapLeftInset } from "@/lib/geo";
@@ -120,7 +121,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     onDirectionConsumed?: () => void;
 }) {
     const translateUI = useTranslation();
-    const { trip, markers, dateFilter, focusMarkerId, setFocusMarkerId } = useTrip();
+    const { trip, markers, dateFilter, setDateFilter, focusMarkerId, setFocusMarkerId } = useTrip();
     const { data: items } = useScheduleItems(trip.id);
     const map = useMap();
     const panAbove = usePanAbove();
@@ -172,8 +173,25 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             return markers;
         if (dateFilter === "none")
             return markers.filter((m) => !m.date_tag);
-        return markers.filter((m) => m.date_tag === dateFilter || stopOrder.has(m.id));
+        // 날짜를 고르면 그날 일정에 넣은 장소만 순서대로 보여 준다 (일정이 비어 있을 때만 날짜 태그로 대신)
+        if (stopOrder.size)
+            return markers.filter((m) => stopOrder.has(m.id));
+        return markers.filter((m) => m.date_tag === dateFilter);
     }, [markers, dateFilter, stopOrder]);
+    const { legs } = useDayLegs(stops, stops.length > 1);
+    /** 일정 따라가기: 지금 보고 있는 정류장 번호 (null이면 꺼짐) */
+    const [follow, setFollow] = useState<number | null>(null);
+    const followNextDay = useRef<number | null>(null);
+    useEffect(() => {
+        setFollow(followNextDay.current);
+        followNextDay.current = null;
+    }, [dateFilter]);
+    useEffect(() => {
+        if (follow !== null && follow >= stops.length)
+            setFollow(stops.length ? stops.length - 1 : null);
+    }, [follow, stops.length]);
+    const following = follow !== null && Boolean(stops[follow]);
+    const nextDay = dayIndex >= 0 ? days.slice(dayIndex + 1).find((d) => dayStops(items, markers, d).length > 0) ?? null : null;
     /** 3D 진입 지점: 선택한 장소 → 화면 중심에서 가장 가까운 보이는 장소 */
     const focusTarget = useCallback(() => {
         const picked = visible.find((m) => m.id === selectedId);
@@ -219,6 +237,50 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     const center = trip.dest_lat != null && trip.dest_lng != null ? { lat: trip.dest_lat, lng: trip.dest_lng } : DEFAULT_CENTER;
     const compact = zoomedOut && visible.length > 6;
     const inDirections = Boolean(directions);
+    // 검색 결과나 길찾기를 열면 따라가기는 끝낸다
+    useEffect(() => {
+        if (results || inDirections)
+            setFollow(null);
+    }, [results, inDirections]);
+    // 따라가기 단계가 바뀌면 지금 장소와 다음 장소가 함께 보이게 카메라를 옮긴다
+    const followLeg = following ? legs?.[follow!] ?? null : null;
+    useEffect(() => {
+        if (!map || follow === null)
+            return;
+        const cur = stops[follow];
+        if (!cur)
+            return;
+        const next = stops[follow + 1];
+        const wide = window.matchMedia("(min-width: 1024px)").matches;
+        const padding = { top: 200, bottom: wide ? 260 : 330, left: 40 + mapLeftInset(), right: wide ? 96 : 40 };
+        if (!next) {
+            const h = map.getDiv().clientHeight;
+            map.panTo({ lat: cur.marker.lat, lng: cur.marker.lng });
+            if ((map.getZoom() ?? 0) < 15)
+                map.setZoom(15);
+            map.panBy(-Math.round(mapLeftInset() / 2), Math.round(h * (wide ? 0.1 : 0.18)));
+            return;
+        }
+        const bounds = new google.maps.LatLngBounds();
+        (followLeg?.path.length ? followLeg.path : [cur.marker, next.marker]).forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
+        bounds.extend({ lat: cur.marker.lat, lng: cur.marker.lng });
+        bounds.extend({ lat: next.marker.lat, lng: next.marker.lng });
+        map.fitBounds(bounds, padding);
+    }, [map, follow, followLeg, stops]); // eslint-disable-line react-hooks/exhaustive-deps
+    /** 강조할 경로 구간: 따라가기 중엔 다음 이동, 일정 장소를 고르면 들어오고 나가는 구간 */
+    const focusLegs = useMemo(() => {
+        if (following)
+            return follow! < stops.length - 1 ? [follow!] : [follow! - 1];
+        const order = selectedId ? stopOrder.get(selectedId) : undefined;
+        return order ? [order - 2, order - 1].filter((i) => i >= 0 && i < stops.length - 1) : null;
+    }, [following, follow, selectedId, stopOrder, stops.length]);
+    const pickMarker = useCallback((id: string) => {
+        const order = stopOrder.get(id);
+        if (follow !== null && order)
+            setFollow(order - 1);
+        else
+            setSelectedId(id);
+    }, [follow, stopOrder]);
     // 지도 화면에서는 문서 스크롤을 막는다 (키보드·시트로 화면이 밀려 지도가 어긋나는 문제)
     useEffect(() => {
         const html = document.documentElement;
@@ -256,7 +318,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="h-full w-full" onClick={() => {
             setSelectedId(null);
         }}>
-        {!inDirections && <ClusteredMarkers markers={visible} selectedId={selectedId} stopOrder={stopOrder} onSelect={setSelectedId} compact={compact} dimmed={Boolean(results)} clusterStops={zoomedOut}/>}
+        {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={stopOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={compact && !stops.length} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
                     setActiveResult(i);
@@ -264,7 +326,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
                 }}>
               <ResultPin selected={i === activeResult} label={translateUI(p.name)} index={results.places.length > 1 ? i : undefined}/>
             </AdvancedMarker>)))}
-        {translateUI(!inDirections && showRoute && stops.length > 1 && <DayRouteLayer stops={stops} color={dayColor(dayIndex)}/>)}
+        {translateUI(!inDirections && showRoute && stops.length > 1 && <DayRouteLayer legs={legs} color={dayColor(dayIndex)} focus={focusLegs}/>)}
         {translateUI(directions && <DirectionsPanel target={directions} onClose={() => setDirections(null)}/>)}
         {translateUI(extensions?.overlay)}
       </Map>
@@ -288,19 +350,25 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             </div>
             <div className="pointer-events-auto mt-2.5"><DateFilter /></div>
             <AnimatePresence>
-              {translateUI(stops.length > 1 && !results && (<motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="pointer-events-auto mt-0.5 flex">
+              {translateUI(stops.length > 1 && !results && (<motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="pointer-events-auto mt-0.5 flex flex-wrap gap-2">
                   <Link href={`/trips/${trip.id}/story?date=${dateFilter}`} className="press flex h-10 items-center gap-2 rounded-full bg-night px-1.5 pr-4 text-[13px] font-bold text-white shadow-float">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: dayColor(dayIndex) }}>
                       <Play className="h-3.5 w-3.5 text-night"/>
                     </span>
                     Day {translateUI(dayIndex + 1)}{translateUI("루트 재생")}<span className="font-semibold text-white/50">{translateUI(stops.length)}{translateUI("곳")}</span>
                   </Link>
+                  <button type="button" aria-pressed={following} onClick={() => { setSelectedId(null); setFollow(following ? null : 0); }} className={following ? "press glass-active flex h-10 items-center gap-2 rounded-full px-1.5 pr-4 text-[13px] font-bold text-ink" : "press glass-panel flex h-10 items-center gap-2 rounded-full px-1.5 pr-4 text-[13px] font-bold text-ink"} style={following ? { boxShadow: `inset 0 0 0 1.5px ${dayColor(dayIndex)}, inset 0 1px 0 #fff, 0 1px 2px rgba(15,23,42,0.08)` } : undefined}>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ backgroundColor: dayColor(dayIndex) }}>
+                      <Footprints weight="fill" className="h-3.5 w-3.5 text-night"/>
+                    </span>
+                    {translateUI("일정 따라가기")}
+                  </button>
                 </motion.div>))}
             </AnimatePresence>
           </motion.div>)}
       </AnimatePresence>
 
-      {translateUI(!inDirections && !results && (<div className="absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5">
+      {translateUI(!inDirections && !results && (<div className={following ? "absolute bottom-nav-offset right-3 z-10 hidden flex-col items-end gap-2.5 lg:flex" : "absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5"}>
           <Suspense fallback={null}><AssistantFab/></Suspense>
           <MapCameraControls focusTarget={focusTarget}/>
           <MyLocationButton />
@@ -310,6 +378,15 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
             {translateUI(menuOpen ? <X className="h-6 w-6"/> : <Plus className="h-6 w-6"/>)}
           </button>
         </div>))}
+
+      <AnimatePresence>
+        {following && !selectedId && !inDirections && !results && (<DayFollow key="follow" stops={stops} legs={legs} index={follow!} color={dayColor(dayIndex)} dayNumber={dayIndex + 1} nextDayNumber={nextDay ? days.indexOf(nextDay) + 1 : null} onIndex={setFollow} onNextDay={() => {
+                if (!nextDay)
+                    return;
+                followNextDay.current = 0;
+                setDateFilter(nextDay);
+            }} onDetails={setSelectedId} onClose={() => setFollow(null)}/>)}
+      </AnimatePresence>
 
       <AnimatePresence>
         {translateUI(results && !inDirections && (<PlaceResults key="results" origin={results.origin} places={results.places} label={translateUI(results.label)} active={activeResult} onActive={setActiveResult} onClose={() => setResults(null)} onSave={savePlace} onDirections={(p) => setDirections({

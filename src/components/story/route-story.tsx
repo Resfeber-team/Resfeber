@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { AdvancedMarker, ColorScheme, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { Bus, Car, Check, ChevronLeft, Clock, Footprints, Loader2, Pause, Play, Replay, TrainFront } from "@/components/icons";
+import { Check, ChevronLeft, Clock, Loader2, Pause, Play, Replay } from "@/components/icons";
+import { ModeIcon, legLabel } from "@/components/map/leg-info";
 import { MapPolyline } from "@/components/map/polyline";
 import { routeSegments } from "@/lib/route-segments";
 import { useTrip } from "@/components/trip/trip-provider";
@@ -129,25 +130,6 @@ function useLiveTrail(color: string) {
             head.current.position = p;
     }, []);
     return { setColor, setPath, setHead, map };
-}
-function ModeIcon({ route, className }: {
-    route: DirectionsRoute | null;
-    className?: string;
-}) {
-    if (!route)
-        return <Footprints weight="fill" className={className}/>;
-    if (route.mode === "WALK")
-        return <Footprints weight="fill" className={className}/>;
-    if (route.mode === "DRIVE")
-        return <Car weight="fill" className={className}/>;
-    return route.steps.some((s) => s.transit?.vehicle === "BUS") ? <Bus weight="fill" className={className}/> : <TrainFront weight="fill" className={className}/>;
-}
-function legLabel(route: DirectionsRoute | null) {
-    if (!route)
-        return "이동";
-    const lines = route.steps.filter((s) => s.transit).map((s) => s.transit!.line);
-    const mode = route.mode === "WALK" ? "도보" : route.mode === "DRIVE" ? "차량" : "대중교통";
-    return `${mode} ${formatDuration(route.durationSec)}${lines.length ? ` · ${lines.slice(0, 2).join(" → ")}` : ""}`;
 }
 export function RouteStory({ initialScope }: {
     initialScope: string | null;

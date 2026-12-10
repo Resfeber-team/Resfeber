@@ -1756,5 +1756,14 @@
   "음성 서비스가 설정되지 않았어요.": "The voice service isn't configured.",
   "읽을 문장을 확인해 주세요.": "Check the text to read.",
   "음성을 만들지 못했어요.": "Couldn't create the audio.",
-  "음성 서비스에 연결하지 못했어요.": "Couldn't connect to the voice service."
+  "음성 서비스에 연결하지 못했어요.": "Couldn't connect to the voice service.",
+  "일정 따라가기": "Follow the plan",
+  "장소 정보": "Place info",
+  "따라가기 끝내기": "Stop following",
+  "진행": "Progress",
+  "경로 찾는 중": "Finding route",
+  "오늘 일정의 마지막 장소예요": "Last stop of the day",
+  "이전": "Back",
+  "다음": "Next",
+  "Day {0}로 이어가기": "Continue to Day {0}"
 }

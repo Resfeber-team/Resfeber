@@ -14,10 +14,12 @@ type PolylineProps = {
   /** 흐르는 점선 애니메이션 */
   flowing?: boolean;
   geodesic?: boolean;
+  /** 진행 방향 화살표 */
+  arrows?: boolean;
 };
 
 /** google.maps.Polyline 래퍼 */
-export function MapPolyline({ path, color, weight = 5, opacity = 1, zIndex = 1, dashed, flowing, geodesic }: PolylineProps) {
+export function MapPolyline({ path, color, weight = 5, opacity = 1, zIndex = 1, dashed, flowing, geodesic, arrows }: PolylineProps) {
   const map = useMap();
   const ref = useRef<google.maps.Polyline | null>(null);
 
@@ -42,17 +44,28 @@ export function MapPolyline({ path, color, weight = 5, opacity = 1, zIndex = 1, 
       strokeColor: color,
       strokeOpacity: dash ? 0 : opacity,
       strokeWeight: weight,
-      icons: dash
-        ? [
-            {
-              icon: { path: "M 0,-1 0,1", strokeOpacity: opacity, strokeColor: color, strokeWeight: weight, scale: 1 },
-              offset: "0",
-              repeat: `${weight * 3}px`,
-            },
-          ]
-        : [],
+      icons: [
+        ...(dash
+          ? [
+              {
+                icon: { path: "M 0,-1 0,1", strokeOpacity: opacity, strokeColor: color, strokeWeight: weight, scale: 1 },
+                offset: "0",
+                repeat: `${weight * 3}px`,
+              },
+            ]
+          : []),
+        ...(arrows
+          ? [
+              {
+                icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2.6, fillColor: color, fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 1.5, strokeOpacity: 1 },
+                offset: "48px",
+                repeat: "120px",
+              },
+            ]
+          : []),
+      ],
     });
-  }, [path, color, weight, opacity, zIndex, dashed, flowing, geodesic, map]);
+  }, [path, color, weight, opacity, zIndex, dashed, flowing, geodesic, arrows, map]);
 
   useEffect(() => {
     if (!flowing) return;
