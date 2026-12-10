@@ -42,10 +42,12 @@ const SavedPin = memo(function SavedPin({ marker, selected, order, tint, compact
   </AdvancedMarker>;
 });
 
-export function ClusteredMarkers({ markers, selectedId, stopOrder, orderColor, onSelect, compact, dimmed, clusterStops = false }: {
+export function ClusteredMarkers({ markers, selectedId, stopOrder, orderColor, onSelect, compact, expanded, dimmed, clusterStops = false }: {
   markers: Marker[]; selectedId: string | null; stopOrder: Map<string, number>;
   /** 일정 순번 핀 색 */
   orderColor?: string;
+  /** 있으면 이 장소들만 이름을 펼치고 나머지는 번호만 보여 준다 */
+  expanded?: Set<string> | null;
   onSelect: (id: string) => void; compact: boolean; dimmed: boolean;
   /** 멀리서 볼 때는 일정 순서 핀도 클러스터로 묶어 겹치지 않게 한다 */
   clusterStops?: boolean;
@@ -102,6 +104,6 @@ export function ClusteredMarkers({ markers, selectedId, stopOrder, orderColor, o
     // 관리 대상이 바뀌면 인스턴스를 분리해 이전 클러스터의 정리가 선택 마커를 숨기지 않게 한다.
     key={`${marker.id}:${excluded ? "visible" : "cluster"}:${marker.lat}:${marker.lng}`}
     marker={marker} selected={marker.id === selectedId} order={stopOrder.get(marker.id) ?? null} tint={orderColor}
-    compact={compact} dimmed={dimmed} register={excluded ? undefined : register} onSelect={onSelect}
+    compact={expanded ? !expanded.has(marker.id) : compact} dimmed={dimmed} register={excluded ? undefined : register} onSelect={onSelect}
   />)}</>;
 }

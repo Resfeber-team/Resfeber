@@ -50,7 +50,9 @@ export function mapTransitousRoute(itinerary: Itinerary, destination: LatLng, re
     else if (leg.from?.lat != null && leg.from.lon != null && leg.to?.lat != null && leg.to.lon != null)
       path.push({ lat: leg.from.lat, lng: leg.from.lon }, { lat: leg.to.lat, lng: leg.to.lon });
     const short = leg.routeShortName?.trim();
-    const long = leg.routeLongName?.trim();
+    // "東京メトロ半蔵門線 Tokyo Metro Hanzōmon Line"처럼 현지어와 영어가 같이 오면 현지어 부분만 쓴다
+    const rawLong = leg.routeLongName?.trim();
+    const long = rawLong && /[぀-ヿ㐀-鿿]/.test(rawLong) ? rawLong.replace(/\s+[A-Za-z][\x20-\x7E\u00C0-\u024F]*$/, "").trim() || rawLong : rawLong;
     // "JJ", "Z" 같은 노선 기호만으로는 알아보기 어려워 긴 이름(조반선, 한조몬선)을 우선한다
     const line = long && (!short || /^\d+$/.test(short) || /^[A-Za-z]{1,3}$/.test(short)) ? long : short && !/^\d+$/.test(short) ? short : leg.agencyName || "대중교통";
     const type = transit ? vehicle(leg.mode ?? "") : null;
