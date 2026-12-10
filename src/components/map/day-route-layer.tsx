@@ -13,18 +13,20 @@ type Tone = "normal" | "focus" | "faded";
 const isBus = (seg: RouteSegment) => seg.step?.transit?.vehicle === "BUS";
 
 /**
- * 수단별로 다르게 그린다. 색은 Day 색 하나로 통일하고 모양으로 구분한다.
- * - 도보: 점선
- * - 차량: 실선
- * - 전철·지하철: 실선 + 흐르는 흰 선
- * - 버스: 실선 + 흰 점
+ * 수단별로 다르게 그린다.
+ * - 도보: Day 색 점선
+ * - 차량: Day 색 실선
+ * - 전철·지하철: 노선 색 실선 + 흐르는 흰 선
+ * - 버스: 노선 색 실선 (조금 가늘게)
  * - 경로를 아직 못 받은 구간: 옅은 점선
+ * 대중교통은 실제 노선 색이라 도보 점선과 한눈에 구분되고, 배지 색과도 맞는다.
  * 강조 구간이 있으면 그 구간만 굵게, 나머지는 흐리게 그린다.
  */
 function Segment({ seg, color, tone, arrows }: { seg: RouteSegment; color: string; tone: Tone; arrows: boolean }) {
     const z = tone === "focus" ? 10 : 0;
+    const line = seg.mode === "TRANSIT" ? seg.lineColor ?? color : color;
     if (tone === "faded")
-        return <MapPolyline path={seg.path} color={color} weight={3.5} opacity={0.28} zIndex={3} dashed={seg.mode !== "TRANSIT" && seg.mode !== "DRIVE"} geodesic={seg.mode === "ESTIMATE"}/>;
+        return <MapPolyline path={seg.path} color={line} weight={3.5} opacity={0.28} zIndex={3} dashed={seg.mode !== "TRANSIT" && seg.mode !== "DRIVE"} geodesic={seg.mode === "ESTIMATE"}/>;
     const w = tone === "focus" ? 1.25 : 1;
     if (seg.mode === "WALK")
         return (<>
@@ -33,12 +35,11 @@ function Segment({ seg, color, tone, arrows }: { seg: RouteSegment; color: strin
         </>);
     if (seg.mode === "ESTIMATE")
         return <MapPolyline path={seg.path} color={color} weight={3 * w} opacity={tone === "focus" ? 0.85 : 0.55} zIndex={4 + z} dashed geodesic arrows={arrows}/>;
+    const bus = isBus(seg);
     return (<>
-      <MapPolyline path={seg.path} color="#ffffff" weight={9 * w} opacity={0.95} zIndex={5 + z}/>
-      <MapPolyline path={seg.path} color={color} weight={5 * w} opacity={0.95} zIndex={6 + z} arrows={arrows}/>
-      {seg.mode === "TRANSIT" && (isBus(seg)
-            ? <MapPolyline path={seg.path} color="#ffffff" weight={1.6} opacity={0.95} zIndex={7 + z} dashed/>
-            : <MapPolyline path={seg.path} color="#ffffff" weight={2} opacity={0.85} zIndex={7 + z} flowing/>)}
+      <MapPolyline path={seg.path} color="#ffffff" weight={(bus ? 8 : 9) * w} opacity={0.95} zIndex={5 + z}/>
+      <MapPolyline path={seg.path} color={line} weight={(bus ? 4.5 : 5.5) * w} opacity={1} zIndex={6 + z} arrows={arrows}/>
+      {seg.mode === "TRANSIT" && !bus && <MapPolyline path={seg.path} color="#ffffff" weight={2} opacity={0.85} zIndex={7 + z} flowing/>}
     </>);
 }
 

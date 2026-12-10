@@ -4,8 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getServerLanguage } from "@/lib/i18n/server";
 import { koreanizeDeep } from "@/lib/server/koreanize";
 
-/** 한국어 사용자에게는 일본어 역·노선명을 한국어로 바꿔 준다 */
-const localize = <T,>(v: T) => (getServerLanguage() === "ko" ? koreanizeDeep(v) : Promise.resolve(v));
+/**
+ * 한국어 사용자에게는 일본어 역·노선명을 한국어로 바꿔 준다.
+ * 처음 보는 이름은 번역(LLM)이 1~3초 걸리므로 오래 붙잡지 않고, 늦은 번역은 캐시에 남겨 다음 요청에 쓴다.
+ */
+const localize = <T,>(v: T, quick = false) => (getServerLanguage() === "ko" ? koreanizeDeep(v, quick ? 700 : 2500) : Promise.resolve(v));
 
 type Point = { lat: number; lng: number };
 type Body = {
@@ -14,6 +17,8 @@ type Body = {
   to?: Point;
   mode?: DirectionsMode | "AUTO";
   departureTime?: string;
+  /** 번역을 짧게만 기다린다 (일정 경로처럼 먼저 그리고 나중에 이름을 바꾸는 화면) */
+  quick?: boolean;
   /** 여러 지점을 순서대로 잇는 경로 (루트 재생용) */
   points?: Point[];
 };
@@ -24,10 +29,9 @@ export type DirectionsResponse = { route: DirectionsRoute | null } | { legs: (Di
 
 export async function POST(request: Request) {
   const supabase = createClient();
-  // 외부 유료 API를 호출하므로 활성 세션인지까지 확인
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // 서명된 세션 토큰을 로컬에서 검증한다 (인증 서버 왕복 없이)
+  const { data: auth } = await supabase.auth.getClaims();
+  const user = auth?.claims?.sub ? { id: auth.claims.sub } : null;
   if (!user) return NextResponse.json({ error: "로그인이 필요해요." }, { status: 401 });
 
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
@@ -65,7 +69,7 @@ export async function POST(request: Request) {
       mode === "AUTO"
         ? await computeAuto(body.from, body.to, key, body.departureTime)
         : await computeDirections(body.from, body.to, mode, key, body.departureTime);
-    return NextResponse.json({ route: await localize(route) });
+    return NextResponse.json({ route: await localize(route, body.quick === true) });
   } catch (e) {
     if (e instanceof UpstreamError) return NextResponse.json({ error: "경로 서비스에 일시적인 문제가 있어요." }, { status: 502 });
     throw e;
