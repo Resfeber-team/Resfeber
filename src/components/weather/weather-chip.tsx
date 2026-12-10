@@ -16,7 +16,7 @@ export function WeatherChip({ className }: {
     const cur = weather?.current;
     const condition = cur ? conditionFor(cur.id, cur.night) : null;
     const Icon = condition?.Icon ?? CloudSun;
-    return <><button type="button" onClick={() => setOpen(true)} aria-label={translateUI("여행지 날씨 자세히 보기")} className={cn("glass-panel press inline-flex h-[52px] shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-sm font-semibold", className)}>
+    return <><button type="button" onClick={() => setOpen(true)} aria-label={translateUI("여행지 날씨 자세히 보기")} className={cn("solid-panel lg:glass-panel press inline-flex h-[52px] shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-sm font-semibold", className)}>
       <Icon aria-hidden weight="duotone" className="h-5 w-5" style={{color:condition?.tint ?? "#64748B"}}/>
       <span className="tabular">{cur ? `${cur.temp}°` : loading ? "…" : translateUI(hasCoords ? "날씨" : "여행지 설정")}</span>
     </button>{open&&<WeatherSheet open={open} onOpenChange={setOpen}/>}</>;
