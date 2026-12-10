@@ -9,6 +9,8 @@ export interface Profile {
   toss_bank?: string | null;
   toss_account?: string | null;
   kakaopay_code?: string | null;
+  /** 토스뱅크 외화통장 받기 번호 (숫자만) */
+  tossbank_fx_phone?: string | null;
 }
 
 export interface Trip {
