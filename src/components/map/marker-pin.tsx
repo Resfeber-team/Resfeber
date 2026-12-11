@@ -4,9 +4,11 @@ import { useTranslation } from "@/components/i18n/language-provider";
 import { CATEGORY_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { MarkerCategory } from "@/types/db";
+/** 선택한 장소 물방울 핀 (38×48, 끝이 좌표를 가리킨다) */
+const DROP = "M19 47c-1.2 0-2.2-.7-2.8-1.7C10.4 35.6 2 27.6 2 18.5 2 9.1 9.6 1.5 19 1.5S36 9.1 36 18.5c0 9.1-8.4 17.1-14.2 26.8-.6 1-1.6 1.7-2.8 1.7z";
 /**
- * 지도 마커: 평소엔 아이콘 + 이름 알약, 선택되면 색이 채워지며 살짝 튀어오른다.
- * order가 있으면 일정 순번 배지를 보여준다.
+ * 지도 마커 (카카오맵처럼): 평소엔 좌표 위 작은 색 동그라미와 그 아래 테두리 글자,
+ * 선택되면 물방울 핀으로 바뀐다. order가 있으면 아이콘 대신 일정 순번을 보여준다.
  */
 export const MarkerPin = memo(function MarkerPin({ category, selected, label, order, dimmed, compact, tint, }: {
     category: MarkerCategory;
@@ -18,20 +20,27 @@ export const MarkerPin = memo(function MarkerPin({ category, selected, label, or
     dimmed?: boolean;
     compact?: boolean;
 }) {
-    const translateUI = useTranslation();
     const base = CATEGORY_META[category] ?? CATEGORY_META.other;
     const tinted = Boolean(order && tint);
-    const meta = tinted ? { ...base, color: tint! } : base;
-    const Icon = meta.icon;
-    return (<div className={cn("group relative flex animate-pop-in flex-col items-center transition-[transform,opacity] duration-300 ease-spring", selected ? "z-10 -translate-y-1 scale-[1.12]" : "hover:-translate-y-0.5", dimmed && !selected && "opacity-45 saturate-50")} style={{ transformOrigin: "50% 100%" }}>
-      <div className={cn("flex items-center gap-1.5 rounded-full p-[3px] pr-2.5 shadow-[0_6px_16px_-6px_rgba(15,18,34,0.45),0_0_0_1px_rgba(15,18,34,0.06)] transition-colors duration-300", compact && !selected && "pr-[3px]", selected ? (tinted ? "text-night" : "text-white") : "bg-white text-ink")} style={selected ? { backgroundColor: meta.color, boxShadow: `0 10px 24px -8px ${meta.color}AA, 0 0 0 3px #fff` } : undefined}>
-        <span className={cn("relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white", selected && (tinted ? "bg-white/45" : "bg-white/25"))} style={selected ? undefined : { backgroundColor: meta.color }}>
-          {translateUI(order ? <span className={cn("text-[12px] font-extrabold tabular", tinted && "text-night")}>{translateUI(order)}</span> : <Icon weight="fill" className="h-[15px] w-[15px]"/>)}
+    const color = tinted ? tint! : base.color;
+    const Icon = base.icon;
+    if (selected) {
+        return (<div className="relative z-10 flex animate-pop-in flex-col items-center" style={{ transformOrigin: "50% 100%" }}>
+        <svg width="38" height="48" viewBox="0 0 38 48" className="drop-shadow-[0_4px_5px_rgba(15,18,34,0.3)]" aria-hidden>
+          <path d={DROP} fill={color} stroke="#fff" strokeWidth="2.5"/>
+          <circle cx="19" cy="18.5" r="10" fill="#fff"/>
+        </svg>
+        <span className="absolute left-0 top-[8.5px] flex h-5 w-[38px] items-center justify-center" style={{ color }}>
+          {order ? <span className="tabular text-[12px] font-extrabold leading-none text-night">{order}</span> : <Icon weight="fill" className="h-[13px] w-[13px]"/>}
         </span>
-        {translateUI(label && (!compact || selected) && <span className="max-w-[128px] truncate text-[12.5px] font-bold tracking-tight">{translateUI(label)}</span>)}
+        {label && <span className="map-label map-label--strong">{label}</span>}
+      </div>);
+    }
+    return (<div className={cn("relative translate-y-[11px] transition-opacity duration-300", dimmed && "opacity-45 saturate-50")}>
+      <div className="flex h-[22px] w-[22px] animate-pop-in items-center justify-center rounded-full border-2 border-white text-white shadow-[0_1px_4px_rgba(15,18,34,0.35)]" style={{ backgroundColor: color }}>
+        {order ? <span className={cn("tabular text-[11px] font-extrabold leading-none", tinted && "text-night")}>{order}</span> : <Icon weight="fill" className="h-3 w-3"/>}
       </div>
-      <span className="-mt-[5px] h-2.5 w-2.5 rotate-45 rounded-[2px] shadow-[2px_2px_3px_-1px_rgba(15,18,34,0.25)]" style={{ backgroundColor: selected ? meta.color : "#fff" }}/>
-      {translateUI(selected && <span className="absolute -bottom-1 h-1.5 w-6 rounded-full bg-black/20 blur-[2px]"/>)}
+      {label && !compact && <span className="map-label">{label}</span>}
     </div>);
 });
 /** 검색 결과 등 임시 장소 마커 */
