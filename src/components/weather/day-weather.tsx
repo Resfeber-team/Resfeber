@@ -159,7 +159,7 @@ export function WeatherRainAlert() {
         return null;
     const snow = wet.every((d) => conditionFor(d.id).kind === "snow");
     const names = wet.map((d) => (d.date === localToday ? "오늘" : `Day ${days.indexOf(d.date) + 1}`));
-    const title = `${names.slice(0, 3).join(" · ")}${names.length > 3 ? " 외" : ""} ${snow ? "눈" : "비"} 소식`;
+    const title = `${names.slice(0, 3).join(" · ")}${names.length > 3 ? " 외" : ""} ${snow ? "눈" : "비"} 예보`;
     return (<>
       <button type="button" onClick={() => sheet.setOpen(true)} className="press mt-3 flex min-h-[52px] w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-soft to-[#EEF0FF] px-3 py-2.5 text-left ring-1 ring-inset ring-sky/25">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-white shadow-[0_6px_14px_-6px_rgba(2,132,199,0.7)]">
