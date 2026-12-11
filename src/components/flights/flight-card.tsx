@@ -52,7 +52,7 @@ function FlightPath({ progress }: {
     const y = (t: number) => 26 - 4 * 20 * t * (1 - t);
     const angle = (t: number) => (Math.atan2(-(80 - 160 * t), 130) * 180) / Math.PI;
     const plane = (t: number) => ({ left: `${t * 100}%`, top: y(t), rotate: angle(t) });
-    return (<div className="relative h-8 min-w-0 flex-1">
+    return (<div className="relative h-8 w-full">
       <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         <path d="M0 26 Q50 -14 100 26" fill="none" stroke="white" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>
       </svg>
@@ -129,7 +129,7 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
           <div className="min-w-0">
             <p className="text-[40px] font-black leading-none tracking-tight">{translateUI(from)}</p>
           </div>
-          <div className="mb-2 flex min-w-0 flex-1 flex-col items-center">
+          <div className="mb-2 min-w-0 flex-1 px-1">
             <FlightPath progress={progress}/>
           </div>
           <div className="min-w-0 text-right">
