@@ -63,8 +63,26 @@ export function paymentStoreUrl(provider: PaymentApp) {
  */
 export function openPaymentApp(provider: PaymentApp) {
   const app = PAYMENT_APPS[provider];
-  if (isMobile()) window.location.href = app.scheme;
-  else window.open(app.web, "_blank", "noopener,noreferrer");
+  if (!isMobile()) {
+    window.open(app.web, "_blank", "noopener,noreferrer");
+    return;
+  }
+  // 앱이 열리면 이 페이지가 가려진다. 잠시 뒤에도 그대로 보이면 앱이 없는 것으로 보고 스토어로 보낸다.
+  // (iOS 의 '앱에서 열기' 확인 창이 떠도 페이지가 blur 되므로 그때는 취소)
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+  };
+  window.addEventListener("blur", cancel, { once: true });
+  window.addEventListener("pagehide", cancel, { once: true });
+  document.addEventListener("visibilitychange", cancel, { once: true });
+  window.setTimeout(() => {
+    window.removeEventListener("blur", cancel);
+    window.removeEventListener("pagehide", cancel);
+    document.removeEventListener("visibilitychange", cancel);
+    if (!cancelled && document.visibilityState === "visible" && document.hasFocus()) window.location.href = paymentStoreUrl(provider);
+  }, 2000);
+  window.location.href = app.scheme;
 }
 
 /** 송금 금액을 클립보드에 복사 (카카오페이 송금 코드는 금액을 미리 채울 수 없어서) */

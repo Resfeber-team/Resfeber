@@ -246,15 +246,15 @@ function TransferCard({ transfer: t, money, amount, editing, onEdit, onAmount, b
       {sender ? (<div className="mt-4">
           <p className="mb-1.5 px-1 text-xs font-bold text-ink-muted">{translateUI("보내는 방법")}</p>
           {hasMethod ? (<ul className={cn("divide-y divide-border/70 overflow-hidden rounded-2xl bg-fill/60 ring-1 ring-border/50", !valid && "pointer-events-none opacity-40")}>
-              {tossFxPhone && fxCurrency && (<MethodRow logo="toss-fx" title={`토스뱅크 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · ${formatPhone(tossFxPhone)}`} onOpen={() => {
+              {tossFxPhone && fxCurrency && (<MethodRow logo="toss-fx" title={`토스뱅크 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · ${formatPhone(tossFxPhone)}`} cta="토스 열기" onOpen={() => {
                     // 탭 이벤트 안에서 바로 복사·앱 열기를 해야 iOS가 막지 않는다
-                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. 토스뱅크 외화통장 → 보내기에서 ${formatPhone(tossFxPhone)}을 고르고 붙여 넣어 주세요.`);
+                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. 토스가 열리면 외화통장 → 보내기에서 ${formatPhone(tossFxPhone)}을 고르고 붙여 넣어 주세요.`);
                     openPaymentApp("toss");
-                }} onCopy={() => copyText(tossFxPhone, "받는 번호를 복사했어요.")} copyLabel="번호 복사"/>)}
-              {kbFxAccount && fxCurrency && (<MethodRow logo="kb" title={`KB 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · KB ${kbFxAccount}`} onOpen={() => {
-                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. KB스타뱅킹 외화 → 외화이체에서 KB ${kbFxAccount}로 붙여 넣어 주세요.`);
+                }}/>)}
+              {kbFxAccount && fxCurrency && (<MethodRow logo="kb" title={`KB 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · KB ${kbFxAccount}`} cta="KB 열기" onOpen={() => {
+                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. KB스타뱅킹이 열리면 외화 → 외화이체에서 KB ${kbFxAccount}로 붙여 넣어 주세요.`);
                     openPaymentApp("kb");
-                }} onCopy={() => copyText(kbFxAccount, "받는 계좌를 복사했어요.")} copyLabel="계좌 복사"/>)}
+                }}/>)}
               {toss && (mobile ? (<MethodRow logo="toss" title="토스" detail={`${won(amount)} · ${toss.bank} ${maskAccount(toss.account)}`} href={valid ? tossLink(toss.bank, toss.account, amount) : undefined} onOpen={() => copy("토스 송금 화면에 {0}이 채워져 있어요. 받는 사람을 꼭 확인해 주세요.")}/>) : (<MethodRow logo="toss" title="토스 계좌" detail={`${toss.bank} ${maskAccount(toss.account)}`} onOpen={() => copyText(`${toss.bank} ${toss.account}`, "계좌번호를 복사했어요.")} action="copy"/>))}
               {kakao && (<MethodRow logo="kakao" title="카카오페이" detail={won(amount)} href={valid ? kakaoPayLink(kakao, amount) ?? kakao : undefined} newTab onOpen={() => copy("카카오페이를 새 창으로 열었어요. 금액이 비어 있으면 {0}을 붙여 넣어 주세요.")}/>)}
             </ul>) : (<div className="flex items-center justify-between gap-2 rounded-2xl bg-fill px-3 py-3 text-xs text-ink-muted">
@@ -282,8 +282,10 @@ const LOGOS = {
     kakao: { bg: "bg-[#ffeb00]", fg: "text-[#191919]", text: "pay" },
 } as const;
 /** 보내는 방법 한 줄: 누르면 송금 앱을 열고(또는 복사), 오른쪽 작은 버튼으로 받는 번호·계좌를 복사 */
-function MethodRow({ logo, title, detail, href, newTab, onOpen, onCopy, copyLabel, action = "open" }: {
+function MethodRow({ logo, title, detail, href, newTab, onOpen, onCopy, copyLabel, cta, action = "open" }: {
     logo: keyof typeof LOGOS;
+    /** 오른쪽에 앱 색 버튼으로 보일 문구 (예: "토스 열기"). 줄 전체도 같은 동작 */
+    cta?: string;
     title: string;
     detail: string;
     href?: string;
@@ -301,7 +303,10 @@ function MethodRow({ logo, title, detail, href, newTab, onOpen, onCopy, copyLabe
         <span className="block truncate text-[14.5px] font-bold text-ink">{translateUI(title)}</span>
         <span className="block truncate text-xs text-ink-muted tabular">{translateUI(detail)}</span>
       </span>
-      {action === "copy" ? <Copy className="h-4 w-4 shrink-0 text-ink-subtle"/> : <ExternalLink className="h-4 w-4 shrink-0 text-ink-subtle"/>}
+      {cta ? (<span className={cn("flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-bold", l.bg, l.fg)}>
+          {translateUI(cta)}
+          <ExternalLink className="h-3.5 w-3.5 opacity-80"/>
+        </span>) : action === "copy" ? <Copy className="h-4 w-4 shrink-0 text-ink-subtle"/> : <ExternalLink className="h-4 w-4 shrink-0 text-ink-subtle"/>}
     </>);
     const rowClass = "flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 pr-2 text-left active:bg-black/[0.03]";
     return (<li className="flex items-center">
