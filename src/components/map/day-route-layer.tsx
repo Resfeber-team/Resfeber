@@ -43,12 +43,24 @@ function Segment({ seg, color, tone, arrows }: { seg: RouteSegment; color: strin
     </>);
 }
 
-/** 조각 경로의 가운데 지점 */
-function middle(path: LatLng[]) {
-    return path[Math.floor(path.length / 2)];
+/** 조각 경로에서 거리로 따져 가운데 지점 (점이 한쪽에 몰려 있어도 실제 중간) */
+function middle(path: LatLng[]): LatLng {
+    if (path.length < 2)
+        return path[0];
+    const dist = (a: LatLng, b: LatLng) => Math.hypot(b.lat - a.lat, (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180));
+    const parts = path.slice(1).map((p, i) => dist(path[i], p));
+    let left = parts.reduce((sum, d) => sum + d, 0) / 2;
+    for (let i = 0; i < parts.length; i++) {
+        if (left <= parts[i] && parts[i] > 0) {
+            const k = left / parts[i];
+            return { lat: path[i].lat + (path[i + 1].lat - path[i].lat) * k, lng: path[i].lng + (path[i + 1].lng - path[i].lng) * k };
+        }
+        left -= parts[i];
+    }
+    return path[path.length - 1];
 }
 
-/** 수단 배지: 전철·버스는 노선 색 알약에 노선명, 도보·차량은 걸리는 시간 */
+/** 수단 배지 (구간 가운데): 전철·버스는 노선 색 알약에 노선명, 도보·차량은 걸리는 시간 */
 function ModeBadge({ seg, color }: { seg: RouteSegment; color: string }) {
     const t = useTranslation();
     const step = seg.step;
@@ -59,7 +71,7 @@ function ModeBadge({ seg, color }: { seg: RouteSegment; color: string }) {
     const bg = transit ? transit.color ?? "#111827" : "#ffffff";
     const fg = transit ? transit.textColor ?? "#ffffff" : "#111827";
     const label = transit ? t(transit.line) : t(formatDuration(step.durationSec));
-    return (<AdvancedMarker position={transit ? seg.path[0] : middle(seg.path)} zIndex={transit ? 420 : 410} clickable={false}>
+    return (<AdvancedMarker position={middle(seg.path)} zIndex={transit ? 420 : 410} clickable={false}>
       <div className="pointer-events-none flex -translate-y-1 items-center gap-1 rounded-full py-[3px] pl-[3px] pr-2 text-[11px] font-bold leading-none shadow-[0_4px_12px_-4px_rgba(15,18,34,0.45),0_0_0_1.5px_#fff]" style={{ backgroundColor: bg, color: fg }}>
         <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full" style={{ backgroundColor: transit ? "rgba(255,255,255,0.22)" : color }}>
           <Icon weight="fill" className="h-3 w-3" style={transit ? undefined : { color: "#070B18" }}/>
