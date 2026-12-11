@@ -60,6 +60,17 @@ function middle(path: LatLng[]): LatLng {
     return path[path.length - 1];
 }
 
+/** 조각 경로가 화면에서 차지하는 길이(px) */
+function screenLength(path: LatLng[], zoom: number) {
+    if (path.length < 2)
+        return 0;
+    const lat = (path[0].lat * Math.PI) / 180;
+    let meters = 0;
+    for (let i = 1; i < path.length; i++)
+        meters += Math.hypot(path[i].lat - path[i - 1].lat, (path[i].lng - path[i - 1].lng) * Math.cos(lat)) * 111320;
+    return meters / ((156543.03 * Math.cos(lat)) / 2 ** zoom);
+}
+
 /** 수단 배지 (구간 가운데): 전철·버스는 노선 색 알약에 노선명, 도보·차량은 걸리는 시간 */
 function ModeBadge({ seg, color }: { seg: RouteSegment; color: string }) {
     const t = useTranslation();
@@ -117,9 +128,10 @@ export function DayRouteLayer({ legs, color, focus }: {
             const tone: Tone = !focused ? "normal" : focused.has(i) ? "focus" : "faded";
             // 화살표는 구간마다 가장 긴 조각 하나에만 붙여 방향만 알려 준다
             const longest = segs.reduce((best, s, j) => (s.path.length > segs[best].path.length ? j : best), 0);
-            // 수단 배지는 강조한 구간이나 충분히 확대했을 때만 (멀리서 겹쳐 보이지 않게)
+            // 수단 배지는 강조한 구간이나 충분히 확대했을 때만 (멀리서 겹쳐 보이지 않게).
+            // 화면에서 너무 짧은 조각은 배지가 장소 핀 위에 얹히므로 뺀다
             const badges = tone === "focus" || (tone === "normal" && zoom >= 14);
-            return segs.map((seg, j) => (<SegmentWithBadge key={`${i}-${j}-${tone}`} seg={seg} color={color} tone={tone} arrows={tone !== "faded" && j === longest} badge={badges && badgeWorthy(seg)}/>));
+            return segs.map((seg, j) => (<SegmentWithBadge key={`${i}-${j}-${tone}`} seg={seg} color={color} tone={tone} arrows={tone !== "faded" && j === longest} badge={badges && badgeWorthy(seg) && screenLength(seg.path, zoom) >= 90}/>));
         })}
       {legs.some((leg) => leg.route?.source === "transitous") && <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer" className="absolute bottom-[calc(var(--nav-space)+4px)] left-3 z-10 rounded-sm bg-white/70 lg:bottom-[3px] lg:left-[72px] px-1 text-[9px] leading-[14px] text-ink-subtle">Transitous · © OpenStreetMap</a>}
     </>);
