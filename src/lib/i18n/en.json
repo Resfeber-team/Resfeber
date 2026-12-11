@@ -1,4 +1,6 @@
 {
+  "토스 열기": "Open Toss",
+  "KB 열기": "Open KB",
   "{0}님에게서 {1}을 받았나요? 받은 걸로 기록하면 정산에서 빠져요.": "Did you receive {1} from {0}? Once recorded, it's removed from the settlement.",
   "{0}님이 아직 송금 수단을 등록하지 않았어요.": "{0} hasn't added a payment method yet.",
   "보내고 나면 {0}님이 받은 걸 확인해서 정산을 마쳐요.": "After you send it, {0} confirms receipt to finish the settlement.",
