@@ -121,6 +121,13 @@ export function TearLine() {
       <div className="absolute inset-x-5 top-1/2 border-t-2 border-dashed border-border"/>
     </div>);
 }
+/** 운항 정보의 터미널, 없으면 공항·편명으로 짐작한 값 */
+function terminalOf(real: string | null | undefined, airport: string, flightNumber: string) {
+    if (real)
+        return { value: /^\d+$/.test(real) ? `T${real}` : real, estimated: false };
+    const guess = estimatedTerminal(airport, flightNumber);
+    return { value: guess, estimated: Boolean(guess) };
+}
 export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, onScan, footer, }: {
     flight: Flight;
     onEdit?: () => void;
@@ -143,6 +150,8 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
     const duration = durationLabel(dep, arr);
     const from = flight.departure_airport;
     const to = flight.arrival_airport;
+    const depTerminal = terminalOf(s?.departure.terminal, from, flight.flight_number);
+    const arrTerminal = terminalOf(s?.arrival.terminal, to, flight.flight_number);
     return (<motion.article layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="overflow-hidden rounded-[28px] bg-white shadow-card">
       <header className="relative overflow-hidden px-5 pb-5 pt-4 text-white" style={{ backgroundImage: `linear-gradient(135deg, ${brand.from} 0%, ${brand.to} 100%)` }}>
         <div className="pointer-events-none absolute -right-10 -top-16 h-44 w-44 rounded-full bg-white/15 blur-2xl"/>
@@ -177,7 +186,12 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
             {translateUI(duration && <p className="text-2xs">{translateUI(duration)}</p>)}
           </div>
           <div className="min-w-0 text-right">
-            <p className="truncate text-white/75">{translateUI(airportName(to, s?.arrival.airport))}</p>
+            <p className="flex min-w-0 items-center justify-end gap-1 text-white/75">
+              <span className="truncate">{translateUI(airportName(to, s?.arrival.airport))}</span>
+              {arrTerminal.value && (<span className="tabular shrink-0 rounded-md bg-white/20 px-1.5 py-px text-[11px] font-bold text-white">
+                  {arrTerminal.value}{arrTerminal.estimated && <span className="ml-0.5 font-semibold text-white/75">{translateUI("예상")}</span>}
+                </span>)}
+            </p>
             <p className="tabular text-lg font-bold">
               {translateUI(format(arr, "HH:mm"))}
               {translateUI(differenceInCalendarDays(arr, dep) > 0 && <sup className="ml-0.5 text-2xs">+{translateUI(differenceInCalendarDays(arr, dep))}</sup>)}
@@ -189,7 +203,7 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
       <div className="px-4 pt-4">
         {/* 좁은 화면에서는 값이 잘리지 않도록 2×2 로 배치 */}
         <div className="grid grid-cols-2 gap-2 min-[440px]:grid-cols-4">
-          <Tile label={translateUI("터미널")} value={s?.departure.terminal || estimatedTerminal(flight) || "-"} hint={!s?.departure.terminal && estimatedTerminal(flight) ? translateUI("예상") : undefined} big/>
+          <Tile label={translateUI("터미널")} value={depTerminal.value || "-"} hint={depTerminal.estimated ? translateUI("예상") : undefined} big/>
           <Tile label={translateUI(gateChanged ? "게이트 변경" : "게이트")} value={s?.departure.gate || "-"} highlight={gateChanged} big/>
           <Tile label={translateUI("좌석")} value={flight.seat || "-"} big/>
           <Tile label={translateUI("탑승")} value={format(boarding, "HH:mm")} big/>

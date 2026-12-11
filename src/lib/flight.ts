@@ -111,15 +111,37 @@ export function airlineName(flight: Pick<Flight, "airline" | "flight_number">) {
   return flight.airline || airlineInfo(flight.flight_number)?.name || null;
 }
 
-/** 인천공항 제2터미널을 쓰는 항공사 (2026년 1월 아시아나 이전 기준). 나머지는 제1터미널 */
-const ICN_T2 = new Set(["KE", "OZ", "LJ", "RS", "BX", "DL", "AF", "KL", "AM", "CI", "GA", "MF", "SK"]);
+/**
+ * 공항별로 항공사가 쓰는 터미널 (운항 정보에 터미널이 오기 전 미리 보여 줄 예상값).
+ * byAirline 에 없으면 fallback, fallback 도 없으면 짐작하지 않는다.
+ * - 인천: 2026년 1월 아시아나 이전 기준 제2터미널 13개사, 나머지 제1터미널
+ * - 나리타: 확인된 한국·일본 항공사만 (이스타·제주는 제3터미널)
+ * - 간사이: 공항 안내 기준 Peach·춘추·제주항공만 제2터미널
+ * - 하네다: 국제선은 제3터미널 (ANA 일부 국제선은 제2터미널이라 짐작하지 않음)
+ */
+const TERMINALS: Record<string, { byAirline: Record<string, string | null>; fallback?: string }> = {
+  ICN: {
+    byAirline: Object.fromEntries(["KE", "OZ", "LJ", "RS", "BX", "DL", "AF", "KL", "AM", "CI", "GA", "MF", "SK"].map((c) => [c, "T2"])),
+    fallback: "T1",
+  },
+  NRT: {
+    byAirline: {
+      KE: "T1", LJ: "T1", OZ: "T1", BX: "T1", RS: "T1", NH: "T1", MM: "T1", ZG: "T1",
+      JL: "T2", TW: "T2", YP: "T2",
+      "7C": "T3", ZE: "T3", RF: "T3", GK: "T3", IJ: "T3",
+    },
+  },
+  KIX: { byAirline: { MM: "T2", "9C": "T2", "7C": "T2" }, fallback: "T1" },
+  HND: { byAirline: { NH: null }, fallback: "T3" },
+};
 
-/** 운항 정보에 터미널이 아직 없을 때 편명으로 짐작한 출발 터미널 (현재는 인천만) */
-export function estimatedTerminal(flight: Pick<Flight, "departure_airport" | "flight_number">) {
-  if (flight.departure_airport.toUpperCase() !== "ICN") return null;
-  const code = airlineCode(flight.flight_number);
+/** 운항 정보에 터미널이 아직 없을 때 공항·편명으로 짐작한 터미널 */
+export function estimatedTerminal(airport: string, flightNumber: string) {
+  const rule = TERMINALS[airport.toUpperCase()];
+  if (!rule) return null;
+  const code = airlineCode(flightNumber);
   if (!code) return null;
-  return ICN_T2.has(code) ? "T2" : "T1";
+  return code in rule.byAirline ? rule.byAirline[code] : rule.fallback ?? null;
 }
 
 export function airportName(iata: string, fallback?: string | null) {
