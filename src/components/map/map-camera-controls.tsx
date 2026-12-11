@@ -58,7 +58,7 @@ function useCameraAngles() {
   return { map, ...angles };
 }
 
-const BTN = "glass-panel press flex h-[52px] w-[52px] items-center justify-center rounded-full";
+const BTN = "solid-panel lg:glass-panel press flex h-10 w-10 items-center justify-center rounded-xl";
 const clampTilt = (t: number) => Math.max(0, Math.min(MAX_TILT, t));
 
 /** 각도 조절 모드: 켜져 있는 동안 지도를 드래그하면 좌우로 회전, 위아래로 기울어진다. */
@@ -115,19 +115,8 @@ export function MapCameraControls({ focusTarget }: {
   };
   useEffect(() => stop, []);
 
-  return (<div className="flex flex-col items-end gap-2.5">
-      <AnimatePresence initial={false}>
-        {(rotated || is3D) && (<motion.button key="compass" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} aria-label={translateUI("북쪽으로 정렬")} className={`${BTN} text-primary`} onClick={() => run({ heading: 0, tilt: 0 })}>
-            <span className="block" style={{ transform: `rotate(${-heading - 45}deg)` }}>
-              <Navigation weight="fill" className="h-5 w-5 text-red-500"/>
-            </span>
-          </motion.button>)}
-        {is3D && map && (<motion.button key="angle" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} aria-pressed={angleMode} aria-label={translateUI(angleMode ? "각도 조절 끄기" : "각도 조절 켜기")} title={translateUI("드래그해서 회전 · 기울이기")} onClick={() => setAngleMode((v) => !v)} className={`${BTN} ${angleMode ? "!bg-brand text-white ring-brand/40" : "text-primary"}`}>
-            <Move className="h-5 w-5"/>
-          </motion.button>)}
-      </AnimatePresence>
-      <AnimatePresence>{is3D && angleMode && map && <AngleOverlay key="angle-overlay" map={map} cancel={stop} onExit={exitAngle}/>}</AnimatePresence>
-      <button type="button" aria-label={translateUI(is3D ? "2D 지도로 보기" : "3D 지도로 보기")} aria-pressed={is3D} className={`${BTN} text-[13px] font-extrabold ${is3D ? "text-brand" : "text-primary"}`} onClick={() => {
+  return (<div className="flex flex-col items-end gap-1.5">
+      <button type="button" aria-label={translateUI(is3D ? "2D 지도로 보기" : "3D 지도로 보기")} aria-pressed={is3D} className={`${BTN} text-[12.5px] font-extrabold ${is3D ? "text-brand" : "text-ink"}`} onClick={() => {
           if (!map) return;
           if (is3D) run({ tilt: 0 });
           else {
@@ -139,5 +128,16 @@ export function MapCameraControls({ focusTarget }: {
         }}>
         {is3D ? "2D" : "3D"}
       </button>
+      <AnimatePresence initial={false}>
+        {(rotated || is3D) && (<motion.button key="compass" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} aria-label={translateUI("북쪽으로 정렬")} className={`${BTN} text-primary`} onClick={() => run({ heading: 0, tilt: 0 })}>
+            <span className="block" style={{ transform: `rotate(${-heading - 45}deg)` }}>
+              <Navigation weight="fill" className="h-[18px] w-[18px] text-red-500"/>
+            </span>
+          </motion.button>)}
+        {is3D && map && (<motion.button key="angle" type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={FADE} aria-pressed={angleMode} aria-label={translateUI(angleMode ? "각도 조절 끄기" : "각도 조절 켜기")} title={translateUI("드래그해서 회전 · 기울이기")} onClick={() => setAngleMode((v) => !v)} className={`${BTN} ${angleMode ? "!bg-brand text-white ring-brand/40" : "text-primary"}`}>
+            <Move className="h-[18px] w-[18px]"/>
+          </motion.button>)}
+      </AnimatePresence>
+      <AnimatePresence>{is3D && angleMode && map && <AngleOverlay key="angle-overlay" map={map} cancel={stop} onExit={exitAngle}/>}</AnimatePresence>
     </div>);
 }
