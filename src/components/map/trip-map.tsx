@@ -75,7 +75,7 @@ function MyLocationButton() {
     const translateUI = useTranslation();
     const map = useMap();
     const [busy, setBusy] = useState(false);
-    return (<button type="button" aria-label={translateUI("내 위치")} className="glass-panel press flex h-[52px] w-[52px] items-center justify-center rounded-full text-primary" onClick={() => {
+    return (<button type="button" aria-label={translateUI("내 위치")} className="solid-panel lg:glass-panel press flex h-10 w-10 items-center justify-center rounded-xl text-ink" onClick={() => {
             setBusy(true);
             navigator.geolocation?.getCurrentPosition((pos) => {
                 map?.panTo({ lat: pos.coords.latitude, lng: pos.coords.longitude });
@@ -83,7 +83,7 @@ function MyLocationButton() {
                 setBusy(false);
             }, () => setBusy(false), { enableHighAccuracy: true, timeout: 8000 });
         }}>
-      <LocateFixed weight={busy ? "fill" : "bold"} className={busy ? "h-5 w-5 animate-pulse" : "h-5 w-5"}/>
+      <LocateFixed weight={busy ? "fill" : "bold"} className={busy ? "h-[18px] w-[18px] animate-pulse text-primary" : "h-[18px] w-[18px]"}/>
     </button>);
 }
 /** 줌 임계값을 넘을 때만 리렌더 (줌 중 매 프레임 마커 전체 렌더 방지) */
@@ -248,6 +248,12 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     }, [results, inDirections]);
     // 따라가기 단계가 바뀌면 지금 장소와 다음 장소가 함께 보이게 카메라를 옮긴다
     const followLeg = following ? legs?.[follow!] ?? null : null;
+    /** 마지막으로 카메라를 맞춘 단계 (경로·이름 번역이 늦게 도착해도 같은 단계면 다시 움직이지 않는다) */
+    const fitted = useRef<string | null>(null);
+    useEffect(() => {
+        if (follow === null)
+            fitted.current = null;
+    }, [follow]);
     useEffect(() => {
         if (!map || follow === null)
             return;
@@ -255,8 +261,20 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
         if (!cur)
             return;
         const next = stops[follow + 1];
+        const step = `${follow}:${cur.marker.id}:${next?.marker.id ?? ""}`;
+        const routed = Boolean(followLeg && !followLeg.pending && followLeg.path.length);
+        if (fitted.current === `${step}:${routed}`)
+            return;
+        const sameStep = fitted.current?.startsWith(`${step}:`) ?? false;
+        fitted.current = `${step}:${routed}`;
+        if (sameStep) {
+            // 같은 단계에서 실제 경로가 늦게 도착: 화면 안에 다 보이면 그대로 둔다
+            const view = map.getBounds();
+            if (!routed || !followLeg || (view && followLeg.path.every((p) => view.contains(p))))
+                return;
+        }
         const wide = window.matchMedia("(min-width: 1024px)").matches;
-        const padding = { top: wide ? 190 : 260, bottom: wide ? 260 : 340, left: 40 + mapLeftInset(), right: wide ? 96 : 40 };
+        const padding = { top: wide ? 190 : 270, bottom: wide ? 260 : 340, left: 40 + mapLeftInset(), right: wide ? 96 : 60 };
         if (!next) {
             const h = map.getDiv().clientHeight;
             map.panTo({ lat: cur.marker.lat, lng: cur.marker.lng });
@@ -280,13 +298,26 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
     }, [following, follow, selectedId, stopOrder, stops.length]);
     /** 따라가기 중엔 지금·다음 장소만 이름을 펼쳐 가까운 핀끼리 겹치지 않게 한다 */
     const followExpanded = useMemo(() => (following ? new Set([stops[follow!]?.marker.id, stops[follow! + 1]?.marker.id].filter((id): id is string => !!id)) : null), [following, follow, stops]);
+    /** 핀 번호: 같은 장소가 하루에 두 번 나오면(숙소 등) 따라가기 중엔 지금 단계에서 가장 가까운 순번을 쓴다 */
+    const pinOrder = useMemo(() => {
+        if (follow === null)
+            return stopOrder;
+        const best = new globalThis.Map<string, number>();
+        const score = (i: number) => (i >= follow ? i - follow : 1000 + follow - i);
+        stops.forEach((s, i) => {
+            const prev = best.get(s.marker.id);
+            if (prev === undefined || score(i) < score(prev - 1))
+                best.set(s.marker.id, s.order);
+        });
+        return best;
+    }, [follow, stops, stopOrder]);
     const pickMarker = useCallback((id: string) => {
-        const order = stopOrder.get(id);
+        const order = pinOrder.get(id);
         if (follow !== null && order)
             setFollow(order - 1);
         else
             setSelectedId(id);
-    }, [follow, stopOrder]);
+    }, [follow, pinOrder]);
     // 지도 화면에서는 문서 스크롤을 막는다 (키보드·시트로 화면이 밀려 지도가 어긋나는 문제)
     useEffect(() => {
         const html = document.documentElement;
@@ -324,7 +355,7 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
       <Map reuseMaps colorScheme={mapStyle === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT} mapTypeId={mapTypeForStyle(mapStyle)} mapId={GOOGLE_MAPS_MAP_ID} defaultCenter={camera.current?.center ?? center} defaultZoom={camera.current?.zoom ?? 12} defaultTilt={camera.current?.tilt ?? 0} defaultHeading={camera.current?.heading ?? 0} onCameraChanged={e => { camera.current = {center:e.detail.center, zoom:e.detail.zoom, tilt:e.detail.tilt, heading:e.detail.heading}; }} renderingType={RenderingType.VECTOR} headingInteractionEnabled tiltInteractionEnabled gestureHandling="greedy" disableDefaultUI clickableIcons={false} className="map-canvas" onClick={() => {
             setSelectedId(null);
         }}>
-        {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={stopOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={stops.length ? zoomedOut : compact} expanded={followExpanded} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}
+        {!inDirections && <ClusteredMarkers markers={visible} selectedId={following && !selectedId ? stops[follow!].marker.id : selectedId} stopOrder={pinOrder} orderColor={dayIndex >= 0 ? dayColor(dayIndex) : undefined} onSelect={pickMarker} compact={stops.length ? zoomedOut : compact} expanded={followExpanded} dimmed={Boolean(results)} clusterStops={zoomedOut && !stops.length}/>}
         {translateUI(!inDirections &&
             results?.places.map((p, i) => (<AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} zIndex={i === activeResult ? 2000 : 1500} onClick={() => {
                     setActiveResult(i);
@@ -371,13 +402,18 @@ export function TripMap({ extensions, addPreset, onAddPresetConsumed, directionT
                   </button>
                 </motion.div>))}
             </AnimatePresence>
+            {/* 지도 버튼: 카카오맵·네이버지도처럼 오른쪽 위에 작은 버튼으로 */}
+            <div className="mt-2 flex justify-end">
+              <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+                <MapCameraControls focusTarget={focusTarget}/>
+                <MyLocationButton />
+              </div>
+            </div>
           </motion.div>)}
       </AnimatePresence>
 
       {translateUI(!inDirections && !results && (<div className={following ? "absolute bottom-nav-offset right-3 z-10 hidden flex-col items-end gap-2.5 lg:flex" : "absolute bottom-nav-offset right-3 z-10 flex flex-col items-end gap-2.5"}>
           <Suspense fallback={null}><AssistantFab/></Suspense>
-          <MapCameraControls focusTarget={focusTarget}/>
-          <MyLocationButton />
           <button type="button" aria-label={translateUI(menuOpen ? "지도 메뉴 닫기" : "지도 메뉴 열기")} aria-expanded={menuOpen} className="press flex h-[52px] w-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_12px_28px_-10px_rgba(59,130,246,0.85)]" onClick={() => {
                 setMenuOpen((v) => !v);
             }}>
