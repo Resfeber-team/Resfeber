@@ -7,7 +7,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { Airplane, CalendarPlus, Expand, Pencil, Scan, Trash2 } from "@/components/icons";
 import { BarcodeView } from "@/components/flights/barcode-view";
 import { useNow } from "@/components/flights/flight-status";
-import { airlineInfo, airlineName, airportName, cabinLabel, effectiveDeparture, statusOf } from "@/lib/flight";
+import { airlineInfo, airlineName, airportName, cabinLabel, effectiveDeparture, estimatedTerminal, statusOf } from "@/lib/flight";
 import { cn } from "@/lib/utils";
 import type { Flight } from "@/types/db";
 const BRAND = { from: "#4F46E5", to: "#38BDF8" };
@@ -94,15 +94,17 @@ function FlightPath({ progress }: {
       </motion.span>}
     </div>);
 }
-function Tile({ label, value, highlight, big }: {
+function Tile({ label, value, highlight, big, hint }: {
     label: string;
+    /** 라벨 옆 작은 표시 (예: 짐작한 값일 때 "예상") */
+    hint?: string;
     value: React.ReactNode;
     highlight?: boolean;
     big?: boolean;
 }) {
     const translateUI = useTranslation();
     return (<div className={cn("min-w-0 rounded-2xl px-2.5 py-2 transition-colors min-[440px]:py-2.5", highlight ? "bg-warning/10 ring-2 ring-warning" : "bg-fill")}>
-      <p className={cn("text-2xs font-semibold", highlight ? "text-warning" : "text-ink-muted")}>{translateUI(label)}</p>
+      <p className={cn("truncate text-2xs font-semibold", highlight ? "text-warning" : "text-ink-muted")}>{translateUI(label)}{hint && <span className="ml-1 rounded bg-ink/[0.06] px-1 py-px text-[10px] font-bold text-ink-subtle">{hint}</span>}</p>
       <p className={cn("tabular truncate font-extrabold tracking-tight", big ? "text-2xl min-[440px]:text-xl" : "text-lg", value === "-" && "text-ink-subtle")}>{translateUI(value)}</p>
     </div>);
 }
@@ -187,7 +189,7 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
       <div className="px-4 pt-4">
         {/* 좁은 화면에서는 값이 잘리지 않도록 2×2 로 배치 */}
         <div className="grid grid-cols-2 gap-2 min-[440px]:grid-cols-4">
-          <Tile label={translateUI("터미널")} value={s?.departure.terminal || "-"} big/>
+          <Tile label={translateUI("터미널")} value={s?.departure.terminal || estimatedTerminal(flight) || "-"} hint={!s?.departure.terminal && estimatedTerminal(flight) ? translateUI("예상") : undefined} big/>
           <Tile label={translateUI(gateChanged ? "게이트 변경" : "게이트")} value={s?.departure.gate || "-"} highlight={gateChanged} big/>
           <Tile label={translateUI("좌석")} value={flight.seat || "-"} big/>
           <Tile label={translateUI("탑승")} value={format(boarding, "HH:mm")} big/>

@@ -111,6 +111,17 @@ export function airlineName(flight: Pick<Flight, "airline" | "flight_number">) {
   return flight.airline || airlineInfo(flight.flight_number)?.name || null;
 }
 
+/** 인천공항 제2터미널을 쓰는 항공사 (2026년 1월 아시아나 이전 기준). 나머지는 제1터미널 */
+const ICN_T2 = new Set(["KE", "OZ", "LJ", "RS", "BX", "DL", "AF", "KL", "AM", "CI", "GA", "MF", "SK"]);
+
+/** 운항 정보에 터미널이 아직 없을 때 편명으로 짐작한 출발 터미널 (현재는 인천만) */
+export function estimatedTerminal(flight: Pick<Flight, "departure_airport" | "flight_number">) {
+  if (flight.departure_airport.toUpperCase() !== "ICN") return null;
+  const code = airlineCode(flight.flight_number);
+  if (!code) return null;
+  return ICN_T2.has(code) ? "T2" : "T1";
+}
+
 export function airportName(iata: string, fallback?: string | null) {
   return AIRPORTS[iata.toUpperCase()] ?? fallback ?? null;
 }
