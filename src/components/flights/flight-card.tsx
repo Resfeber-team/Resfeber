@@ -72,9 +72,9 @@ function Tile({ label, value, highlight, big }: {
     big?: boolean;
 }) {
     const translateUI = useTranslation();
-    return (<div className={cn("min-w-0 rounded-2xl px-2.5 py-2 transition-colors min-[420px]:px-3 min-[420px]:py-2.5", highlight ? "bg-warning/10 ring-2 ring-warning" : "bg-fill")}>
+    return (<div className={cn("min-w-0 rounded-2xl px-2.5 py-2 transition-colors min-[440px]:py-2.5", highlight ? "bg-warning/10 ring-2 ring-warning" : "bg-fill")}>
       <p className={cn("text-2xs font-semibold", highlight ? "text-warning" : "text-ink-muted")}>{translateUI(label)}</p>
-      <p className={cn("tabular truncate font-extrabold tracking-tight", big ? "text-xl min-[420px]:text-2xl" : "text-lg", value === "-" && "text-ink-subtle")}>{translateUI(value)}</p>
+      <p className={cn("tabular truncate font-extrabold tracking-tight", big ? "text-2xl min-[440px]:text-xl" : "text-lg", value === "-" && "text-ink-subtle")}>{translateUI(value)}</p>
     </div>);
 }
 function Notch({ side }: {
@@ -157,7 +157,7 @@ export function FlightCard({ flight, onEdit, onDelete, onShowPass, onCalendar, o
 
       <div className="px-4 pt-4">
         {/* 좁은 화면에서는 값이 잘리지 않도록 2×2 로 배치 */}
-        <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 min-[440px]:grid-cols-4">
           <Tile label={translateUI("터미널")} value={s?.departure.terminal || "-"} big/>
           <Tile label={translateUI(gateChanged ? "게이트 변경" : "게이트")} value={s?.departure.gate || "-"} highlight={gateChanged} big/>
           <Tile label={translateUI("좌석")} value={flight.seat || "-"} big/>
