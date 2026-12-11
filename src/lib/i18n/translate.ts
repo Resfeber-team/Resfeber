@@ -33,8 +33,13 @@ export function translateValue<T>(value:T, language:Language):T {
   value = decodeEntities(value) as T;
   if(language==="ko"||!dictionaries[language]||!/[가-힣]/.test(value as string))return value;
   const key=(value as string).trim().replace(/\s+/g," ");
-  const place=placeNames[language]?.[key];
-  if(place)return place as T;
+  const names=placeNames[language];
+  if(names){
+    if(names[key])return names[key] as T;
+    // "장소 이름 (메모)"처럼 장소 이름 뒤에 덧붙인 제목은 앞부분만 바꾼다
+    const m=/^(.+?)\s*([(（·-].*)$/.exec(key);
+    if(m&&names[m[1].trim()])return `${names[m[1].trim()]} ${m[2]}` as T;
+  }
   const date = localizeDate(key, language);
   const pad = (output:string) => ((value as string).match(/^\s*/)?.[0] ?? "") + output + ((value as string).match(/\s*$/)?.[0] ?? "");
   if (date !== key) return pad(date) as T;
