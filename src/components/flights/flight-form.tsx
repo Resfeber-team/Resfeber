@@ -176,7 +176,8 @@ export function FlightFormSheet({ open, onOpenChange, flight, scan, onScan, onSa
         const title = `${payload.flight_number} ${payload.departure_airport} → ${payload.arrival_airport}`;
         let saved: Flight | null = null;
         if (flight) {
-            const changedFlight = flight.flight_number !== payload.flight_number || localDate(flight.departure_time) !== localDate(payload.departure_time);
+            // 편명이나 출발 시각이 바뀌면 이전 운항 정보(예정·지연 시각, 게이트)는 맞지 않으니 비우고 다시 조회한다
+            const changedFlight = flight.flight_number !== payload.flight_number || new Date(flight.departure_time).getTime() !== new Date(payload.departure_time).getTime();
             const { data, error } = await supabase
                 .from("flights")
                 .update(changedFlight ? { ...payload, status_json: null, status_checked_at: null } : payload)
