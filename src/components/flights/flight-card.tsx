@@ -2,7 +2,8 @@
 import { useTranslation } from "@/components/i18n/language-provider";
 import { differenceInCalendarDays, differenceInMinutes, format } from "date-fns";
 import { ko } from "date-fns/locale";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { Airplane, CalendarPlus, Expand, Pencil, Scan, Trash2 } from "@/components/icons";
 import { BarcodeView } from "@/components/flights/barcode-view";
 import { useNow } from "@/components/flights/flight-status";
@@ -45,24 +46,52 @@ export function FlightCountdown({ flight, className }: {
     </span>);
 }
 /** 출발 → 도착 사이를 비행기가 포물선으로 지나가는 경로 */
+const PATH_H = 32;
+/** 경로 위 t(0~1) 지점의 높이(px). SVG 의 M0 26 Q50 -14 100 26 곡선과 같은 식 */
+const pathY = (t: number) => ((26 - 80 * t * (1 - t)) * PATH_H) / 30;
 function FlightPath({ progress }: {
     progress: number | null;
 }) {
-    const samples = Array.from({ length: 11 }, (_, i) => i / 10);
-    const y = (t: number) => 26 - 4 * 20 * t * (1 - t);
-    const angle = (t: number) => (Math.atan2(-(80 - 160 * t), 130) * 180) / Math.PI;
-    const plane = (t: number) => ({ left: `${t * 100}%`, top: y(t), rotate: angle(t) });
-    return (<div className="relative h-8 w-full">
+    const box = useRef<HTMLDivElement>(null);
+    const [w, setW] = useState(0);
+    const reduce = useReducedMotion();
+    const t = useMotionValue(progress ?? 0);
+    useEffect(() => {
+        const el = box.current;
+        if (!el)
+            return;
+        const ro = new ResizeObserver(() => setW(el.clientWidth));
+        ro.observe(el);
+        setW(el.clientWidth);
+        return () => ro.disconnect();
+    }, []);
+    // 한 번의 이징으로 처음부터 끝까지 이어서 날린다 (구간마다 끊기지 않게)
+    useEffect(() => {
+        if (progress !== null) {
+            const c = animate(t, progress, { duration: 0.6, ease: "easeOut" });
+            return () => c.stop();
+        }
+        if (reduce) {
+            t.set(0.5);
+            return;
+        }
+        const c = animate(t, [0, 1], { duration: 3.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2 });
+        return () => c.stop();
+    }, [progress, reduce, t]);
+    const x = useTransform(t, (v) => v * w);
+    const y = useTransform(t, pathY);
+    // 화면 비율에 맞춘 실제 진행 방향 (곡선의 기울기)
+    const rotate = useTransform(t, (v) => (Math.atan2(((-80 + 160 * v) * PATH_H) / 30, w || 1) * 180) / Math.PI);
+    const fade = useTransform(t, [0, 0.06, 0.94, 1], [0, 1, 1, 0]);
+    return (<div ref={box} className="relative w-full" style={{ height: PATH_H }}>
       <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         <path d="M0 26 Q50 -14 100 26" fill="none" stroke="white" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 4" vectorEffect="non-scaling-stroke"/>
       </svg>
       <span className="absolute -left-1 bottom-0 h-2 w-2 rounded-full bg-white"/>
       <span className="absolute -right-1 bottom-0 h-2 w-2 rounded-full border-2 border-white"/>
-      <motion.span className="absolute -ml-2.5 -mt-2.5 flex h-5 w-5 items-center justify-center text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)]" initial={plane(progress ?? 0)} animate={progress !== null
-            ? plane(progress)
-            : { left: samples.map((t) => `${t * 100}%`), top: samples.map(y), rotate: samples.map(angle), opacity: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] }} transition={progress !== null ? { duration: 0.6 } : { duration: 3.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.4 }}>
+      {w > 0 && <motion.span className="absolute left-0 top-0 -ml-2.5 -mt-2.5 flex h-5 w-5 items-center justify-center text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)] will-change-transform" style={{ x, y, rotate, opacity: progress === null && !reduce ? fade : 1 }}>
         <Airplane className="h-5 w-5 rotate-90"/>
-      </motion.span>
+      </motion.span>}
     </div>);
 }
 function Tile({ label, value, highlight, big }: {
