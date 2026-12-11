@@ -6,6 +6,15 @@ type Pattern = {regex:RegExp;value:string};
 // 번역 사전은 필요한 언어만 등록한다 (한국어 사용자는 사전을 받지 않음)
 const dictionaries: Partial<Record<Language, Dictionary>> = {};
 const patterns: Partial<Record<Language, Pattern[]>> = {};
+// 장소 이름 번역 (저장된 한국어 이름 → 현지·영문 이름). Google 장소 정보에서 받아 채운다
+const placeNames: Partial<Record<Language, Dictionary>> = {};
+export function registerPlaceNames(language:Language, entries:Dictionary){
+  if(language==="ko")return false;
+  const dict=(placeNames[language]??={});
+  let changed=false;
+  for(const [k,v] of Object.entries(entries)){const key=k.trim().replace(/\s+/g," ");if(key&&v&&dict[key]!==v){dict[key]=v;changed=true;}}
+  return changed;
+}
 export function hasDictionary(language:Language){ return language==="ko"||Boolean(dictionaries[language]); }
 export function registerDictionary(language:Language, entries:Dictionary){
   if(language==="ko"||dictionaries[language])return;
@@ -24,6 +33,8 @@ export function translateValue<T>(value:T, language:Language):T {
   value = decodeEntities(value) as T;
   if(language==="ko"||!dictionaries[language]||!/[가-힣]/.test(value as string))return value;
   const key=(value as string).trim().replace(/\s+/g," ");
+  const place=placeNames[language]?.[key];
+  if(place)return place as T;
   const date = localizeDate(key, language);
   const pad = (output:string) => ((value as string).match(/^\s*/)?.[0] ?? "") + output + ((value as string).match(/\s*$/)?.[0] ?? "");
   if (date !== key) return pad(date) as T;
