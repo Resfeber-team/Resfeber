@@ -47,7 +47,7 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
         const key = `${t.from}:${t.to}`;
         if (!validAmount(amount, t.amount))
             return void toast.error(translateUI("송금액은 1원 이상, 남은 금액 이하로 입력해 주세요."));
-        if (!window.confirm(translateUI(`${memberName(t.from)} → ${memberName(t.to)} ${formatMoney(amount, "KRW")} 송금이 실제로 완료됐나요?`)))
+        if (!window.confirm(translateUI(`${memberName(t.from)}님에게서 ${formatMoney(amount, "KRW")}을 받았나요? 받은 걸로 기록하면 정산에서 빠져요.`)))
             return;
         pending.current = true;
         setBusy(key);
@@ -80,7 +80,7 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
                 return next;
             });
             setEditing(null);
-            toast.success(translateUI("송금 완료로 기록했어요."));
+            toast.success(translateUI("받은 걸로 기록했어요."));
         }
         catch {
             toast.error(translateUI("기록하지 못했어요. 다시 시도해 주세요."));
@@ -148,7 +148,7 @@ export function SettleSheet({ open, onOpenChange, transfers }: {
               </section>)}
           </>))}
         <div className="flex items-center justify-between gap-3 rounded-xl bg-fill px-3 py-2.5 text-xs text-ink-muted">
-          <span>{translateUI(displayCurrency !== "KRW" ? "송금과 완료 기록은 원화 기준이에요." : "실제로 보낸 뒤에 완료를 눌러 주세요.")}</span>
+          <span>{translateUI(displayCurrency !== "KRW" ? "송금과 완료 기록은 원화 기준이에요." : "받는 사람이 입금을 확인하면 정산이 끝나요.")}</span>
           <Link href={`/trips/${trip.id}/more/settings#payment`} className="shrink-0 font-semibold text-primary">{translateUI("내 송금 앱 등록")}</Link>
         </div>
         <Button variant="outline" className="w-full" onClick={share}>
@@ -204,16 +204,20 @@ function TransferCard({ transfer: t, money, amount, editing, onEdit, onAmount, b
             ? toast.success(translateUI(then ?? "금액 {0}을 복사했어요.").replace("{0}", won(amount)), { duration: 6000 })
             : toast.error(translateUI("금액을 복사하지 못했어요. 송금 앱에서 {0}을 직접 입력해 주세요.").replace("{0}", won(amount))));
     };
-    // 토스뱅크 외화통장으로 여행지 통화(엔화 등) 보내기: 받는 사람이 번호를 등록했을 때만
-    const fxPhone = to?.profile?.tossbank_fx_phone ?? null;
+    // 여행지 통화(엔화 등)로 외화통장끼리 보내기: 받는 사람이 등록한 것만
     const fxCurrency = (TOSS_FX_CURRENCIES as readonly string[]).includes(trip.currency) ? trip.currency : null;
     const fxAmount = fxCurrency && valid ? convert(amount, "KRW", fxCurrency) : NaN;
-    const fx = sender && fxPhone && fxCurrency && Number.isFinite(fxAmount) && fxAmount > 0 ? { phone: fxPhone, currency: fxCurrency, amount: fxAmount, text: fxAmountText(fxAmount, fxCurrency) } : null;
+    const fxReady = sender && fxCurrency && Number.isFinite(fxAmount) && fxAmount > 0;
+    const fxText = fxReady ? fxAmountText(fxAmount, fxCurrency) : "";
+    const fxLabel = fxReady ? `≈ ${formatMoney(fxAmount, fxCurrency)}` : "";
+    const tossFxPhone = fxReady ? to?.profile?.tossbank_fx_phone ?? null : null;
+    const kbFxAccount = fxReady ? to?.profile?.kb_fx_account ?? null : null;
     const copyText = (text: string, done: string) => {
         void navigator.clipboard.writeText(text).then(() => toast.success(translateUI(done), { duration: 6000 }), () => toast.error(translateUI("복사하지 못했어요.")));
     };
     const other = sender ? t.to : t.from;
     const otherMember = memberById(other);
+    const hasMethod = Boolean(toss || kakao || tossFxPhone || kbFxAccount);
     return (<div className="rounded-3xl bg-white p-4 shadow-card ring-1 ring-border/60">
       <div className="flex items-center gap-3">
         <UserAvatar id={other} name={otherMember?.profile?.display_name} src={otherMember?.profile?.avatar_url} size={40}/>
@@ -239,46 +243,71 @@ function TransferCard({ transfer: t, money, amount, editing, onEdit, onAmount, b
           <AmountKeypad decimals={0} onKey={(k) => onAmount(applyKey(amount ? String(amount) : "", k, 0))}/>
         </div>)}
 
-      <div className="mt-4 flex flex-col gap-2">
-        {sender && (toss || kakao) && (<div className={cn("grid gap-2", toss && kakao ? "grid-cols-2" : "grid-cols-1")}>
-            {toss && (mobile ? (<a href={valid ? tossLink(toss.bank, toss.account, amount) : undefined} aria-disabled={!valid} onClick={() => valid && copy("토스 송금 화면에 {0}이 채워져 있어요. 받는 사람을 꼭 확인해 주세요.")} className={cn("flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[#0064ff] text-[15px] font-bold text-white active:scale-[0.98]", !valid && "pointer-events-none opacity-40")}>
-                  {translateUI("토스로 보내기")}
-                  <ExternalLink className="h-4 w-4 opacity-80"/>
-                </a>) : (<button type="button" onClick={() => void navigator.clipboard.writeText(`${toss.bank} ${toss.account}`).then(() => toast.success(translateUI("계좌번호를 복사했어요.")), () => toast.error(translateUI("복사하지 못했어요.")))} className="flex h-12 flex-col items-center justify-center rounded-2xl bg-[#0064ff]/10 text-[#0064ff] active:scale-[0.98]">
-                  <span className="text-sm font-bold">{translateUI("토스 계좌 복사")}</span>
-                  <span className="text-[11px] font-medium opacity-80">{translateUI(`${toss.bank} ${maskAccount(toss.account)}`)}</span>
-                </button>))}
-            {kakao && (<a href={valid ? kakaoPayLink(kakao, amount) ?? kakao : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!valid} onClick={() => valid && copy("카카오페이를 새 창으로 열었어요. 금액이 비어 있으면 {0}을 붙여 넣어 주세요.")} className={cn("flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-[#ffeb00] text-[15px] font-bold text-[#191919] active:scale-[0.98]", !valid && "pointer-events-none opacity-40")}>
-                {translateUI("카카오페이로 보내기")}
-                <ExternalLink className="h-4 w-4 opacity-70"/>
-              </a>)}
-          </div>)}
-        {fx && (<div className="rounded-2xl bg-[#0064ff]/[0.06] p-3 ring-1 ring-[#0064ff]/15">
-            <p className="text-xs font-bold text-[#0064ff]">{translateUI(`토스뱅크 외화통장으로 ${fxCurrencyName(fx.currency)} 보내기`)}</p>
-            <p className="mt-1 text-[24px] font-extrabold leading-tight tracking-tight tabular">≈ {formatMoney(fx.amount, fx.currency)}</p>
-            <p className="mt-0.5 text-[11.5px] text-ink-muted">{translateUI("오늘 환율 기준")} · {translateUI("받는 번호")} <span className="font-semibold text-ink tabular">{formatPhone(fx.phone)}</span></p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => copyText(fx.text, `${formatMoney(fx.amount, fx.currency)}을 복사했어요.`)} className="flex h-10 items-center justify-center gap-1 rounded-xl bg-white text-xs font-bold text-ink ring-1 ring-border/70 active:scale-[0.98]"><Copy className="h-3.5 w-3.5"/>{translateUI("금액 복사")}</button>
-              <button type="button" onClick={() => copyText(fx.phone, "번호를 복사했어요.")} className="flex h-10 items-center justify-center gap-1 rounded-xl bg-white text-xs font-bold text-ink ring-1 ring-border/70 active:scale-[0.98]"><Copy className="h-3.5 w-3.5"/>{translateUI("번호 복사")}</button>
-            </div>
-            <button type="button" onClick={() => {
-                // 탭 이벤트 안에서 바로 복사·앱 열기를 해야 iOS가 막지 않는다
-                copyText(fx.text, `${formatMoney(fx.amount, fx.currency)}을 복사했어요. 외화통장 → 보내기에서 ${formatPhone(fx.phone)}을 고르고 붙여 넣어 주세요.`);
-                openPaymentApp("toss");
-            }} className="mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#0064ff] text-sm font-bold text-white active:scale-[0.98]">
-              {translateUI(`토스에서 ${fxCurrencyName(fx.currency)}로 보내기`)}
-              <ExternalLink className="h-4 w-4 opacity-80"/>
-            </button>
-            <p className="mt-2 text-[11px] leading-relaxed text-ink-subtle">{translateUI("토스 앱에서 토스뱅크 외화통장 → 보내기 → 받는 번호를 고르고 금액을 붙여 넣으면 돼요. 보낸 뒤 아래에서 기록해 주세요.")}</p>
-          </div>)}
-        {sender && !toss && !kakao && !fx && (<div className="flex items-center justify-between gap-2 rounded-2xl bg-fill px-3 py-3 text-xs text-ink-muted">
-            <span>{translateUI(`${memberName(t.to)}님이 아직 송금 앱을 등록하지 않았어요.`)}</span>
-            <button type="button" disabled={!valid} onClick={() => copy()} className="flex shrink-0 items-center gap-1 font-bold text-primary disabled:opacity-40"><Copy className="h-3.5 w-3.5"/>{translateUI("금액 복사")}</button>
-          </div>)}
-        <Button size="lg" variant={sender ? "soft" : "default"} className="w-full" disabled={disabled || !valid} onClick={() => onDone(amount)}>
-          <Check />
-          {translateUI(busy ? "기록 중…" : sender ? `${won(Math.max(0, amount))} 보냈어요` : `${won(Math.max(0, amount))} 받았어요`)}
-        </Button>
-      </div>
+      {sender ? (<div className="mt-4">
+          <p className="mb-1.5 px-1 text-xs font-bold text-ink-muted">{translateUI("보내는 방법")}</p>
+          {hasMethod ? (<ul className={cn("divide-y divide-border/70 overflow-hidden rounded-2xl bg-fill/60 ring-1 ring-border/50", !valid && "pointer-events-none opacity-40")}>
+              {tossFxPhone && fxCurrency && (<MethodRow logo="toss-fx" title={`토스뱅크 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · ${formatPhone(tossFxPhone)}`} onOpen={() => {
+                    // 탭 이벤트 안에서 바로 복사·앱 열기를 해야 iOS가 막지 않는다
+                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. 토스뱅크 외화통장 → 보내기에서 ${formatPhone(tossFxPhone)}을 고르고 붙여 넣어 주세요.`);
+                    openPaymentApp("toss");
+                }} onCopy={() => copyText(tossFxPhone, "받는 번호를 복사했어요.")} copyLabel="번호 복사"/>)}
+              {kbFxAccount && fxCurrency && (<MethodRow logo="kb" title={`KB 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · KB ${kbFxAccount}`} onOpen={() => {
+                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. KB스타뱅킹 외화 → 외화이체에서 KB ${kbFxAccount}로 붙여 넣어 주세요.`);
+                    openPaymentApp("kb");
+                }} onCopy={() => copyText(kbFxAccount, "받는 계좌를 복사했어요.")} copyLabel="계좌 복사"/>)}
+              {toss && (mobile ? (<MethodRow logo="toss" title="토스" detail={`${won(amount)} · ${toss.bank} ${maskAccount(toss.account)}`} href={valid ? tossLink(toss.bank, toss.account, amount) : undefined} onOpen={() => copy("토스 송금 화면에 {0}이 채워져 있어요. 받는 사람을 꼭 확인해 주세요.")}/>) : (<MethodRow logo="toss" title="토스 계좌" detail={`${toss.bank} ${maskAccount(toss.account)}`} onOpen={() => copyText(`${toss.bank} ${toss.account}`, "계좌번호를 복사했어요.")} action="copy"/>))}
+              {kakao && (<MethodRow logo="kakao" title="카카오페이" detail={won(amount)} href={valid ? kakaoPayLink(kakao, amount) ?? kakao : undefined} newTab onOpen={() => copy("카카오페이를 새 창으로 열었어요. 금액이 비어 있으면 {0}을 붙여 넣어 주세요.")}/>)}
+            </ul>) : (<div className="flex items-center justify-between gap-2 rounded-2xl bg-fill px-3 py-3 text-xs text-ink-muted">
+              <span>{translateUI(`${memberName(t.to)}님이 아직 송금 수단을 등록하지 않았어요.`)}</span>
+              <button type="button" disabled={!valid} onClick={() => copy()} className="flex shrink-0 items-center gap-1 font-bold text-primary disabled:opacity-40"><Copy className="h-3.5 w-3.5"/>{translateUI("금액 복사")}</button>
+            </div>)}
+          <p className="mt-2.5 flex items-start gap-1.5 px-1 text-[11.5px] leading-relaxed text-ink-subtle">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0"/>
+            {translateUI(`보내고 나면 ${memberName(t.to)}님이 받은 걸 확인해서 정산을 마쳐요.`)}
+          </p>
+        </div>) : (<div className="mt-4">
+          <Button size="lg" className="w-full" disabled={disabled || !valid} onClick={() => onDone(amount)}>
+            <Check />
+            {translateUI(busy ? "기록 중…" : `${won(Math.max(0, amount))} 받았어요`)}
+          </Button>
+          <p className="mt-2 px-1 text-center text-[11.5px] text-ink-subtle">{translateUI("입금을 확인한 뒤 눌러 주세요. 일부만 받았으면 금액을 고쳐서 눌러요.")}</p>
+        </div>)}
     </div>);
+}
+
+const LOGOS = {
+    toss: { bg: "bg-[#0064ff]", fg: "text-white", text: "toss" },
+    "toss-fx": { bg: "bg-[#0064ff]", fg: "text-white", text: "¥$" },
+    kb: { bg: "bg-[#ffbc00]", fg: "text-[#3e3a39]", text: "KB" },
+    kakao: { bg: "bg-[#ffeb00]", fg: "text-[#191919]", text: "pay" },
+} as const;
+/** 보내는 방법 한 줄: 누르면 송금 앱을 열고(또는 복사), 오른쪽 작은 버튼으로 받는 번호·계좌를 복사 */
+function MethodRow({ logo, title, detail, href, newTab, onOpen, onCopy, copyLabel, action = "open" }: {
+    logo: keyof typeof LOGOS;
+    title: string;
+    detail: string;
+    href?: string;
+    newTab?: boolean;
+    onOpen: () => void;
+    onCopy?: () => void;
+    copyLabel?: string;
+    action?: "open" | "copy";
+}) {
+    const translateUI = useTranslation();
+    const l = LOGOS[logo];
+    const body = (<>
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold", l.bg, l.fg)} aria-hidden>{l.text}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14.5px] font-bold text-ink">{translateUI(title)}</span>
+        <span className="block truncate text-xs text-ink-muted tabular">{translateUI(detail)}</span>
+      </span>
+      {action === "copy" ? <Copy className="h-4 w-4 shrink-0 text-ink-subtle"/> : <ExternalLink className="h-4 w-4 shrink-0 text-ink-subtle"/>}
+    </>);
+    const rowClass = "flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 pr-2 text-left active:bg-black/[0.03]";
+    return (<li className="flex items-center">
+      {href ? (<a href={href} target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined} onClick={onOpen} className={rowClass}>{body}</a>) : (<button type="button" onClick={onOpen} className={rowClass}>{body}</button>)}
+      {onCopy && (<button type="button" onClick={onCopy} aria-label={translateUI(copyLabel ?? "복사")} className="mr-2 flex h-9 shrink-0 items-center gap-1 rounded-full bg-white px-2.5 text-[11.5px] font-bold text-ink ring-1 ring-border/70 active:scale-95">
+          <Copy className="h-3.5 w-3.5"/>{translateUI(copyLabel ?? "복사")}
+        </button>)}
+    </li>);
 }

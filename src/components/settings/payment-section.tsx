@@ -13,7 +13,7 @@ import { TOSS_BANKS, formatPhone, maskAccount, normalizeAccount, normalizePhone,
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type Provider = "toss" | "kakao" | "fx";
+type Provider = "toss" | "kakao" | "fx" | "kbfx";
 
 const KAKAO_STEPS = [
   "카카오톡이 열리면 아래 '더보기(…)' 탭으로 가요.",
@@ -24,10 +24,10 @@ const KAKAO_STEPS = [
 function Logo({ provider }: { provider: Provider }) {
   return (
     <span
-      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold", provider === "kakao" ? "bg-[#ffeb00] text-[#191919]" : "bg-[#0064ff] text-white")}
+      className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold", provider === "kakao" ? "bg-[#ffeb00] text-[#191919]" : provider === "kbfx" ? "bg-[#ffbc00] text-[#3e3a39]" : "bg-[#0064ff] text-white")}
       aria-hidden
     >
-      {provider === "toss" ? "toss" : provider === "fx" ? "¥$" : "pay"}
+      {provider === "toss" ? "toss" : provider === "fx" ? "¥$" : provider === "kbfx" ? "KB" : "pay"}
     </span>
   );
 }
@@ -39,11 +39,13 @@ export function PaymentSection() {
   const [toss, setToss] = useState({ bank: profile.toss_bank ?? null, account: profile.toss_account ?? null });
   const [kakao, setKakao] = useState(profile.kakaopay_code ?? null);
   const [fxPhone, setFxPhone] = useState(profile.tossbank_fx_phone ?? null);
+  const [kbFx, setKbFx] = useState(profile.kb_fx_account ?? null);
   const legacyTossId = profile.toss_id && !toss.account ? profile.toss_id : null;
   // 다른 기기·화면에서 바뀐 등록 상태 반영
   useEffect(() => setToss({ bank: profile.toss_bank ?? null, account: profile.toss_account ?? null }), [profile.toss_bank, profile.toss_account]);
   useEffect(() => setKakao(profile.kakaopay_code ?? null), [profile.kakaopay_code]);
   useEffect(() => setFxPhone(profile.tossbank_fx_phone ?? null), [profile.tossbank_fx_phone]);
+  useEffect(() => setKbFx(profile.kb_fx_account ?? null), [profile.kb_fx_account]);
 
   const [active, setActive] = useState<Provider | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,29 @@ export function PaymentSection() {
               onSave={async (phone) => {
                 const ok = await update({ tossbank_fx_phone: phone }, "외화 받을 번호를 등록했어요.");
                 if (ok) setFxPhone(phone);
+              }}
+            />
+          )}
+        </div>
+
+        {/* KB국민은행 외화통장: 계좌번호로 엔화 등 외화 받기 */}
+        <div className="py-3">
+          <Row
+            provider="kbfx"
+            label={t("KB국민은행 외화통장")}
+            status={kbFx ? `KB ${maskAccount(kbFx)}` : null}
+            open={active === "kbfx"}
+            busy={busy}
+            onToggle={() => setActive(active === "kbfx" ? null : "kbfx")}
+            onRemove={kbFx ? () => update({ kb_fx_account: null }, "연결을 해제했어요.").then((ok) => ok && setKbFx(null)) : undefined}
+          />
+          {active === "kbfx" && (
+            <KbFxForm
+              busy={busy}
+              initial={kbFx}
+              onSave={async (account) => {
+                const ok = await update({ kb_fx_account: account }, "외화 받을 KB 계좌를 등록했어요.");
+                if (ok) setKbFx(account);
               }}
             />
           )}
@@ -250,6 +275,35 @@ function FxForm({ busy, initial, onSave }: { busy: boolean; initial: string | nu
       <Button className="mt-3 w-full" disabled={busy || !digits} onClick={() => digits && onSave(digits)}>
         {busy ? <Loader2 className="animate-spin" /> : null}
         {t("외화 받을 번호 저장")}
+      </Button>
+    </div>
+  );
+}
+
+function KbFxForm({ busy, initial, onSave }: { busy: boolean; initial: string | null; onSave: (account: string) => void }) {
+  const t = useTranslation();
+  const [account, setAccount] = useState(initial ?? "");
+  const digits = normalizeAccount(account);
+  return (
+    <div className="mt-2 rounded-2xl bg-fill p-3">
+      <p className="text-[12.5px] leading-relaxed text-ink-muted">{t("KB국민은행 외화통장 계좌를 등록하면 친구가 정산할 때 KB스타뱅킹에서 엔화 같은 외화로 바로 보낼 수 있어요.")}</p>
+      <label className="mb-1.5 mt-3 block text-xs font-semibold text-ink" htmlFor="kb-fx-account">
+        {t("외화통장 계좌번호")}
+      </label>
+      <Input
+        id="kb-fx-account"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={t("'-' 없이 숫자만")}
+        value={account}
+        onChange={(e) => setAccount(e.target.value.replace(/[^0-9-]/g, "").slice(0, 24))}
+        className="h-11 bg-white text-base tabular"
+      />
+      {account && !digits && <p className="mt-1 text-xs text-danger">{t("계좌번호는 숫자 6~20자리예요.")}</p>}
+      <p className="mt-2 text-[11.5px] leading-relaxed text-ink-subtle">{t("같은 여행 멤버에게만 보여요.")}</p>
+      <Button className="mt-3 w-full" disabled={busy || !digits} onClick={() => digits && onSave(digits)}>
+        {busy ? <Loader2 className="animate-spin" /> : null}
+        {t("외화 받을 계좌 저장")}
       </Button>
     </div>
   );

@@ -27,6 +27,7 @@ export function parsePaymentLink(provider: "toss" | "kakao", text: string): stri
 }
 
 /** 송금 앱 열기용 주소 (앱이 없으면 웹/스토어로) */
+export type PaymentApp = "toss" | "kakao" | "kb";
 export const PAYMENT_APPS = {
   toss: {
     scheme: "supertoss://",
@@ -40,13 +41,19 @@ export const PAYMENT_APPS = {
     ios: "https://apps.apple.com/kr/app/id362057947",
     android: "https://play.google.com/store/apps/details?id=com.kakao.talk",
   },
+  kb: {
+    scheme: "kbbank://",
+    web: "https://obank.kbstar.com",
+    ios: "https://apps.apple.com/kr/app/id373742138",
+    android: "https://play.google.com/store/apps/details?id=com.kbstar.kbbank",
+  },
 } as const;
 
 export const isMobile = () =>
   /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPadOS 데스크톱 모드
 
 /** 앱 스토어 주소 */
-export function paymentStoreUrl(provider: "toss" | "kakao") {
+export function paymentStoreUrl(provider: PaymentApp) {
   return /Android/i.test(navigator.userAgent) ? PAYMENT_APPS[provider].android : PAYMENT_APPS[provider].ios;
 }
 
@@ -54,7 +61,7 @@ export function paymentStoreUrl(provider: "toss" | "kakao") {
  * 송금 앱 열기. 반드시 탭 이벤트 안에서 바로(await 없이) 호출해야 iOS가 막지 않는다.
  * 앱이 없을 때를 대비한 설치 링크는 화면에 따로 보여준다.
  */
-export function openPaymentApp(provider: "toss" | "kakao") {
+export function openPaymentApp(provider: PaymentApp) {
   const app = PAYMENT_APPS[provider];
   if (isMobile()) window.location.href = app.scheme;
   else window.open(app.web, "_blank", "noopener,noreferrer");
