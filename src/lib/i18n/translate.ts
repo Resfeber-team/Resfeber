@@ -1,4 +1,5 @@
 import type { Language } from "@/lib/i18n/locale";
+import { translatePlaceWords } from "@/lib/i18n/place-words";
 const decodeEntities = (value:string) => value.includes("&") ? value.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g,"<").replace(/&gt;/g,">") : value;
 const escape = (value:string) => value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 export type Dictionary = Record<string,string>;
@@ -45,6 +46,8 @@ export function translateValue<T>(value:T, language:Language):T {
   if (date !== key) return pad(date) as T;
   const exact=dictionaries[language]?.[key];
   if(exact)return pad(exact) as T;
+  const placeWords=translatePlaceWords(key, language);
+  if(placeWords)return pad(placeWords) as T;
   for(const pattern of patterns[language]??[]){const match=pattern.regex.exec(key);if(match)return pad(pattern.value.replace(/\{(\d+)\}/g,(_,i)=>translateValue(match[Number(i)+1]??"",language))) as T;}
   const parts = key.split(/( · | → | \| |\n)/);
   if(parts.length > 1) return pad(parts.map((part,index)=>index%2?part:translateValue(part,language)).join("")) as T;
@@ -57,6 +60,8 @@ function localizeDate(value:string, language:Language):string {
   const weekdays = language === "en" ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"] : ["日","月","火","水","木","金","土"];
   const days = ["일","월","화","수","목","금","토"];
   const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  // "토"처럼 요일 한 글자만 있으면 요일로
+  if (/^[일월화수목금토]$/.test(value)) return weekdays[days.indexOf(value)];
   if (/^(?:\d+[.\/년월일 :()-]*|[일월화수목금토]요일|오전|오후|[일월화수목금토]|\s)+$/.test(value)) {
     let output=value.replace(/([일월화수목금토])요일/g,(_,d)=>weekdays[days.indexOf(d)]).replace(/\(([일월화수목금토])\)/g,(_,d)=>"("+weekdays[days.indexOf(d)]+")");
     if(language === "en") output=output.replace(/(\d+)월\s*(\d+)일/g,(_,m,d)=>(months[Number(m)-1]??m)+" "+d).replace(/(\d+)년/g,"$1").replace(/오전/g,"AM").replace(/오후/g,"PM");
