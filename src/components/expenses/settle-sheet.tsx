@@ -16,7 +16,7 @@ import { useExpenses, useSettlements } from "@/hooks/use-trip-data";
 import { useOnline } from "@/hooks/use-online";
 import { formatMoney } from "@/lib/constants";
 import { kakaoPayLink, tossLink, type Transfer } from "@/lib/settlement";
-import { TOSS_FX_CURRENCIES, copyAmount, formatPhone, fxAmountText, fxCurrencyName, isMobile, maskAccount, openPaymentApp } from "@/lib/payment-links";
+import { TOSS_FX_CURRENCIES, copyAmount, formatPhone, fxCurrencyName, isMobile, maskAccount, openPaymentApp } from "@/lib/payment-links";
 import { insertSettlement, deleteSettlement } from "@/lib/expense-actions";
 export function SettleSheet({ open, onOpenChange, transfers }: {
     open: boolean;
@@ -208,7 +208,6 @@ function TransferCard({ transfer: t, money, amount, editing, onEdit, onAmount, b
     const fxCurrency = (TOSS_FX_CURRENCIES as readonly string[]).includes(trip.currency) ? trip.currency : null;
     const fxAmount = fxCurrency && valid ? convert(amount, "KRW", fxCurrency) : NaN;
     const fxReady = sender && fxCurrency && Number.isFinite(fxAmount) && fxAmount > 0;
-    const fxText = fxReady ? fxAmountText(fxAmount, fxCurrency) : "";
     const fxLabel = fxReady ? `≈ ${formatMoney(fxAmount, fxCurrency)}` : "";
     const tossFxPhone = fxReady ? to?.profile?.tossbank_fx_phone ?? null : null;
     const kbFxAccount = fxReady ? to?.profile?.kb_fx_account ?? null : null;
@@ -248,11 +247,12 @@ function TransferCard({ transfer: t, money, amount, editing, onEdit, onAmount, b
           {hasMethod ? (<ul className={cn("divide-y divide-border/70 overflow-hidden rounded-2xl bg-fill/60 ring-1 ring-border/50", !valid && "pointer-events-none opacity-40")}>
               {tossFxPhone && fxCurrency && (<MethodRow logo="toss-fx" title={`토스뱅크 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · ${formatPhone(tossFxPhone)}`} cta="토스 열기" onOpen={() => {
                     // 탭 이벤트 안에서 바로 복사·앱 열기를 해야 iOS가 막지 않는다
-                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. 토스가 열리면 외화통장 → 보내기에서 ${formatPhone(tossFxPhone)}을 고르고 붙여 넣어 주세요.`);
+                    // 토스에서 엔화를 고르면 받는 곳 입력이 먼저 나오므로 번호를 복사해 두고, 금액은 안내로 보여 준다
+                    copyText(tossFxPhone, `받는 번호를 복사했어요. 토스에서 ${fxCurrencyName(fxCurrency)} → 연락처에 붙여 넣고, 금액은 ${formatMoney(fxAmount, fxCurrency)}를 입력해 주세요.`);
                     openPaymentApp("toss");
                 }}/>)}
               {kbFxAccount && fxCurrency && (<MethodRow logo="kb" title={`KB 외화통장 · ${fxCurrencyName(fxCurrency)}`} detail={`${fxLabel} · KB ${kbFxAccount}`} cta="KB 열기" onOpen={() => {
-                    copyText(fxText, `${formatMoney(fxAmount, fxCurrency)}을 복사했어요. KB스타뱅킹이 열리면 외화 → 외화이체에서 KB ${kbFxAccount}로 붙여 넣어 주세요.`);
+                    copyText(kbFxAccount, `받는 계좌를 복사했어요. KB스타뱅킹 외화이체에서 계좌에 붙여 넣고, 금액은 ${formatMoney(fxAmount, fxCurrency)}를 입력해 주세요.`);
                     openPaymentApp("kb");
                 }}/>)}
               {toss && (mobile ? (<MethodRow logo="toss" title="토스" detail={`${won(amount)} · ${toss.bank} ${maskAccount(toss.account)}`} href={valid ? tossLink(toss.bank, toss.account, amount) : undefined} onOpen={() => copy("토스 송금 화면에 {0}이 채워져 있어요. 받는 사람을 꼭 확인해 주세요.")}/>) : (<MethodRow logo="toss" title="토스 계좌" detail={`${toss.bank} ${maskAccount(toss.account)}`} onOpen={() => copyText(`${toss.bank} ${toss.account}`, "계좌번호를 복사했어요.")} action="copy"/>))}
