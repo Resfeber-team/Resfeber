@@ -292,8 +292,11 @@ export function utcToZonedWall(iso: string, timeZone: string): string | null {
 /** 운항 상태를 반영한 실제(예상) 출발 시각 */
 export function effectiveDeparture(flight: Flight) {
   const s = statusOf(flight);
-  const iso = s?.departure.actual || s?.departure.estimated;
   const base = new Date(flight.departure_time);
+  // 사용자가 출발 시각을 직접 바꿔 운항 정보의 예정 시각과 어긋나면, 입력한 시각을 따른다
+  const scheduled = s?.departure.scheduled ? new Date(s.departure.scheduled).getTime() : NaN;
+  if (!Number.isNaN(scheduled) && Math.abs(scheduled - base.getTime()) > 60000) return base;
+  const iso = s?.departure.actual || s?.departure.estimated;
   if (iso) {
     const d = new Date(iso);
     if (!Number.isNaN(d.getTime())) return d;
